@@ -1,0 +1,51 @@
+# Finanse30
+
+Personal finance tracker for Android. Solo project. Data is stored locally on the device with Room; there are no accounts and no server.
+
+Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
+
+## Commands
+
+Use `gradlew.bat` in PowerShell and `./gradlew` in Bash.
+
+- Build: `gradlew.bat assembleDebug`
+- Unit tests: `gradlew.bat test`
+- One module's unit tests: `gradlew.bat :domain:test`
+- Instrumented tests (needs a device or emulator): `gradlew.bat connectedAndroidTest`
+
+## Architecture
+
+Clean architecture across three Gradle modules. Dependencies point inward, towards `:domain`.
+
+```
+:app    -> :domain, :data
+:data   -> :domain
+:domain -> nothing from this project
+```
+
+| Module | Type | Contains | Base package |
+| --- | --- | --- | --- |
+| `:domain` | Pure Kotlin JVM | Models, repository interfaces, use cases | `com.fborowy.finanse30.domain` |
+| `:data` | Android library | Room entities and DAOs, mappers, repository implementations, Hilt bindings | `com.fborowy.finanse30.data` |
+| `:app` | Android app | Screens, ViewModels, navigation, theme, Hilt entry points | `com.fborowy.finanse30` |
+
+`:app` depends on `:data` only so Hilt can find its bindings. UI code must never use `:data` types directly.
+
+## Rules
+
+Layers:
+- `:domain` must not use Android, Room or Hilt. `javax.inject` annotations and coroutines are allowed.
+- Repository interfaces live in `:domain`. Implementations live in `:data` and are `internal`, along with entities, DAOs and mappers.
+- Room entities never leave `:data`. Map them to domain models at the repository boundary.
+
+Presentation:
+- Each screen has a ViewModel exposing `StateFlow<UiState>`. Composables never touch repositories.
+- ViewModels call use cases. Add a use case when there is real logic or reuse; don't write pass-through wrappers around a repository. A ViewModel may call a repository interface directly for simple reads and writes.
+
+Money:
+- Store amounts as `Long` minor units (grosz, cents). Never use `Float` or `Double` for money.
+
+Conventions:
+- Dependency versions go in `gradle/libs.versions.toml`.
+- User-facing text goes in `strings.xml`.
+- New logic in `:domain` gets unit tests.

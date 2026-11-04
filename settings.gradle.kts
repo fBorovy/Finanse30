@@ -24,3 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Finanse 3.0"
 include(":app")
+include(":domain")
+include(":data")
