@@ -4,6 +4,17 @@ Personal finance tracker for Android. Solo project. Data is stored locally on th
 
 Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 
+## Product
+
+- The app tracks expenses and incomes.
+- Each expense or income comes from a source, such as cash or a bank account. Users can add their own sources, including several bank accounts. The app starts with one source: Gotówka (cash).
+- Each expense or income has a category. Users can add their own categories.
+- Expenses and incomes have separate category lists. Initial categories, shown in Polish in the app:
+  - Expenses: Grocery (Zakupy spożywcze), Entertainment (Rozrywka)
+  - Incomes: Salary (Wynagrodzenie)
+- Currency is PLN only for now.
+- The app's language is Polish.
+
 ## Commands
 
 Use `gradlew.bat` in PowerShell and `./gradlew` in Bash.
@@ -32,6 +43,8 @@ Clean architecture across three Gradle modules. Dependencies point inward, towar
 `:app` depends on `:data` only so Hilt can find its bindings. UI code must never use `:data` types directly.
 
 ## Rules
+
+- Follow SOLID where it makes the code simpler; don't add abstractions that have no current use.
 
 Layers:
 - `:domain` must not use Android, Room or Hilt. `javax.inject` annotations and coroutines are allowed.
