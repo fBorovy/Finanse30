@@ -1,3 +1,30 @@
 <resources>
     <string name="app_name">Finanse 3.0</string>
+
+    <string name="transactions_title">Transakcje</string>
+    <string name="transactions_empty">Brak transakcji. Dodaj pierwszą, aby zacząć.</string>
+    <string name="transaction_details">%1$s · %2$s</string>
+    <string name="amount_expense">−%1$s zł</string>
+    <string name="amount_income">+%1$s zł</string>
+
+    <string name="add_transaction_title">Nowa transakcja</string>
+    <string name="type_expense">Wydatek</string>
+    <string name="type_income">Przychód</string>
+    <string name="field_amount">Kwota (zł)</string>
+    <string name="field_source">Źródło</string>
+    <string name="field_category">Kategoria</string>
+    <string name="action_save">Zapisz</string>
+    <string name="action_add">Dodaj</string>
+    <string name="action_back">Wstecz</string>
+
+    <string name="sources_title">Źródła</string>
+    <string name="sources_new">Nowe źródło</string>
+    <string name="categories_title">Kategorie</string>
+    <string name="categories_new">Nowa kategoria</string>
+
+    <string name="error_invalid_amount">Podaj poprawną kwotę, np. 12,50</string>
+    <string name="error_missing_source">Wybierz źródło</string>
+    <string name="error_missing_category">Wybierz kategorię</string>
+    <string name="error_name_blank">Podaj nazwę</string>
+    <string name="error_name_exists">Ta nazwa już istnieje</string>
 </resources>

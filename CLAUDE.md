@@ -53,6 +53,7 @@ Layers:
 
 Presentation:
 - Each screen has a ViewModel exposing `StateFlow<UiState>`. Composables never touch repositories.
+- Text field values are the exception: hold them as Compose state in the ViewModel, because updating them through a `StateFlow` pipeline can make typing glitch.
 - ViewModels call use cases. Add a use case when there is real logic or reuse; don't write pass-through wrappers around a repository. A ViewModel may call a repository interface directly for simple reads and writes.
 
 Money:

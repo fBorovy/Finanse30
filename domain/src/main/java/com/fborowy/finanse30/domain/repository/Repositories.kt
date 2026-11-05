@@ -1,0 +1,29 @@
+package com.fborowy.finanse30.domain.repository
+
+import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.NewTransaction
+import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionType
+import kotlinx.coroutines.flow.Flow
+
+interface SourceRepository {
+    fun observeSources(): Flow<List<Source>>
+
+    /** Returns false if a source with this name already exists. */
+    suspend fun addSource(name: String): Boolean
+}
+
+interface CategoryRepository {
+    fun observeCategories(type: TransactionType): Flow<List<Category>>
+
+    /** Returns false if a category with this name already exists for [type]. */
+    suspend fun addCategory(name: String, type: TransactionType): Boolean
+}
+
+interface TransactionRepository {
+    /** Newest first. */
+    fun observeTransactions(): Flow<List<Transaction>>
+
+    suspend fun addTransaction(transaction: NewTransaction)
+}

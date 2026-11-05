@@ -1,0 +1,57 @@
+package com.fborowy.finanse30.data.local
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.fborowy.finanse30.domain.model.TransactionType
+
+@Entity(tableName = "sources", indices = [Index(value = ["name"], unique = true)])
+internal data class SourceEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+)
+
+@Entity(tableName = "categories", indices = [Index(value = ["name", "type"], unique = true)])
+internal data class CategoryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+    val type: TransactionType,
+)
+
+@Entity(
+    tableName = "transactions",
+    foreignKeys = [
+        ForeignKey(
+            entity = SourceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sourceId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index("sourceId"), Index("categoryId"), Index("epochDay")],
+)
+internal data class TransactionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amountMinor: Long,
+    val epochDay: Long,
+    val sourceId: Long,
+    val categoryId: Long,
+)
+
+/** A transaction joined with its source and category. */
+internal data class TransactionRow(
+    val id: Long,
+    val amountMinor: Long,
+    val epochDay: Long,
+    val type: TransactionType,
+    val sourceName: String,
+    val categoryName: String,
+)

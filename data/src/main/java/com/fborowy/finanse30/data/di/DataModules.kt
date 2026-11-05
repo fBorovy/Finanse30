@@ -1,0 +1,57 @@
+package com.fborowy.finanse30.data.di
+
+import android.content.Context
+import androidx.room.Room
+import com.fborowy.finanse30.data.local.CategoryDao
+import com.fborowy.finanse30.data.local.FinanseDatabase
+import com.fborowy.finanse30.data.local.SeedCallback
+import com.fborowy.finanse30.data.local.SourceDao
+import com.fborowy.finanse30.data.local.TransactionDao
+import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
+import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
+import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
+import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.TransactionRepository
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DatabaseModule {
+
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): FinanseDatabase =
+        Room.databaseBuilder(context, FinanseDatabase::class.java, "finanse.db")
+            .addCallback(SeedCallback(context))
+            .build()
+
+    @Provides
+    fun provideSourceDao(database: FinanseDatabase): SourceDao = database.sourceDao()
+
+    @Provides
+    fun provideCategoryDao(database: FinanseDatabase): CategoryDao = database.categoryDao()
+
+    @Provides
+    fun provideTransactionDao(database: FinanseDatabase): TransactionDao = database.transactionDao()
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal abstract class RepositoryModule {
+
+    @Binds
+    abstract fun bindSourceRepository(impl: SourceRepositoryImpl): SourceRepository
+
+    @Binds
+    abstract fun bindCategoryRepository(impl: CategoryRepositoryImpl): CategoryRepository
+
+    @Binds
+    abstract fun bindTransactionRepository(impl: TransactionRepositoryImpl): TransactionRepository
+}

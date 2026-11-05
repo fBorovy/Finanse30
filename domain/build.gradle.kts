@@ -17,6 +17,7 @@ kotlin {
 
 dependencies {
     implementation(libs.javax.inject)
-    implementation(libs.kotlinx.coroutines.core)
+    // api because repository interfaces expose Flow to :data and :app.
+    api(libs.kotlinx.coroutines.core)
     testImplementation(libs.junit)
 }

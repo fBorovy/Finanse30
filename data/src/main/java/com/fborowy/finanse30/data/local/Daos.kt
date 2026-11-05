@@ -1,0 +1,46 @@
+package com.fborowy.finanse30.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import com.fborowy.finanse30.domain.model.TransactionType
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+internal interface SourceDao {
+    @Query("SELECT * FROM sources ORDER BY name")
+    fun observeAll(): Flow<List<SourceEntity>>
+
+    /** Returns -1 if the name already exists. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(source: SourceEntity): Long
+}
+
+@Dao
+internal interface CategoryDao {
+    @Query("SELECT * FROM categories WHERE type = :type ORDER BY name")
+    fun observeByType(type: TransactionType): Flow<List<CategoryEntity>>
+
+    /** Returns -1 if the name already exists for this type. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(category: CategoryEntity): Long
+}
+
+@Dao
+internal interface TransactionDao {
+    @Query(
+        """
+        SELECT t.id, t.amountMinor, t.epochDay, c.type,
+               s.name AS sourceName, c.name AS categoryName
+        FROM transactions t
+        INNER JOIN sources s ON s.id = t.sourceId
+        INNER JOIN categories c ON c.id = t.categoryId
+        ORDER BY t.epochDay DESC, t.id DESC
+        """,
+    )
+    fun observeAll(): Flow<List<TransactionRow>>
+
+    @Insert
+    suspend fun insert(transaction: TransactionEntity)
+}
