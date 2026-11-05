@@ -1,36 +1,55 @@
 package com.fborowy.finanse30.ui
 
 import androidx.compose.runtime.Composable
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.fborowy.finanse30.ui.addtransaction.AddTransactionScreen
+import androidx.navigation.navArgument
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
 import com.fborowy.finanse30.ui.sources.SourcesScreen
+import com.fborowy.finanse30.ui.transactionform.TRANSACTION_ID_ARG
+import com.fborowy.finanse30.ui.transactionform.TransactionFormScreen
 import com.fborowy.finanse30.ui.transactions.TransactionsScreen
 
 private object Routes {
     const val TRANSACTIONS = "transactions"
     const val ADD_TRANSACTION = "add-transaction"
+    const val EDIT_TRANSACTION = "edit-transaction/{$TRANSACTION_ID_ARG}"
     const val SOURCES = "sources"
     const val CATEGORIES = "categories"
+
+    fun editTransaction(id: Long) = "edit-transaction/$id"
 }
 
 @Composable
 fun FinanseNavHost() {
     val navController = rememberNavController()
-    val goBack: () -> Unit = { navController.popBackStack() }
+
+    // navigateUp rather than popBackStack: a double tap must not pop the start screen and leave
+    // the app showing nothing.
+    val goBack: () -> Unit = { navController.navigateUp() }
+
+    // launchSingleTop stops a double tap from opening the same screen twice.
+    fun open(route: String) = navController.navigate(route) { launchSingleTop = true }
 
     NavHost(navController = navController, startDestination = Routes.TRANSACTIONS) {
         composable(Routes.TRANSACTIONS) {
             TransactionsScreen(
-                onAddTransaction = { navController.navigate(Routes.ADD_TRANSACTION) },
-                onOpenSources = { navController.navigate(Routes.SOURCES) },
-                onOpenCategories = { navController.navigate(Routes.CATEGORIES) },
+                onAddTransaction = { open(Routes.ADD_TRANSACTION) },
+                onOpenTransaction = { open(Routes.editTransaction(it)) },
+                onOpenSources = { open(Routes.SOURCES) },
+                onOpenCategories = { open(Routes.CATEGORIES) },
             )
         }
         composable(Routes.ADD_TRANSACTION) {
-            AddTransactionScreen(onBack = goBack, onSaved = goBack)
+            TransactionFormScreen(onBack = goBack, onFinished = goBack)
+        }
+        composable(
+            route = Routes.EDIT_TRANSACTION,
+            arguments = listOf(navArgument(TRANSACTION_ID_ARG) { type = NavType.LongType }),
+        ) {
+            TransactionFormScreen(onBack = goBack, onFinished = goBack)
         }
         composable(Routes.SOURCES) {
             SourcesScreen(onBack = goBack)

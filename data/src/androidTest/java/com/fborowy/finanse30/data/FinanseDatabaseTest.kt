@@ -9,7 +9,7 @@ import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
-import com.fborowy.finanse30.domain.model.NewTransaction
+import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import java.time.LocalDate
 import kotlinx.coroutines.flow.first
@@ -17,6 +17,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -79,8 +80,8 @@ class FinanseDatabaseTest {
         val older = LocalDate.of(2026, 11, 1)
         val newer = LocalDate.of(2026, 11, 5)
 
-        transactions.addTransaction(NewTransaction(1999, newer, source.id, expense.id))
-        transactions.addTransaction(NewTransaction(500000, older, source.id, income.id))
+        transactions.addTransaction(TransactionInput(1999, newer, source.id, expense.id))
+        transactions.addTransaction(TransactionInput(500000, older, source.id, income.id))
 
         val result = transactions.observeTransactions().first()
         assertEquals(listOf(newer, older), result.map { it.date })
@@ -88,5 +89,50 @@ class FinanseDatabaseTest {
         assertEquals(listOf(1999L, 500000L), result.map { it.amountMinor })
         assertEquals(expense.name, result[0].categoryName)
         assertEquals("Gotówka", result[0].sourceName)
+    }
+
+    @Test
+    fun updatingATransactionChangesOnlyThatTransaction() = runBlocking {
+        val source = sources.observeSources().first().single()
+        val income = categories.observeCategories(TransactionType.INCOME).first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 5)
+        transactions.addTransaction(TransactionInput(100, date, source.id, expense.id))
+        transactions.addTransaction(TransactionInput(200, date, source.id, expense.id))
+        val edited = transactions.observeTransactions().first().first { it.amountMinor == 100L }
+        val newDate = LocalDate.of(2026, 10, 1)
+
+        transactions.updateTransaction(
+            edited.id,
+            TransactionInput(150, newDate, source.id, income.id),
+        )
+
+        val updated = transactions.getTransaction(edited.id)!!
+        assertEquals(150L, updated.amountMinor)
+        assertEquals(newDate, updated.date)
+        assertEquals(income.id, updated.categoryId)
+        assertEquals(TransactionType.INCOME, updated.type)
+        assertEquals(
+            listOf(200L, 150L),
+            transactions.observeTransactions().first().map { it.amountMinor },
+        )
+    }
+
+    @Test
+    fun deletingATransactionRemovesOnlyThatTransaction() = runBlocking {
+        val source = sources.observeSources().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 5)
+        transactions.addTransaction(TransactionInput(100, date, source.id, expense.id))
+        transactions.addTransaction(TransactionInput(200, date, source.id, expense.id))
+        val deleted = transactions.observeTransactions().first().first { it.amountMinor == 100L }
+
+        transactions.deleteTransaction(deleted.id)
+
+        assertNull(transactions.getTransaction(deleted.id))
+        assertEquals(
+            listOf(200L),
+            transactions.observeTransactions().first().map { it.amountMinor },
+        )
     }
 }

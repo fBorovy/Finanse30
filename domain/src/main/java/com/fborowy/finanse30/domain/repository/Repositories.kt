@@ -1,9 +1,9 @@
 package com.fborowy.finanse30.domain.repository
 
 import com.fborowy.finanse30.domain.model.Category
-import com.fborowy.finanse30.domain.model.NewTransaction
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
 
@@ -25,5 +25,12 @@ interface TransactionRepository {
     /** Newest first. */
     fun observeTransactions(): Flow<List<Transaction>>
 
-    suspend fun addTransaction(transaction: NewTransaction)
+    /** Returns null if the transaction no longer exists. */
+    suspend fun getTransaction(id: Long): Transaction?
+
+    suspend fun addTransaction(input: TransactionInput)
+
+    suspend fun updateTransaction(id: Long, input: TransactionInput)
+
+    suspend fun deleteTransaction(id: Long)
 }

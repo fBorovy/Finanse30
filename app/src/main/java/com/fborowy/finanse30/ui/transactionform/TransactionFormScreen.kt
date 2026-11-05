@@ -1,4 +1,4 @@
-package com.fborowy.finanse30.ui.addtransaction
+package com.fborowy.finanse30.ui.transactionform
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,14 +9,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -24,25 +33,54 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
-import com.fborowy.finanse30.domain.usecase.AddTransactionResult
+import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.DateField
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.TransactionTypeSelector
 
 @Composable
-fun AddTransactionScreen(
+fun TransactionFormScreen(
     onBack: () -> Unit,
-    onSaved: () -> Unit,
-    viewModel: AddTransactionViewModel = hiltViewModel(),
+    onFinished: () -> Unit,
+    viewModel: TransactionFormViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var isConfirmingDelete by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(state.isSaved) {
-        if (state.isSaved) onSaved()
+    LaunchedEffect(state.isFinished) {
+        if (state.isFinished) onFinished()
+    }
+
+    if (isConfirmingDelete) {
+        DeleteConfirmationDialog(
+            onConfirm = {
+                isConfirmingDelete = false
+                viewModel.delete()
+            },
+            onDismiss = { isConfirmingDelete = false },
+        )
     }
 
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.add_transaction_title), onBack) },
+        topBar = {
+            BackTopBar(
+                title = stringResource(
+                    if (state.isEditing) R.string.edit_transaction_title else R.string.add_transaction_title,
+                ),
+                onBack = onBack,
+                actions = {
+                    if (state.isEditing) {
+                        IconButton(onClick = { isConfirmingDelete = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(R.string.action_delete),
+                            )
+                        }
+                    }
+                },
+            )
+        },
     ) { padding ->
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -61,7 +99,14 @@ fun AddTransactionScreen(
                 singleLine = true,
                 label = { Text(stringResource(R.string.field_amount)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = state.error == AddTransactionResult.INVALID_AMOUNT,
+                isError = state.error == SaveTransactionResult.INVALID_AMOUNT,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            DateField(
+                label = stringResource(R.string.field_date),
+                date = state.date,
+                onDateChange = viewModel::onDateChange,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -91,16 +136,39 @@ fun AddTransactionScreen(
                 )
             }
 
-            Button(onClick = viewModel::save, modifier = Modifier.fillMaxWidth()) {
+            Button(
+                onClick = viewModel::save,
+                enabled = !state.isLoading,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 Text(stringResource(R.string.action_save))
             }
         }
     }
 }
 
-private fun errorMessage(error: AddTransactionResult?): Int? = when (error) {
-    AddTransactionResult.INVALID_AMOUNT -> R.string.error_invalid_amount
-    AddTransactionResult.MISSING_SOURCE -> R.string.error_missing_source
-    AddTransactionResult.MISSING_CATEGORY -> R.string.error_missing_category
-    AddTransactionResult.ADDED, null -> null
+@Composable
+private fun DeleteConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_transaction_title)) },
+        text = { Text(stringResource(R.string.delete_transaction_message)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.action_delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
+}
+
+private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
+    SaveTransactionResult.INVALID_AMOUNT -> R.string.error_invalid_amount
+    SaveTransactionResult.MISSING_SOURCE -> R.string.error_missing_source
+    SaveTransactionResult.MISSING_CATEGORY -> R.string.error_missing_category
+    SaveTransactionResult.SAVED, null -> null
 }

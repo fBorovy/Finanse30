@@ -1,9 +1,9 @@
 package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.Category
-import com.fborowy.finanse30.domain.model.NewTransaction
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
@@ -33,11 +33,17 @@ class AddUseCasesTest {
     }
 
     private class FakeTransactions : TransactionRepository {
-        val added = mutableListOf<NewTransaction>()
+        val added = mutableListOf<TransactionInput>()
+        val updated = mutableListOf<Pair<Long, TransactionInput>>()
         override fun observeTransactions(): Flow<List<Transaction>> = emptyFlow()
-        override suspend fun addTransaction(transaction: NewTransaction) {
-            added.add(transaction)
+        override suspend fun getTransaction(id: Long): Transaction? = null
+        override suspend fun addTransaction(input: TransactionInput) {
+            added.add(input)
         }
+        override suspend fun updateTransaction(id: Long, input: TransactionInput) {
+            updated.add(id to input)
+        }
+        override suspend fun deleteTransaction(id: Long) = Unit
     }
 
     private val source = Source(id = 1, name = "Gotówka")
@@ -69,20 +75,43 @@ class AddUseCasesTest {
     }
 
     @Test
-    fun `adding a transaction stores grosz and the selected ids`() = runBlocking {
+    fun `saving without an id adds a transaction`() = runBlocking {
         val repository = FakeTransactions()
-        val result = AddTransactionUseCase(repository)("19,99", source, category, date)
-        assertEquals(AddTransactionResult.ADDED, result)
-        assertEquals(listOf(NewTransaction(1999, date, source.id, category.id)), repository.added)
+        val result = SaveTransactionUseCase(repository)(null, "19,99", source, category, date)
+        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(listOf(TransactionInput(1999, date, source.id, category.id)), repository.added)
+        assertTrue(repository.updated.isEmpty())
+    }
+
+    @Test
+    fun `saving with an id updates that transaction`() = runBlocking {
+        val repository = FakeTransactions()
+        val result = SaveTransactionUseCase(repository)(7, "1 234,50", source, category, date)
+        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(
+            listOf(7L to TransactionInput(123450, date, source.id, category.id)),
+            repository.updated,
+        )
+        assertTrue(repository.added.isEmpty())
     }
 
     @Test
     fun `an incomplete transaction is reported and not stored`() = runBlocking {
         val repository = FakeTransactions()
-        val useCase = AddTransactionUseCase(repository)
-        assertEquals(AddTransactionResult.INVALID_AMOUNT, useCase("abc", source, category, date))
-        assertEquals(AddTransactionResult.MISSING_SOURCE, useCase("10", null, category, date))
-        assertEquals(AddTransactionResult.MISSING_CATEGORY, useCase("10", source, null, date))
+        val useCase = SaveTransactionUseCase(repository)
+        assertEquals(
+            SaveTransactionResult.INVALID_AMOUNT,
+            useCase(null, "abc", source, category, date),
+        )
+        assertEquals(
+            SaveTransactionResult.MISSING_SOURCE,
+            useCase(null, "10", null, category, date),
+        )
+        assertEquals(
+            SaveTransactionResult.MISSING_CATEGORY,
+            useCase(7, "10", source, null, date),
+        )
         assertTrue(repository.added.isEmpty())
+        assertTrue(repository.updated.isEmpty())
     }
 }

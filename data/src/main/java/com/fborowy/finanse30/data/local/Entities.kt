@@ -52,6 +52,8 @@ internal data class TransactionRow(
     val amountMinor: Long,
     val epochDay: Long,
     val type: TransactionType,
+    val sourceId: Long,
     val sourceName: String,
+    val categoryId: Long,
     val categoryName: String,
 )

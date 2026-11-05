@@ -8,9 +8,9 @@ import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransactionEntity
 import com.fborowy.finanse30.data.local.TransactionRow
 import com.fborowy.finanse30.domain.model.Category
-import com.fborowy.finanse30.domain.model.NewTransaction
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
@@ -51,23 +51,37 @@ internal class TransactionRepositoryImpl @Inject constructor(
     override fun observeTransactions(): Flow<List<Transaction>> =
         dao.observeAll().map { rows -> rows.map(TransactionRow::toDomain) }
 
-    override suspend fun addTransaction(transaction: NewTransaction) {
-        dao.insert(
-            TransactionEntity(
-                amountMinor = transaction.amountMinor,
-                epochDay = transaction.date.toEpochDay(),
-                sourceId = transaction.sourceId,
-                categoryId = transaction.categoryId,
-            ),
-        )
+    override suspend fun getTransaction(id: Long): Transaction? =
+        dao.getById(id)?.toDomain()
+
+    override suspend fun addTransaction(input: TransactionInput) {
+        dao.insert(input.toEntity())
+    }
+
+    override suspend fun updateTransaction(id: Long, input: TransactionInput) {
+        dao.update(input.toEntity(id))
+    }
+
+    override suspend fun deleteTransaction(id: Long) {
+        dao.deleteById(id)
     }
 }
+
+private fun TransactionInput.toEntity(id: Long = 0) = TransactionEntity(
+    id = id,
+    amountMinor = amountMinor,
+    epochDay = date.toEpochDay(),
+    sourceId = sourceId,
+    categoryId = categoryId,
+)
 
 private fun TransactionRow.toDomain() = Transaction(
     id = id,
     type = type,
     amountMinor = amountMinor,
     date = LocalDate.ofEpochDay(epochDay),
+    sourceId = sourceId,
     sourceName = sourceName,
+    categoryId = categoryId,
     categoryName = categoryName,
 )

@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.ui.transactions
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -28,14 +29,13 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.formatPlnAmount
-import java.time.format.DateTimeFormatter
-
-private val DATE_FORMAT = DateTimeFormatter.ofPattern("d.MM.yyyy")
+import com.fborowy.finanse30.ui.components.toDisplayText
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(
     onAddTransaction: () -> Unit,
+    onOpenTransaction: (Long) -> Unit,
     onOpenSources: () -> Unit,
     onOpenCategories: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel(),
@@ -78,7 +78,7 @@ fun TransactionsScreen(
         } else {
             LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
                 items(state.transactions, key = { it.id }) { transaction ->
-                    TransactionRow(transaction)
+                    TransactionRow(transaction, onClick = { onOpenTransaction(transaction.id) })
                 }
             }
         }
@@ -86,18 +86,19 @@ fun TransactionsScreen(
 }
 
 @Composable
-private fun TransactionRow(transaction: Transaction) {
+private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
     val amount = formatPlnAmount(transaction.amountMinor)
     val isIncome = transaction.type == TransactionType.INCOME
 
     ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
         headlineContent = { Text(transaction.categoryName) },
         supportingContent = {
             Text(
                 stringResource(
                     R.string.transaction_details,
                     transaction.sourceName,
-                    transaction.date.format(DATE_FORMAT),
+                    transaction.date.toDisplayText(),
                 ),
             )
         },

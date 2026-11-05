@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import com.fborowy.finanse30.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
 
@@ -32,7 +33,7 @@ internal interface TransactionDao {
     @Query(
         """
         SELECT t.id, t.amountMinor, t.epochDay, c.type,
-               s.name AS sourceName, c.name AS categoryName
+               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
@@ -41,6 +42,24 @@ internal interface TransactionDao {
     )
     fun observeAll(): Flow<List<TransactionRow>>
 
+    @Query(
+        """
+        SELECT t.id, t.amountMinor, t.epochDay, c.type,
+               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
+        FROM transactions t
+        INNER JOIN sources s ON s.id = t.sourceId
+        INNER JOIN categories c ON c.id = t.categoryId
+        WHERE t.id = :id
+        """,
+    )
+    suspend fun getById(id: Long): TransactionRow?
+
     @Insert
     suspend fun insert(transaction: TransactionEntity)
+
+    @Update
+    suspend fun update(transaction: TransactionEntity)
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }

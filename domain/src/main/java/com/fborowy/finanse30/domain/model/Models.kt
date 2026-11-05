@@ -14,12 +14,14 @@ data class Transaction(
     val type: TransactionType,
     val amountMinor: Long,
     val date: LocalDate,
+    val sourceId: Long,
     val sourceName: String,
+    val categoryId: Long,
     val categoryName: String,
 )
 
-/** The type is not stored here because it is defined by the category. */
-data class NewTransaction(
+/** The values needed to create or update a transaction. The type is defined by the category. */
+data class TransactionInput(
     val amountMinor: Long,
     val date: LocalDate,
     val sourceId: Long,

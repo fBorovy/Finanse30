@@ -8,14 +8,22 @@
     <string name="amount_income">+%1$s zł</string>
 
     <string name="add_transaction_title">Nowa transakcja</string>
+    <string name="edit_transaction_title">Edytuj transakcję</string>
+    <string name="delete_transaction_title">Usunąć transakcję?</string>
+    <string name="delete_transaction_message">Tej operacji nie można cofnąć.</string>
     <string name="type_expense">Wydatek</string>
     <string name="type_income">Przychód</string>
     <string name="field_amount">Kwota (zł)</string>
+    <string name="field_date">Data</string>
     <string name="field_source">Źródło</string>
     <string name="field_category">Kategoria</string>
     <string name="action_save">Zapisz</string>
     <string name="action_add">Dodaj</string>
     <string name="action_back">Wstecz</string>
+    <string name="action_delete">Usuń</string>
+    <string name="action_cancel">Anuluj</string>
+    <string name="action_ok">OK</string>
+    <string name="action_choose_date">Wybierz datę</string>
 
     <string name="sources_title">Źródła</string>
     <string name="sources_new">Nowe źródło</string>
