@@ -3,7 +3,7 @@
 
     <string name="transactions_title">Transakcje</string>
     <string name="transactions_empty">Brak transakcji. Dodaj pierwszą, aby zacząć.</string>
-    <string name="transaction_details">%1$s · %2$s</string>
+    <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%1$s zł</string>
     <string name="amount_income">+%1$s zł</string>
 
@@ -13,6 +13,7 @@
     <string name="delete_transaction_message">Tej operacji nie można cofnąć.</string>
     <string name="type_expense">Wydatek</string>
     <string name="type_income">Przychód</string>
+    <string name="field_title">Tytuł</string>
     <string name="field_amount">Kwota (zł)</string>
     <string name="field_date">Data</string>
     <string name="field_source">Źródło</string>
@@ -30,6 +31,7 @@
     <string name="categories_title">Kategorie</string>
     <string name="categories_new">Nowa kategoria</string>
 
+    <string name="error_missing_title">Podaj tytuł</string>
     <string name="error_invalid_amount">Podaj poprawną kwotę, np. 12,50</string>
     <string name="error_missing_source">Wybierz źródło</string>
     <string name="error_missing_category">Wybierz kategorię</string>

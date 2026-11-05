@@ -11,6 +11,7 @@ data class Category(val id: Long, val name: String, val type: TransactionType)
 /** An expense or income as shown to the user. [amountMinor] is in grosz. */
 data class Transaction(
     val id: Long,
+    val title: String,
     val type: TransactionType,
     val amountMinor: Long,
     val date: LocalDate,
@@ -22,6 +23,7 @@ data class Transaction(
 
 /** The values needed to create or update a transaction. The type is defined by the category. */
 data class TransactionInput(
+    val title: String,
     val amountMinor: Long,
     val date: LocalDate,
     val sourceId: Long,

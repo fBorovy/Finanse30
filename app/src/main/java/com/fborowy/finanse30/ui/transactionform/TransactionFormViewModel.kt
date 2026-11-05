@@ -71,6 +71,9 @@ class TransactionFormViewModel @Inject constructor(
 
     private val form = MutableStateFlow(Form(isLoading = transactionId != null))
 
+    var title by mutableStateOf("")
+        private set
+
     var amount by mutableStateOf("")
         private set
 
@@ -117,6 +120,7 @@ class TransactionFormViewModel @Inject constructor(
             form.update { it.copy(isLoading = false, isFinished = true) }
             return
         }
+        title = transaction.title
         amount = formatPlnAmount(transaction.amountMinor)
         form.update {
             it.copy(
@@ -127,6 +131,11 @@ class TransactionFormViewModel @Inject constructor(
                 categoryId = transaction.categoryId,
             )
         }
+    }
+
+    fun onTitleChange(value: String) {
+        title = value
+        form.update { it.copy(error = null) }
     }
 
     fun onAmountChange(value: String) {
@@ -160,6 +169,7 @@ class TransactionFormViewModel @Inject constructor(
         viewModelScope.launch {
             val result = saveTransaction(
                 id = transactionId,
+                title = title,
                 amountText = amount,
                 source = state.selectedSource,
                 category = state.selectedCategory,

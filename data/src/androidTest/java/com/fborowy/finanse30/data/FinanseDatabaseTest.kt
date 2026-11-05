@@ -80,10 +80,11 @@ class FinanseDatabaseTest {
         val older = LocalDate.of(2026, 11, 1)
         val newer = LocalDate.of(2026, 11, 5)
 
-        transactions.addTransaction(TransactionInput(1999, newer, source.id, expense.id))
-        transactions.addTransaction(TransactionInput(500000, older, source.id, income.id))
+        transactions.addTransaction(TransactionInput("Kino", 1999, newer, source.id, expense.id))
+        transactions.addTransaction(TransactionInput("Pensja", 500000, older, source.id, income.id))
 
         val result = transactions.observeTransactions().first()
+        assertEquals(listOf("Kino", "Pensja"), result.map { it.title })
         assertEquals(listOf(newer, older), result.map { it.date })
         assertEquals(listOf(TransactionType.EXPENSE, TransactionType.INCOME), result.map { it.type })
         assertEquals(listOf(1999L, 500000L), result.map { it.amountMinor })
@@ -97,17 +98,18 @@ class FinanseDatabaseTest {
         val income = categories.observeCategories(TransactionType.INCOME).first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 5)
-        transactions.addTransaction(TransactionInput(100, date, source.id, expense.id))
-        transactions.addTransaction(TransactionInput(200, date, source.id, expense.id))
+        transactions.addTransaction(TransactionInput("A", 100, date, source.id, expense.id))
+        transactions.addTransaction(TransactionInput("B", 200, date, source.id, expense.id))
         val edited = transactions.observeTransactions().first().first { it.amountMinor == 100L }
         val newDate = LocalDate.of(2026, 10, 1)
 
         transactions.updateTransaction(
             edited.id,
-            TransactionInput(150, newDate, source.id, income.id),
+            TransactionInput("C", 150, newDate, source.id, income.id),
         )
 
         val updated = transactions.getTransaction(edited.id)!!
+        assertEquals("C", updated.title)
         assertEquals(150L, updated.amountMinor)
         assertEquals(newDate, updated.date)
         assertEquals(income.id, updated.categoryId)
@@ -123,8 +125,8 @@ class FinanseDatabaseTest {
         val source = sources.observeSources().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 5)
-        transactions.addTransaction(TransactionInput(100, date, source.id, expense.id))
-        transactions.addTransaction(TransactionInput(200, date, source.id, expense.id))
+        transactions.addTransaction(TransactionInput("A", 100, date, source.id, expense.id))
+        transactions.addTransaction(TransactionInput("B", 200, date, source.id, expense.id))
         val deleted = transactions.observeTransactions().first().first { it.amountMinor == 100L }
 
         transactions.deleteTransaction(deleted.id)

@@ -32,7 +32,7 @@ internal interface CategoryDao {
 internal interface TransactionDao {
     @Query(
         """
-        SELECT t.id, t.amountMinor, t.epochDay, c.type,
+        SELECT t.id, t.title, t.amountMinor, t.epochDay, c.type,
                t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
@@ -44,7 +44,7 @@ internal interface TransactionDao {
 
     @Query(
         """
-        SELECT t.id, t.amountMinor, t.epochDay, c.type,
+        SELECT t.id, t.title, t.amountMinor, t.epochDay, c.type,
                t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId

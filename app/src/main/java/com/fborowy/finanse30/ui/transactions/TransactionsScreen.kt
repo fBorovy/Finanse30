@@ -92,11 +92,12 @@ private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
 
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
-        headlineContent = { Text(transaction.categoryName) },
+        headlineContent = { Text(transaction.title) },
         supportingContent = {
             Text(
                 stringResource(
                     R.string.transaction_details,
+                    transaction.categoryName,
                     transaction.sourceName,
                     transaction.date.toDisplayText(),
                 ),

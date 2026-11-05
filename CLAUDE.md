@@ -6,7 +6,7 @@ Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 
 ## Product
 
-- The app tracks expenses and incomes.
+- The app tracks expenses and incomes. Each has a required title, which is its main label in the list.
 - Each expense or income comes from a source, such as cash or a bank account. Users can add their own sources, including several bank accounts. The app starts with one source: Gotówka (cash).
 - Each expense or income has a category. Users can add their own categories.
 - Expenses and incomes have separate category lists. Initial categories, shown in Polish in the app:
@@ -50,6 +50,7 @@ Layers:
 - `:domain` must not use Android, Room or Hilt. `javax.inject` annotations and coroutines are allowed.
 - Repository interfaces live in `:domain`. Implementations live in `:data` and are `internal`, along with entities, DAOs and mappers.
 - Room entities never leave `:data`. Map them to domain models at the repository boundary.
+- Any change to the database structure needs a version bump, a migration and a test in `MigrationTest`, and the new file in `data/schemas` gets committed. Never use destructive migrations, because this is the user's financial data.
 
 Presentation:
 - Each screen has a ViewModel exposing `StateFlow<UiState>`. Composables never touch repositories.

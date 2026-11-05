@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -92,6 +93,16 @@ fun TransactionFormScreen(
                 .padding(16.dp),
         ) {
             TransactionTypeSelector(selected = state.type, onSelect = viewModel::onTypeChange)
+
+            OutlinedTextField(
+                value = viewModel.title,
+                onValueChange = viewModel::onTitleChange,
+                singleLine = true,
+                label = { Text(stringResource(R.string.field_title)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                isError = state.error == SaveTransactionResult.MISSING_TITLE,
+                modifier = Modifier.fillMaxWidth(),
+            )
 
             OutlinedTextField(
                 value = viewModel.amount,
@@ -167,6 +178,7 @@ private fun DeleteConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Uni
 }
 
 private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
+    SaveTransactionResult.MISSING_TITLE -> R.string.error_missing_title
     SaveTransactionResult.INVALID_AMOUNT -> R.string.error_invalid_amount
     SaveTransactionResult.MISSING_SOURCE -> R.string.error_missing_source
     SaveTransactionResult.MISSING_CATEGORY -> R.string.error_missing_category

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.FinanseDatabase
+import com.fborowy.finanse30.data.local.MIGRATION_1_2
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.TransactionDao
@@ -30,6 +31,7 @@ internal object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FinanseDatabase =
         Room.databaseBuilder(context, FinanseDatabase::class.java, "finanse.db")
             .addCallback(SeedCallback(context))
+            .addMigrations(MIGRATION_1_2)
             .build()
 
     @Provides

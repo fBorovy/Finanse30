@@ -8,7 +8,13 @@ import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
 import javax.inject.Inject
 
-enum class SaveTransactionResult { SAVED, INVALID_AMOUNT, MISSING_SOURCE, MISSING_CATEGORY }
+enum class SaveTransactionResult {
+    SAVED,
+    MISSING_TITLE,
+    INVALID_AMOUNT,
+    MISSING_SOURCE,
+    MISSING_CATEGORY,
+}
 
 class SaveTransactionUseCase @Inject constructor(
     private val repository: TransactionRepository,
@@ -16,16 +22,20 @@ class SaveTransactionUseCase @Inject constructor(
     /** Updates the transaction with [id], or creates a new one if [id] is null. */
     suspend operator fun invoke(
         id: Long?,
+        title: String,
         amountText: String,
         source: Source?,
         category: Category?,
         date: LocalDate,
     ): SaveTransactionResult {
+        val trimmedTitle = title.trim()
+        if (trimmedTitle.isEmpty()) return SaveTransactionResult.MISSING_TITLE
         val amountMinor = parsePlnAmount(amountText) ?: return SaveTransactionResult.INVALID_AMOUNT
         if (source == null) return SaveTransactionResult.MISSING_SOURCE
         if (category == null) return SaveTransactionResult.MISSING_CATEGORY
 
         val input = TransactionInput(
+            title = trimmedTitle,
             amountMinor = amountMinor,
             date = date,
             sourceId = source.id,

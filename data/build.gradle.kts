@@ -19,6 +19,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
+    // Lets migration tests read the exported database schemas.
+    sourceSets.getByName("androidTest").assets.srcDir("schemas")
 }
 
 ksp {
@@ -35,4 +38,5 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.room.testing)
 }

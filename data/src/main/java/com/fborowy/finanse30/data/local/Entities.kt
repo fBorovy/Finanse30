@@ -40,6 +40,7 @@ internal data class CategoryEntity(
 )
 internal data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
     val amountMinor: Long,
     val epochDay: Long,
     val sourceId: Long,
@@ -49,6 +50,7 @@ internal data class TransactionEntity(
 /** A transaction joined with its source and category. */
 internal data class TransactionRow(
     val id: Long,
+    val title: String,
     val amountMinor: Long,
     val epochDay: Long,
     val type: TransactionType,

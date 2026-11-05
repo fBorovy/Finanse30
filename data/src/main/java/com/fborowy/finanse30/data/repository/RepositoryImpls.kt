@@ -69,6 +69,7 @@ internal class TransactionRepositoryImpl @Inject constructor(
 
 private fun TransactionInput.toEntity(id: Long = 0) = TransactionEntity(
     id = id,
+    title = title,
     amountMinor = amountMinor,
     epochDay = date.toEpochDay(),
     sourceId = sourceId,
@@ -77,6 +78,7 @@ private fun TransactionInput.toEntity(id: Long = 0) = TransactionEntity(
 
 private fun TransactionRow.toDomain() = Transaction(
     id = id,
+    title = title,
     type = type,
     amountMinor = amountMinor,
     date = LocalDate.ofEpochDay(epochDay),
