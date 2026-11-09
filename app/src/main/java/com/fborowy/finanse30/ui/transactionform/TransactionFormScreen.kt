@@ -114,6 +114,15 @@ fun TransactionFormScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            SelectionField(
+                label = stringResource(R.string.field_currency),
+                options = state.currencies,
+                selected = state.selectedCurrency,
+                optionLabel = { it },
+                onSelect = viewModel::onCurrencyChange,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             DateField(
                 label = stringResource(R.string.field_date),
                 date = state.date,
@@ -180,6 +189,7 @@ private fun DeleteConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Uni
 private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
     SaveTransactionResult.MISSING_TITLE -> R.string.error_missing_title
     SaveTransactionResult.INVALID_AMOUNT -> R.string.error_invalid_amount
+    SaveTransactionResult.MISSING_CURRENCY -> R.string.error_missing_currency
     SaveTransactionResult.MISSING_SOURCE -> R.string.error_missing_source
     SaveTransactionResult.MISSING_CATEGORY -> R.string.error_missing_category
     SaveTransactionResult.SAVED, null -> null

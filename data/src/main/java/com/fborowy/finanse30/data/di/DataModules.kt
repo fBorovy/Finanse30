@@ -3,15 +3,19 @@ package com.fborowy.finanse30.data.di
 import android.content.Context
 import androidx.room.Room
 import com.fborowy.finanse30.data.local.CategoryDao
+import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.MIGRATION_1_2
+import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
+import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import dagger.Binds
@@ -31,7 +35,7 @@ internal object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FinanseDatabase =
         Room.databaseBuilder(context, FinanseDatabase::class.java, "finanse.db")
             .addCallback(SeedCallback(context))
-            .addMigrations(MIGRATION_1_2)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
             .build()
 
     @Provides
@@ -39,6 +43,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideCategoryDao(database: FinanseDatabase): CategoryDao = database.categoryDao()
+
+    @Provides
+    fun provideCurrencyDao(database: FinanseDatabase): CurrencyDao = database.currencyDao()
 
     @Provides
     fun provideTransactionDao(database: FinanseDatabase): TransactionDao = database.transactionDao()
@@ -53,6 +60,9 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindCategoryRepository(impl: CategoryRepositoryImpl): CategoryRepository
+
+    @Binds
+    abstract fun bindCurrencyRepository(impl: CurrencyRepositoryImpl): CurrencyRepository
 
     @Binds
     abstract fun bindTransactionRepository(impl: TransactionRepositoryImpl): TransactionRepository

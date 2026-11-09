@@ -20,9 +20,20 @@ internal data class CategoryEntity(
     val type: TransactionType,
 )
 
+@Entity(tableName = "currencies")
+internal data class CurrencyEntity(
+    @PrimaryKey val code: String,
+)
+
 @Entity(
     tableName = "transactions",
     foreignKeys = [
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["code"],
+            childColumns = ["currencyCode"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
         ForeignKey(
             entity = SourceEntity::class,
             parentColumns = ["id"],
@@ -36,12 +47,13 @@ internal data class CategoryEntity(
             onDelete = ForeignKey.RESTRICT,
         ),
     ],
-    indices = [Index("sourceId"), Index("categoryId"), Index("epochDay")],
+    indices = [Index("sourceId"), Index("categoryId"), Index("epochDay"), Index("currencyCode")],
 )
 internal data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val amountMinor: Long,
+    val currencyCode: String,
     val epochDay: Long,
     val sourceId: Long,
     val categoryId: Long,
@@ -52,6 +64,7 @@ internal data class TransactionRow(
     val id: Long,
     val title: String,
     val amountMinor: Long,
+    val currencyCode: String,
     val epochDay: Long,
     val type: TransactionType,
     val sourceId: Long,

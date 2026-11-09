@@ -8,17 +8,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -26,9 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
-import com.fborowy.finanse30.domain.money.formatPlnAmount
+import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.toDisplayText
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,20 +45,43 @@ fun TransactionsScreen(
     onOpenTransaction: (Long) -> Unit,
     onOpenSources: () -> Unit,
     onOpenCategories: () -> Unit,
+    onOpenCurrencies: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var isMenuOpen by rememberSaveable { mutableStateOf(false) }
+
+    fun openFromMenu(open: () -> Unit) {
+        isMenuOpen = false
+        open()
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.transactions_title)) },
                 actions = {
-                    TextButton(onClick = onOpenSources) {
-                        Text(stringResource(R.string.sources_title))
-                    }
-                    TextButton(onClick = onOpenCategories) {
-                        Text(stringResource(R.string.categories_title))
+                    Box {
+                        IconButton(onClick = { isMenuOpen = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.action_more_options),
+                            )
+                        }
+                        DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sources_title)) },
+                                onClick = { openFromMenu(onOpenSources) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.categories_title)) },
+                                onClick = { openFromMenu(onOpenCategories) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.currencies_title)) },
+                                onClick = { openFromMenu(onOpenCurrencies) },
+                            )
+                        }
                     }
                 },
             )
@@ -87,7 +117,12 @@ fun TransactionsScreen(
 
 @Composable
 private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
-    val amount = formatPlnAmount(transaction.amountMinor)
+    val amount = formatAmount(transaction.amountMinor)
+    val currency = if (transaction.currencyCode == DEFAULT_CURRENCY_CODE) {
+        stringResource(R.string.currency_pln_symbol)
+    } else {
+        transaction.currencyCode
+    }
     val isIncome = transaction.type == TransactionType.INCOME
 
     ListItem(
@@ -108,6 +143,7 @@ private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
                 text = stringResource(
                     if (isIncome) R.string.amount_income else R.string.amount_expense,
                     amount,
+                    currency,
                 ),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isIncome) {

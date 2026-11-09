@@ -9,8 +9,9 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionType
-import com.fborowy.finanse30.domain.money.formatPlnAmount
+import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
@@ -38,6 +39,8 @@ data class TransactionFormUiState(
     val isLoading: Boolean = false,
     val type: TransactionType = TransactionType.EXPENSE,
     val date: LocalDate = LocalDate.now(),
+    val currencies: List<String> = emptyList(),
+    val selectedCurrency: String? = null,
     val sources: List<Source> = emptyList(),
     val selectedSource: Source? = null,
     val categories: List<Category> = emptyList(),
@@ -52,6 +55,7 @@ class TransactionFormViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     sourceRepository: SourceRepository,
     categoryRepository: CategoryRepository,
+    currencyRepository: CurrencyRepository,
     private val transactionRepository: TransactionRepository,
     private val saveTransaction: SaveTransactionUseCase,
 ) : ViewModel() {
@@ -60,6 +64,7 @@ class TransactionFormViewModel @Inject constructor(
         val isLoading: Boolean,
         val type: TransactionType = TransactionType.EXPENSE,
         val date: LocalDate = LocalDate.now(),
+        val currencyCode: String? = null,
         val sourceId: Long? = null,
         val categoryId: Long? = null,
         val error: SaveTransactionResult? = null,
@@ -86,7 +91,8 @@ class TransactionFormViewModel @Inject constructor(
         form,
         sourceRepository.observeSources(),
         categories,
-    ) { form, sources, categories ->
+        currencyRepository.observeCurrencyCodes(),
+    ) { form, sources, categories, currencies ->
         // The two type flows can briefly disagree after a switch, so keep only matching rows.
         val matchingCategories = categories.filter { it.type == form.type }
         TransactionFormUiState(
@@ -94,6 +100,9 @@ class TransactionFormViewModel @Inject constructor(
             isLoading = form.isLoading,
             type = form.type,
             date = form.date,
+            currencies = currencies,
+            // The list starts with the default currency, so a new transaction preselects it.
+            selectedCurrency = currencies.firstOrNull { it == form.currencyCode } ?: currencies.firstOrNull(),
             sources = sources,
             // Preselected so that a user with one source doesn't have to choose it.
             selectedSource = sources.firstOrNull { it.id == form.sourceId } ?: sources.firstOrNull(),
@@ -121,12 +130,13 @@ class TransactionFormViewModel @Inject constructor(
             return
         }
         title = transaction.title
-        amount = formatPlnAmount(transaction.amountMinor)
+        amount = formatAmount(transaction.amountMinor)
         form.update {
             it.copy(
                 isLoading = false,
                 type = transaction.type,
                 date = transaction.date,
+                currencyCode = transaction.currencyCode,
                 sourceId = transaction.sourceId,
                 categoryId = transaction.categoryId,
             )
@@ -154,6 +164,10 @@ class TransactionFormViewModel @Inject constructor(
         form.update { it.copy(date = date, error = null) }
     }
 
+    fun onCurrencyChange(currencyCode: String) {
+        form.update { it.copy(currencyCode = currencyCode, error = null) }
+    }
+
     fun onSourceChange(source: Source) {
         form.update { it.copy(sourceId = source.id, error = null) }
     }
@@ -171,6 +185,7 @@ class TransactionFormViewModel @Inject constructor(
                 id = transactionId,
                 title = title,
                 amountText = amount,
+                currencyCode = state.selectedCurrency,
                 source = state.selectedSource,
                 category = state.selectedCategory,
                 date = form.value.date,

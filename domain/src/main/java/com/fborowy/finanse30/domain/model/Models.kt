@@ -8,12 +8,13 @@ data class Source(val id: Long, val name: String)
 
 data class Category(val id: Long, val name: String, val type: TransactionType)
 
-/** An expense or income as shown to the user. [amountMinor] is in grosz. */
+/** An expense or income as shown to the user. [amountMinor] is in hundredths of [currencyCode]. */
 data class Transaction(
     val id: Long,
     val title: String,
     val type: TransactionType,
     val amountMinor: Long,
+    val currencyCode: String,
     val date: LocalDate,
     val sourceId: Long,
     val sourceName: String,
@@ -25,6 +26,7 @@ data class Transaction(
 data class TransactionInput(
     val title: String,
     val amountMinor: Long,
+    val currencyCode: String,
     val date: LocalDate,
     val sourceId: Long,
     val categoryId: Long,

@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
+import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
 import com.fborowy.finanse30.ui.sources.SourcesScreen
 import com.fborowy.finanse30.ui.transactionform.TRANSACTION_ID_ARG
 import com.fborowy.finanse30.ui.transactionform.TransactionFormScreen
@@ -18,6 +19,7 @@ private object Routes {
     const val EDIT_TRANSACTION = "edit-transaction/{$TRANSACTION_ID_ARG}"
     const val SOURCES = "sources"
     const val CATEGORIES = "categories"
+    const val CURRENCIES = "currencies"
 
     fun editTransaction(id: Long) = "edit-transaction/$id"
 }
@@ -40,6 +42,7 @@ fun FinanseNavHost() {
                 onOpenTransaction = { open(Routes.editTransaction(it)) },
                 onOpenSources = { open(Routes.SOURCES) },
                 onOpenCategories = { open(Routes.CATEGORIES) },
+                onOpenCurrencies = { open(Routes.CURRENCIES) },
             )
         }
         composable(Routes.ADD_TRANSACTION) {
@@ -56,6 +59,9 @@ fun FinanseNavHost() {
         }
         composable(Routes.CATEGORIES) {
             CategoriesScreen(onBack = goBack)
+        }
+        composable(Routes.CURRENCIES) {
+            CurrenciesScreen(onBack = goBack)
         }
     }
 }

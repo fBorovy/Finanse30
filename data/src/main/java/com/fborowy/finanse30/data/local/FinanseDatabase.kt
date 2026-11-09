@@ -6,16 +6,23 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.fborowy.finanse30.data.R
+import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.TransactionType
 
 @Database(
-    entities = [SourceEntity::class, CategoryEntity::class, TransactionEntity::class],
-    version = 2,
+    entities = [
+        SourceEntity::class,
+        CategoryEntity::class,
+        CurrencyEntity::class,
+        TransactionEntity::class,
+    ],
+    version = 3,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun sourceDao(): SourceDao
     abstract fun categoryDao(): CategoryDao
+    abstract fun currencyDao(): CurrencyDao
     abstract fun transactionDao(): TransactionDao
 }
 
@@ -32,10 +39,52 @@ internal val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
-/** Adds the starting source and categories when the database is first created. */
+/**
+ * Adds currencies. Existing transactions are in PLN.
+ *
+ * The table is rebuilt because SQLite can't add a NOT NULL column with a foreign key in place.
+ */
+internal val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS `currencies` (`code` TEXT NOT NULL, PRIMARY KEY(`code`))")
+        db.execSQL("INSERT INTO currencies (code) VALUES ('$DEFAULT_CURRENCY_CODE')")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `transactions_new` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT NOT NULL,
+                `amountMinor` INTEGER NOT NULL,
+                `currencyCode` TEXT NOT NULL,
+                `epochDay` INTEGER NOT NULL,
+                `sourceId` INTEGER NOT NULL,
+                `categoryId` INTEGER NOT NULL,
+                FOREIGN KEY(`currencyCode`) REFERENCES `currencies`(`code`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            INSERT INTO transactions_new (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId)
+            SELECT id, title, amountMinor, '$DEFAULT_CURRENCY_CODE', epochDay, sourceId, categoryId
+            FROM transactions
+            """.trimIndent(),
+        )
+        db.execSQL("DROP TABLE transactions")
+        db.execSQL("ALTER TABLE transactions_new RENAME TO transactions")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_sourceId` ON `transactions` (`sourceId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_categoryId` ON `transactions` (`categoryId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_epochDay` ON `transactions` (`epochDay`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_currencyCode` ON `transactions` (`currencyCode`)")
+    }
+}
+
+/** Adds the starting source, categories and currency when the database is first created. */
 internal class SeedCallback(private val context: Context) : RoomDatabase.Callback() {
 
     override fun onCreate(db: SupportSQLiteDatabase) {
+        db.execSQL("INSERT INTO currencies (code) VALUES (?)", arrayOf(DEFAULT_CURRENCY_CODE))
         db.execSQL(
             "INSERT INTO sources (name) VALUES (?)",
             arrayOf(context.getString(R.string.seed_source_cash)),

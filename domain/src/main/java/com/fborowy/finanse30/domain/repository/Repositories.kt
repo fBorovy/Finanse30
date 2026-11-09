@@ -21,6 +21,14 @@ interface CategoryRepository {
     suspend fun addCategory(name: String, type: TransactionType): Boolean
 }
 
+interface CurrencyRepository {
+    /** The user's currencies as ISO 4217 codes, with the default currency first. */
+    fun observeCurrencyCodes(): Flow<List<String>>
+
+    /** Returns false if this currency is already on the list. */
+    suspend fun addCurrency(code: String): Boolean
+}
+
 interface TransactionRepository {
     /** Newest first. */
     fun observeTransactions(): Flow<List<Transaction>>

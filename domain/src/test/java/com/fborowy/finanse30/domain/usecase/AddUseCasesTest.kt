@@ -98,11 +98,11 @@ class AddUseCasesTest {
     fun `saving without an id adds a transaction with a trimmed title`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository)(
-            null, "  Kino ", "19,99", source, category, date,
+            null, "  Kino ", "19,99", "EUR", source, category, date,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
         assertEquals(
-            listOf(TransactionInput("Kino", 1999, date, source.id, category.id)),
+            listOf(TransactionInput("Kino", 1999, "EUR", date, source.id, category.id)),
             repository.added,
         )
         assertTrue(repository.updated.isEmpty())
@@ -112,11 +112,11 @@ class AddUseCasesTest {
     fun `saving with an id updates that transaction`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository)(
-            7, "Czynsz", "1 234,50", source, category, date,
+            7, "Czynsz", "1 234,50", "PLN", source, category, date,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
         assertEquals(
-            listOf(7L to TransactionInput("Czynsz", 123450, date, source.id, category.id)),
+            listOf(7L to TransactionInput("Czynsz", 123450, "PLN", date,source.id, category.id)),
             repository.updated,
         )
         assertTrue(repository.added.isEmpty())
@@ -128,19 +128,23 @@ class AddUseCasesTest {
         val useCase = SaveTransactionUseCase(repository)
         assertEquals(
             SaveTransactionResult.MISSING_TITLE,
-            useCase(null, "   ", "10", source, category, date),
+            useCase(null, "   ", "10", "PLN", source, category, date),
         )
         assertEquals(
             SaveTransactionResult.INVALID_AMOUNT,
-            useCase(null, "Kino", "abc", source, category, date),
+            useCase(null, "Kino", "abc", "PLN", source, category, date),
+        )
+        assertEquals(
+            SaveTransactionResult.MISSING_CURRENCY,
+            useCase(null, "Kino", "10", null, source, category, date),
         )
         assertEquals(
             SaveTransactionResult.MISSING_SOURCE,
-            useCase(null, "Kino", "10", null, category, date),
+            useCase(null, "Kino", "10", "PLN", null, category, date),
         )
         assertEquals(
             SaveTransactionResult.MISSING_CATEGORY,
-            useCase(7, "Kino", "10", source, null, date),
+            useCase(7, "Kino", "10", "PLN", source, null, date),
         )
         assertTrue(repository.added.isEmpty())
         assertTrue(repository.updated.isEmpty())

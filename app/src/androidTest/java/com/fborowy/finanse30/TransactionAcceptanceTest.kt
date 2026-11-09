@@ -39,7 +39,7 @@ class TransactionAcceptanceTest {
         tapSave()
 
         val row = hasText(title) and
-            hasText(string(R.string.amount_expense, "12,50")) and
+            hasText(string(R.string.amount_expense, "12,50", "zł")) and
             hasText("$GROCERY · $CASH ·", substring = true)
         waitUntilExists(row)
         composeRule.onNode(row).assertIsDisplayed()
@@ -64,7 +64,7 @@ class TransactionAcceptanceTest {
         tapSave()
 
         val row = hasText(title) and
-            hasText(string(R.string.amount_income, "100,00")) and
+            hasText(string(R.string.amount_income, "100,00", "zł")) and
             hasText("$SALARY · $CASH ·", substring = true)
         waitUntilExists(row)
         composeRule.onNode(row).assertIsDisplayed()

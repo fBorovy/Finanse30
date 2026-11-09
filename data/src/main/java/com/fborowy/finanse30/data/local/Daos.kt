@@ -29,10 +29,21 @@ internal interface CategoryDao {
 }
 
 @Dao
+internal interface CurrencyDao {
+    /** The default currency first, then by code. */
+    @Query("SELECT * FROM currencies ORDER BY code != 'PLN', code")
+    fun observeAll(): Flow<List<CurrencyEntity>>
+
+    /** Returns -1 if the currency is already on the list. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(currency: CurrencyEntity): Long
+}
+
+@Dao
 internal interface TransactionDao {
     @Query(
         """
-        SELECT t.id, t.title, t.amountMinor, t.epochDay, c.type,
+        SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
                t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
@@ -44,7 +55,7 @@ internal interface TransactionDao {
 
     @Query(
         """
-        SELECT t.id, t.title, t.amountMinor, t.epochDay, c.type,
+        SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
                t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId

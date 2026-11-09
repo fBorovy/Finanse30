@@ -1,10 +1,12 @@
 package com.fborowy.finanse30.data
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.MIGRATION_1_2
+import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -55,6 +57,81 @@ class MigrationTest {
                 assertEquals(500000L, cursor.getLong(2))
             }
         }
+    }
+
+    @Test
+    fun migrating2To3KeepsTransactionsAndSetsThemToPln() {
+        helper.createDatabase(DB_NAME, 2).use { db ->
+            insertStartingRows(db)
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, epochDay, sourceId, categoryId)
+                VALUES (10, 'Kino', 1999, 20000, 1, 1), (11, 'Pensja', 500000, 20001, 1, 2)
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 3 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 3, true, MIGRATION_2_3).use { db ->
+            db.query("SELECT code FROM currencies").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("PLN", cursor.getString(0))
+            }
+            db.query(
+                "SELECT id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId " +
+                    "FROM transactions ORDER BY id",
+            ).use { cursor ->
+                assertEquals(2, cursor.count)
+
+                cursor.moveToNext()
+                assertEquals(10L, cursor.getLong(0))
+                assertEquals("Kino", cursor.getString(1))
+                assertEquals(1999L, cursor.getLong(2))
+                assertEquals("PLN", cursor.getString(3))
+                assertEquals(20000L, cursor.getLong(4))
+                assertEquals(1L, cursor.getLong(5))
+                assertEquals(1L, cursor.getLong(6))
+
+                cursor.moveToNext()
+                assertEquals(11L, cursor.getLong(0))
+                assertEquals("Pensja", cursor.getString(1))
+                assertEquals(500000L, cursor.getLong(2))
+                assertEquals("PLN", cursor.getString(3))
+                assertEquals(20001L, cursor.getLong(4))
+                assertEquals(1L, cursor.getLong(5))
+                assertEquals(2L, cursor.getLong(6))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To3KeepsTransactions() {
+        helper.createDatabase(DB_NAME, 1).use { db ->
+            insertStartingRows(db)
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId)
+                VALUES (10, 1999, 20000, 1, 1)
+                """.trimIndent(),
+            )
+        }
+
+        helper.runMigrationsAndValidate(DB_NAME, 3, true, MIGRATION_1_2, MIGRATION_2_3).use { db ->
+            db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Rozrywka", cursor.getString(0))
+                assertEquals(1999L, cursor.getLong(1))
+                assertEquals("PLN", cursor.getString(2))
+            }
+        }
+    }
+
+    private fun insertStartingRows(db: SupportSQLiteDatabase) {
+        db.execSQL("INSERT INTO sources (id, name) VALUES (1, 'Gotówka')")
+        db.execSQL("INSERT INTO categories (id, name, type) VALUES (1, 'Rozrywka', 'EXPENSE')")
+        db.execSQL("INSERT INTO categories (id, name, type) VALUES (2, 'Wynagrodzenie', 'INCOME')")
     }
 
     private companion object {

@@ -12,7 +12,7 @@ Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 - Expenses and incomes have separate category lists. Initial categories, shown in Polish in the app:
   - Expenses: Grocery (Zakupy spożywcze), Entertainment (Rozrywka)
   - Incomes: Salary (Wynagrodzenie)
-- Currency is PLN only for now.
+- Each expense or income has a currency, which must be on the user's list. Users add currencies to that list from a built-in list of world currencies. The app starts with PLN. Amounts aren't converted between currencies.
 - The app's language is Polish.
 
 ## Commands

@@ -3,7 +3,7 @@ package com.fborowy.finanse30.domain.usecase
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionInput
-import com.fborowy.finanse30.domain.money.parsePlnAmount
+import com.fborowy.finanse30.domain.money.parseAmount
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
 import javax.inject.Inject
@@ -12,6 +12,7 @@ enum class SaveTransactionResult {
     SAVED,
     MISSING_TITLE,
     INVALID_AMOUNT,
+    MISSING_CURRENCY,
     MISSING_SOURCE,
     MISSING_CATEGORY,
 }
@@ -24,19 +25,22 @@ class SaveTransactionUseCase @Inject constructor(
         id: Long?,
         title: String,
         amountText: String,
+        currencyCode: String?,
         source: Source?,
         category: Category?,
         date: LocalDate,
     ): SaveTransactionResult {
         val trimmedTitle = title.trim()
         if (trimmedTitle.isEmpty()) return SaveTransactionResult.MISSING_TITLE
-        val amountMinor = parsePlnAmount(amountText) ?: return SaveTransactionResult.INVALID_AMOUNT
+        val amountMinor = parseAmount(amountText) ?: return SaveTransactionResult.INVALID_AMOUNT
+        if (currencyCode == null) return SaveTransactionResult.MISSING_CURRENCY
         if (source == null) return SaveTransactionResult.MISSING_SOURCE
         if (category == null) return SaveTransactionResult.MISSING_CATEGORY
 
         val input = TransactionInput(
             title = trimmedTitle,
             amountMinor = amountMinor,
+            currencyCode = currencyCode,
             date = date,
             sourceId = source.id,
             categoryId = category.id,

@@ -2,6 +2,8 @@ package com.fborowy.finanse30.data.repository
 
 import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CategoryEntity
+import com.fborowy.finanse30.data.local.CurrencyDao
+import com.fborowy.finanse30.data.local.CurrencyEntity
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.SourceEntity
 import com.fborowy.finanse30.data.local.TransactionDao
@@ -13,6 +15,7 @@ import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
@@ -44,6 +47,17 @@ internal class CategoryRepositoryImpl @Inject constructor(
         dao.insert(CategoryEntity(name = name, type = type)) != INSERT_IGNORED
 }
 
+internal class CurrencyRepositoryImpl @Inject constructor(
+    private val dao: CurrencyDao,
+) : CurrencyRepository {
+
+    override fun observeCurrencyCodes(): Flow<List<String>> =
+        dao.observeAll().map { rows -> rows.map { it.code } }
+
+    override suspend fun addCurrency(code: String): Boolean =
+        dao.insert(CurrencyEntity(code)) != INSERT_IGNORED
+}
+
 internal class TransactionRepositoryImpl @Inject constructor(
     private val dao: TransactionDao,
 ) : TransactionRepository {
@@ -71,6 +85,7 @@ private fun TransactionInput.toEntity(id: Long = 0) = TransactionEntity(
     id = id,
     title = title,
     amountMinor = amountMinor,
+    currencyCode = currencyCode,
     epochDay = date.toEpochDay(),
     sourceId = sourceId,
     categoryId = categoryId,
@@ -81,6 +96,7 @@ private fun TransactionRow.toDomain() = Transaction(
     title = title,
     type = type,
     amountMinor = amountMinor,
+    currencyCode = currencyCode,
     date = LocalDate.ofEpochDay(epochDay),
     sourceId = sourceId,
     sourceName = sourceName,
