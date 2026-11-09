@@ -4,6 +4,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 enum class AddNameResult { ADDED, BLANK_NAME, ALREADY_EXISTS }
 
@@ -11,20 +12,34 @@ class AddSourceUseCase @Inject constructor(
     private val repository: SourceRepository,
 ) {
     suspend operator fun invoke(name: String): AddNameResult =
-        addTrimmedName(name) { repository.addSource(it) }
+        addUniqueName(
+            name = name,
+            existingNames = { repository.observeSources().first().map { it.name } },
+            add = { repository.addSource(it) },
+        )
 }
 
 class AddCategoryUseCase @Inject constructor(
     private val repository: CategoryRepository,
 ) {
     suspend operator fun invoke(name: String, type: TransactionType): AddNameResult =
-        addTrimmedName(name) { repository.addCategory(it, type) }
+        addUniqueName(
+            name = name,
+            existingNames = { repository.observeCategories(type).first().map { it.name } },
+            add = { repository.addCategory(it, type) },
+        )
 }
 
-private suspend fun addTrimmedName(name: String, add: suspend (String) -> Boolean): AddNameResult {
+// The database's NOCASE collation only folds ASCII, so Polish letters are compared here.
+private suspend fun addUniqueName(
+    name: String,
+    existingNames: suspend () -> List<String>,
+    add: suspend (String) -> Boolean,
+): AddNameResult {
     val trimmed = name.trim()
     return when {
         trimmed.isEmpty() -> AddNameResult.BLANK_NAME
+        existingNames().any { it.equals(trimmed, ignoreCase = true) } -> AddNameResult.ALREADY_EXISTS
         add(trimmed) -> AddNameResult.ADDED
         else -> AddNameResult.ALREADY_EXISTS
     }

@@ -11,6 +11,7 @@ import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -20,14 +21,18 @@ class AddUseCasesTest {
 
     private class FakeSources : SourceRepository {
         val names = mutableListOf<String>()
-        override fun observeSources(): Flow<List<Source>> = emptyFlow()
+        override fun observeSources(): Flow<List<Source>> = flow {
+            emit(names.map { Source(id = 0, name = it) })
+        }
         override suspend fun addSource(name: String): Boolean =
             if (name in names) false else names.add(name)
     }
 
     private class FakeCategories : CategoryRepository {
         val added = mutableListOf<Pair<String, TransactionType>>()
-        override fun observeCategories(type: TransactionType): Flow<List<Category>> = emptyFlow()
+        override fun observeCategories(type: TransactionType): Flow<List<Category>> = flow {
+            emit(added.filter { it.second == type }.map { Category(id = 0, name = it.first, type = type) })
+        }
         override suspend fun addCategory(name: String, type: TransactionType): Boolean =
             if (name to type in added) false else added.add(name to type)
     }
@@ -64,6 +69,21 @@ class AddUseCasesTest {
         assertEquals(AddNameResult.BLANK_NAME, useCase("   "))
         assertEquals(AddNameResult.ADDED, useCase("mBank"))
         assertEquals(AddNameResult.ALREADY_EXISTS, useCase("mBank"))
+    }
+
+    @Test
+    fun `a source name differing only in Polish letter case is rejected`() = runBlocking {
+        val repository = FakeSources().apply { names.add("Gotówka") }
+        assertEquals(AddNameResult.ALREADY_EXISTS, AddSourceUseCase(repository)("GOTÓWKA"))
+        assertEquals(listOf("Gotówka"), repository.names)
+    }
+
+    @Test
+    fun `a category name differing only in Polish letter case is rejected for the same type`() = runBlocking {
+        val useCase = AddCategoryUseCase(FakeCategories())
+        assertEquals(AddNameResult.ADDED, useCase("Żywność", TransactionType.EXPENSE))
+        assertEquals(AddNameResult.ALREADY_EXISTS, useCase("ŻYWNOŚĆ", TransactionType.EXPENSE))
+        assertEquals(AddNameResult.ADDED, useCase("ŻYWNOŚĆ", TransactionType.INCOME))
     }
 
     @Test
