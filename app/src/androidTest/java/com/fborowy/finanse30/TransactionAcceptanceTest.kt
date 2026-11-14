@@ -15,10 +15,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.YearMonth
-import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import kotlin.random.Random
 
 /**
  * Drives the real app, from the UI down to the real database, the way a user would.
@@ -33,7 +33,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun addedExpenseAppearsInTheListWithItsDetails() {
-        val title = uniqueTitle()
+        val title = named("Biedronka")
 
         openNewTransactionForm()
         enterText(R.string.field_title, title)
@@ -52,7 +52,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun addedIncomeUsesTheIncomeCategoriesAndAppearsInTheList() {
-        val title = uniqueTitle()
+        val title = named("Wypłata")
 
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_income)).performClick()
@@ -102,7 +102,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun anExpenseAddedTodayIsCountedInTheCurrentMonthOnly() {
-        val title = uniqueTitle()
+        val title = named("Kawa")
 
         openNewTransactionForm()
         enterText(R.string.field_title, title)
@@ -123,9 +123,9 @@ class TransactionAcceptanceTest {
 
     @Test
     fun expensesInANewGroupShowAsOneRowThatExpandsToShowThem() {
-        val group = "Grupa ${UUID.randomUUID()}"
-        val first = uniqueTitle()
-        val second = uniqueTitle()
+        val group = named("Wyjazd")
+        val first = named("Hotel")
+        val second = named("Kolacja")
 
         openNewTransactionForm()
         enterText(R.string.field_title, first)
@@ -168,9 +168,9 @@ class TransactionAcceptanceTest {
 
     @Test
     fun selectedTransactionsCanBeMovedIntoANewGroupAndOutAgain() {
-        val group = "Grupa ${UUID.randomUUID()}"
-        val first = uniqueTitle()
-        val second = uniqueTitle()
+        val group = named("Remont")
+        val first = named("Farba")
+        val second = named("Pędzle")
         addExpense(first, "10")
         addExpense(second, "20")
         waitUntilExists(hasText(first))
@@ -270,7 +270,8 @@ class TransactionAcceptanceTest {
     private fun string(@StringRes id: Int, vararg args: Any): String =
         composeRule.activity.getString(id, *args)
 
-    private fun uniqueTitle() = "Test ${UUID.randomUUID()}"
+    // The database is shared between tests and runs, so a number keeps each name apart.
+    private fun named(name: String) = "$name ${Random.nextInt(1000, 10000)}"
 
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
