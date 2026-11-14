@@ -1,8 +1,9 @@
 package com.fborowy.finanse30.ui.transactions
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -30,6 +33,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,11 +55,13 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.toDisplayText
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,53 +77,78 @@ fun TransactionsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
+    val selection = state.selection
 
     fun openFromMenu(open: () -> Unit) {
         isMenuOpen = false
         open()
     }
 
+    BackHandler(enabled = selection.isActive, onBack = viewModel::clearSelection)
+
+    if (selection.isCreatingGroup) {
+        NewGroupDialog(
+            name = viewModel.newGroupName,
+            error = selection.newGroupError,
+            onNameChange = viewModel::onNewGroupNameChange,
+            onConfirm = viewModel::createGroupForSelection,
+            onDismiss = viewModel::cancelNewGroup,
+        )
+    }
+
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.transactions_title)) },
-                actions = {
-                    SortMenu(selected = state.sort, onSortChosen = viewModel::setSort)
-                    Box {
-                        IconButton(onClick = { isMenuOpen = true }) {
-                            Icon(
-                                imageVector = Icons.Default.MoreVert,
-                                contentDescription = stringResource(R.string.action_more_options),
-                            )
+            if (selection.isActive) {
+                SelectionTopBar(
+                    count = selection.transactionIds.size,
+                    groups = state.groups,
+                    onClose = viewModel::clearSelection,
+                    onMoveToGroup = viewModel::moveSelectionToGroup,
+                    onNewGroup = viewModel::startNewGroup,
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.transactions_title)) },
+                    actions = {
+                        SortMenu(selected = state.sort, onSortChosen = viewModel::setSort)
+                        Box {
+                            IconButton(onClick = { isMenuOpen = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.action_more_options),
+                                )
+                            }
+                            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.sources_title)) },
+                                    onClick = { openFromMenu(onOpenSources) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.categories_title)) },
+                                    onClick = { openFromMenu(onOpenCategories) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.currencies_title)) },
+                                    onClick = { openFromMenu(onOpenCurrencies) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.groups_title)) },
+                                    onClick = { openFromMenu(onOpenGroups) },
+                                )
+                            }
                         }
-                        DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.sources_title)) },
-                                onClick = { openFromMenu(onOpenSources) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.categories_title)) },
-                                onClick = { openFromMenu(onOpenCategories) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.currencies_title)) },
-                                onClick = { openFromMenu(onOpenCurrencies) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.groups_title)) },
-                                onClick = { openFromMenu(onOpenGroups) },
-                            )
-                        }
-                    }
-                },
-            )
+                    },
+                )
+            }
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAddTransaction) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = stringResource(R.string.add_transaction_title),
-                )
+            if (!selection.isActive) {
+                FloatingActionButton(onClick = onAddTransaction) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = stringResource(R.string.add_transaction_title),
+                    )
+                }
             }
         },
     ) { padding ->
@@ -146,18 +177,40 @@ fun TransactionsScreen(
                     state.items.forEach { row ->
                         when (row) {
                             is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
-                                TransactionRow(row.transaction, onClick = { onOpenTransaction(row.transaction.id) })
+                                SelectableTransactionRow(
+                                    transaction = row.transaction,
+                                    selection = selection,
+                                    onOpen = onOpenTransaction,
+                                    onToggle = viewModel::toggleSelection,
+                                    isInGroup = false,
+                                )
                             }
                             is TransactionListItem.Group -> {
                                 val isExpanded = row.group.id in state.expandedGroupIds
+                                val memberIds = row.transactions.map { it.id }
                                 item(key = "g${row.group.id}") {
-                                    GroupRow(row, isExpanded, onClick = { viewModel.toggleGroup(row.group.id) })
+                                    GroupRow(
+                                        group = row,
+                                        isExpanded = isExpanded,
+                                        isSelecting = selection.isActive,
+                                        isSelected = selection.transactionIds.containsAll(memberIds),
+                                        onClick = {
+                                            if (selection.isActive) {
+                                                viewModel.toggleSelection(memberIds)
+                                            } else {
+                                                viewModel.toggleGroup(row.group.id)
+                                            }
+                                        },
+                                        onLongClick = { viewModel.toggleSelection(memberIds) },
+                                    )
                                 }
                                 if (isExpanded) {
                                     items(row.transactions, key = { "t${it.id}" }) { transaction ->
-                                        TransactionRow(
-                                            transaction,
-                                            onClick = { onOpenTransaction(transaction.id) },
+                                        SelectableTransactionRow(
+                                            transaction = transaction,
+                                            selection = selection,
+                                            onOpen = onOpenTransaction,
+                                            onToggle = viewModel::toggleSelection,
                                             isInGroup = true,
                                         )
                                     }
@@ -247,7 +300,14 @@ private fun TotalLine(label: String, amounts: List<CurrencyAmount>, type: Transa
 }
 
 @Composable
-private fun GroupRow(group: TransactionListItem.Group, isExpanded: Boolean, onClick: () -> Unit) {
+private fun GroupRow(
+    group: TransactionListItem.Group,
+    isExpanded: Boolean,
+    isSelecting: Boolean,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     val count = group.transactions.size
     val dates = if (group.from == group.to) {
         group.from.toDisplayText()
@@ -256,19 +316,30 @@ private fun GroupRow(group: TransactionListItem.Group, isExpanded: Boolean, onCl
     }
 
     ListItem(
-        modifier = Modifier.clickable(
-            onClickLabel = stringResource(if (isExpanded) R.string.group_collapse else R.string.group_expand),
+        modifier = Modifier.combinedClickable(
+            onClickLabel = when {
+                isSelecting -> stringResource(R.string.action_select)
+                isExpanded -> stringResource(R.string.group_collapse)
+                else -> stringResource(R.string.group_expand)
+            },
+            onLongClickLabel = stringResource(R.string.action_select),
             onClick = onClick,
+            onLongClick = onLongClick,
         ),
+        colors = selectedColors(isSelected),
         leadingContent = {
-            Icon(
-                imageVector = if (isExpanded) {
-                    Icons.Default.KeyboardArrowDown
-                } else {
-                    Icons.AutoMirrored.Filled.KeyboardArrowRight
-                },
-                contentDescription = null,
-            )
+            if (isSelecting) {
+                Checkbox(checked = isSelected, onCheckedChange = null)
+            } else {
+                Icon(
+                    imageVector = if (isExpanded) {
+                        Icons.Default.KeyboardArrowDown
+                    } else {
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight
+                    },
+                    contentDescription = null,
+                )
+            }
         },
         headlineContent = { Text(group.group.name, fontWeight = FontWeight.SemiBold) },
         supportingContent = {
@@ -281,38 +352,60 @@ private fun GroupRow(group: TransactionListItem.Group, isExpanded: Boolean, onCl
             )
         },
         trailingContent = {
+            // One line per amount keeps this column narrow, leaving room for the group's name.
             Column(horizontalAlignment = Alignment.End) {
                 listOf(
                     TransactionType.EXPENSE to group.totals.expenses,
                     TransactionType.INCOME to group.totals.incomes,
-                ).filter { (_, amounts) -> amounts.isNotEmpty() }.forEach { (type, amounts) ->
-                    Text(
-                        text = amounts
-                            .map { signedAmount(type, it.amountMinor, it.currencyCode) }
-                            .joinToString(stringResource(R.string.amounts_separator)),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = amountColor(type),
-                    )
+                ).forEach { (type, amounts) ->
+                    amounts.forEach {
+                        Text(
+                            text = signedAmount(type, it.amountMinor, it.currencyCode),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = amountColor(type),
+                        )
+                    }
                 }
             }
         },
     )
 }
 
-/** A transaction in the list. One shown inside an expanded group is indented on a tinted background. */
+/**
+ * A transaction in the list. One shown inside an expanded group is indented on a tinted background.
+ * While transactions are being selected, a tap selects instead of opening; a long press always selects.
+ */
 @Composable
-private fun TransactionRow(transaction: Transaction, onClick: () -> Unit, isInGroup: Boolean = false) {
+private fun SelectableTransactionRow(
+    transaction: Transaction,
+    selection: Selection,
+    onOpen: (Long) -> Unit,
+    onToggle: (Collection<Long>) -> Unit,
+    isInGroup: Boolean,
+) {
+    val isSelected = transaction.id in selection.transactionIds
     ListItem(
         modifier = Modifier
             .then(
                 if (isInGroup) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier,
             )
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.action_select),
+                onClick = {
+                    if (selection.isActive) onToggle(listOf(transaction.id)) else onOpen(transaction.id)
+                },
+                onLongClick = { onToggle(listOf(transaction.id)) },
+            )
             .padding(start = if (isInGroup) 24.dp else 0.dp),
-        colors = if (isInGroup) {
-            ListItemDefaults.colors(containerColor = Color.Transparent)
+        colors = when {
+            isSelected -> selectedColors(true)
+            isInGroup -> ListItemDefaults.colors(containerColor = Color.Transparent)
+            else -> ListItemDefaults.colors()
+        },
+        leadingContent = if (selection.isActive) {
+            { Checkbox(checked = isSelected, onCheckedChange = null) }
         } else {
-            ListItemDefaults.colors()
+            null
         },
         headlineContent = { Text(transaction.title) },
         supportingContent = {
@@ -331,6 +424,64 @@ private fun TransactionRow(transaction: Transaction, onClick: () -> Unit, isInGr
                 style = MaterialTheme.typography.titleMedium,
                 color = amountColor(transaction.type),
             )
+        },
+    )
+}
+
+@Composable
+private fun selectedColors(isSelected: Boolean) = if (isSelected) {
+    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+} else {
+    ListItemDefaults.colors()
+}
+
+/** Replaces the normal top bar while transactions are selected. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionTopBar(
+    count: Int,
+    groups: List<TransactionGroup>,
+    onClose: () -> Unit,
+    onMoveToGroup: (TransactionGroup?) -> Unit,
+    onNewGroup: () -> Unit,
+) {
+    var isMenuOpen by rememberSaveable { mutableStateOf(false) }
+
+    fun choose(action: () -> Unit) {
+        isMenuOpen = false
+        action()
+    }
+
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel_selection))
+            }
+        },
+        title = { Text(stringResource(R.string.selection_count, count)) },
+        actions = {
+            Box {
+                TextButton(onClick = { isMenuOpen = true }) {
+                    Text(stringResource(R.string.action_to_group))
+                }
+                DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                    groups.forEach { group ->
+                        DropdownMenuItem(
+                            text = { Text(group.name) },
+                            onClick = { choose { onMoveToGroup(group) } },
+                        )
+                    }
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.group_new)) },
+                        onClick = { choose(onNewGroup) },
+                    )
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.group_remove)) },
+                        onClick = { choose { onMoveToGroup(null) } },
+                    )
+                }
+            }
         },
     )
 }

@@ -16,6 +16,11 @@
     <string name="group_details">%1$s · %2$s</string>
     <string name="group_expand">Rozwiń</string>
     <string name="group_collapse">Zwiń</string>
+    <string name="group_remove">Usuń z grupy</string>
+    <string name="selection_count">Zaznaczono: %d</string>
+    <string name="action_select">Zaznacz</string>
+    <string name="action_cancel_selection">Anuluj zaznaczanie</string>
+    <string name="action_to_group">Do grupy</string>
     <plurals name="transaction_count">
         <item quantity="one">%d transakcja</item>
         <item quantity="few">%d transakcje</item>

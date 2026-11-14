@@ -35,10 +35,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionGroup
-import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
+import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.TransactionTypeSelector
 
@@ -223,42 +223,6 @@ private fun GroupField(
             }
         },
         modifier = modifier,
-    )
-}
-
-@Composable
-private fun NewGroupDialog(
-    name: String,
-    error: AddNameResult?,
-    onNameChange: (String) -> Unit,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val errorText = when (error) {
-        AddNameResult.BLANK_NAME -> stringResource(R.string.error_name_blank)
-        AddNameResult.ALREADY_EXISTS -> stringResource(R.string.error_name_exists)
-        AddNameResult.ADDED, null -> null
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.groups_new)) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = onNameChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.group_name)) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                isError = errorText != null,
-                supportingText = errorText?.let { { Text(it) } },
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_add)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
     )
 }
 

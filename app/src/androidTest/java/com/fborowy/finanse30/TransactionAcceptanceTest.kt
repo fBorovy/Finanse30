@@ -9,7 +9,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.YearMonth
@@ -162,6 +164,52 @@ class TransactionAcceptanceTest {
 
         deleteTransaction(first)
         deleteTransaction(second)
+    }
+
+    @Test
+    fun selectedTransactionsCanBeMovedIntoANewGroupAndOutAgain() {
+        val group = "Grupa ${UUID.randomUUID()}"
+        val first = uniqueTitle()
+        val second = uniqueTitle()
+        addExpense(first, "10")
+        addExpense(second, "20")
+        waitUntilExists(hasText(first))
+        waitUntilExists(hasText(second))
+
+        composeRule.onNodeWithText(first).performTouchInput { longClick() }
+        composeRule.onNodeWithText(string(R.string.selection_count, 1)).assertExists()
+        composeRule.onNodeWithText(second).performClick()
+        composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertExists()
+
+        composeRule.onNodeWithText(string(R.string.action_to_group)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_new)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_name)).performTextInput(group)
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+
+        val groupRow = hasText(group) and hasText(groupCount(2), substring = true)
+        waitUntilExists(groupRow)
+        composeRule.onNodeWithText(first).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertDoesNotExist()
+
+        composeRule.onNode(groupRow).performTouchInput { longClick() }
+        composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertExists()
+        composeRule.onNodeWithText(string(R.string.action_to_group)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_remove)).performClick()
+
+        waitUntilExists(hasText(first))
+        waitUntilExists(hasText(second))
+        composeRule.onNodeWithText(group).assertDoesNotExist()
+
+        deleteTransaction(first)
+        deleteTransaction(second)
+    }
+
+    private fun addExpense(title: String, amount: String) {
+        openNewTransactionForm()
+        enterText(R.string.field_title, title)
+        enterText(R.string.field_amount, amount)
+        chooseCategory(GROCERY)
+        tapSave()
     }
 
     private fun openGroupMenu() {
