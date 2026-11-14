@@ -51,6 +51,12 @@
         <item>Gru</item>
     </string-array>
 
+    <string name="action_sort">Sortuj</string>
+    <string name="sort_newest">Najnowsze</string>
+    <string name="sort_oldest">Najstarsze</string>
+    <string name="sort_highest">Najwyższa kwota</string>
+    <string name="sort_lowest">Najniższa kwota</string>
+
     <string name="add_transaction_title">Nowa transakcja</string>
     <string name="edit_transaction_title">Edytuj transakcję</string>
     <string name="delete_transaction_title">Usunąć transakcję?</string>

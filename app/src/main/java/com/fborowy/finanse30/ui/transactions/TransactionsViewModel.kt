@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionSort
+import com.fborowy.finanse30.domain.model.sortedBy
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.summarize
 import com.fborowy.finanse30.domain.repository.TransactionRepository
@@ -14,6 +16,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -33,6 +36,7 @@ sealed interface ListPeriod {
 data class TransactionsUiState(
     val period: ListPeriod,
     val isLoading: Boolean = true,
+    val sort: TransactionSort = TransactionSort.NEWEST,
     val transactions: List<Transaction> = emptyList(),
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
 )
@@ -44,16 +48,20 @@ class TransactionsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val period = MutableStateFlow<ListPeriod>(ListPeriod.Month(YearMonth.now()))
+    private val sort = MutableStateFlow(TransactionSort.NEWEST)
 
-    val uiState: StateFlow<TransactionsUiState> = period.flatMapLatest { period ->
-        repository.observeTransactions(period.range).map { transactions ->
-            TransactionsUiState(
-                period = period,
-                isLoading = false,
-                transactions = transactions,
-                totals = summarize(transactions),
-            )
-        }
+    private val loaded = period.flatMapLatest { period ->
+        repository.observeTransactions(period.range).map { period to it }
+    }
+
+    val uiState: StateFlow<TransactionsUiState> = combine(loaded, sort) { (period, transactions), sort ->
+        TransactionsUiState(
+            period = period,
+            isLoading = false,
+            sort = sort,
+            transactions = transactions.sortedBy(sort),
+            totals = summarize(transactions),
+        )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -72,6 +80,10 @@ class TransactionsViewModel @Inject constructor(
 
     fun showRange(range: DateRange) {
         period.value = ListPeriod.Custom(range)
+    }
+
+    fun setSort(sort: TransactionSort) {
+        this.sort.value = sort
     }
 
     private fun shiftMonth(months: Long) = period.update {

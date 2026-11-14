@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.ui.transactions
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
@@ -70,6 +74,7 @@ fun TransactionsScreen(
             TopAppBar(
                 title = { Text(stringResource(R.string.transactions_title)) },
                 actions = {
+                    SortMenu(selected = state.sort, onSortChosen = viewModel::setSort)
                     Box {
                         IconButton(onClick = { isMenuOpen = true }) {
                             Icon(
@@ -133,6 +138,42 @@ fun TransactionsScreen(
             }
         }
     }
+}
+
+@Composable
+private fun SortMenu(selected: TransactionSort, onSortChosen: (TransactionSort) -> Unit) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+
+    Box {
+        IconButton(onClick = { isOpen = true }) {
+            Icon(
+                painter = painterResource(R.drawable.ic_sort),
+                contentDescription = stringResource(R.string.action_sort),
+            )
+        }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            TransactionSort.entries.forEach { sort ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(sort.labelRes())) },
+                    trailingIcon = {
+                        if (sort == selected) Icon(Icons.Default.Check, contentDescription = null)
+                    },
+                    onClick = {
+                        isOpen = false
+                        onSortChosen(sort)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@StringRes
+private fun TransactionSort.labelRes(): Int = when (this) {
+    TransactionSort.NEWEST -> R.string.sort_newest
+    TransactionSort.OLDEST -> R.string.sort_oldest
+    TransactionSort.HIGHEST -> R.string.sort_highest
+    TransactionSort.LOWEST -> R.string.sort_lowest
 }
 
 @Composable
