@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.ui.transactions
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,8 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -23,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -36,12 +40,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionSort
@@ -122,7 +129,7 @@ fun TransactionsScreen(
             Totals(state.totals, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             HorizontalDivider()
 
-            if (!state.isLoading && state.transactions.isEmpty()) {
+            if (!state.isLoading && state.items.isEmpty()) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -131,8 +138,27 @@ fun TransactionsScreen(
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    items(state.transactions, key = { it.id }) { transaction ->
-                        TransactionRow(transaction, onClick = { onOpenTransaction(transaction.id) })
+                    state.items.forEach { row ->
+                        when (row) {
+                            is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
+                                TransactionRow(row.transaction, onClick = { onOpenTransaction(row.transaction.id) })
+                            }
+                            is TransactionListItem.Group -> {
+                                val isExpanded = row.group.id in state.expandedGroupIds
+                                item(key = "g${row.group.id}") {
+                                    GroupRow(row, isExpanded, onClick = { viewModel.toggleGroup(row.group.id) })
+                                }
+                                if (isExpanded) {
+                                    items(row.transactions, key = { "t${it.id}" }) { transaction ->
+                                        TransactionRow(
+                                            transaction,
+                                            onClick = { onOpenTransaction(transaction.id) },
+                                            isInGroup = true,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -216,11 +242,73 @@ private fun TotalLine(label: String, amounts: List<CurrencyAmount>, type: Transa
 }
 
 @Composable
-private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
-    val isIncome = transaction.type == TransactionType.INCOME
+private fun GroupRow(group: TransactionListItem.Group, isExpanded: Boolean, onClick: () -> Unit) {
+    val count = group.transactions.size
+    val dates = if (group.from == group.to) {
+        group.from.toDisplayText()
+    } else {
+        stringResource(R.string.period_range, group.from.toDisplayText(), group.to.toDisplayText())
+    }
 
     ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.clickable(
+            onClickLabel = stringResource(if (isExpanded) R.string.group_collapse else R.string.group_expand),
+            onClick = onClick,
+        ),
+        leadingContent = {
+            Icon(
+                imageVector = if (isExpanded) {
+                    Icons.Default.KeyboardArrowDown
+                } else {
+                    Icons.AutoMirrored.Filled.KeyboardArrowRight
+                },
+                contentDescription = null,
+            )
+        },
+        headlineContent = { Text(group.group.name, fontWeight = FontWeight.SemiBold) },
+        supportingContent = {
+            Text(
+                stringResource(
+                    R.string.group_details,
+                    pluralStringResource(R.plurals.transaction_count, count, count),
+                    dates,
+                ),
+            )
+        },
+        trailingContent = {
+            Column(horizontalAlignment = Alignment.End) {
+                listOf(
+                    TransactionType.EXPENSE to group.totals.expenses,
+                    TransactionType.INCOME to group.totals.incomes,
+                ).filter { (_, amounts) -> amounts.isNotEmpty() }.forEach { (type, amounts) ->
+                    Text(
+                        text = amounts
+                            .map { signedAmount(type, it.amountMinor, it.currencyCode) }
+                            .joinToString(stringResource(R.string.amounts_separator)),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = amountColor(type),
+                    )
+                }
+            }
+        },
+    )
+}
+
+/** A transaction in the list. One shown inside an expanded group is indented on a tinted background. */
+@Composable
+private fun TransactionRow(transaction: Transaction, onClick: () -> Unit, isInGroup: Boolean = false) {
+    ListItem(
+        modifier = Modifier
+            .then(
+                if (isInGroup) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier,
+            )
+            .clickable(onClick = onClick)
+            .padding(start = if (isInGroup) 24.dp else 0.dp),
+        colors = if (isInGroup) {
+            ListItemDefaults.colors(containerColor = Color.Transparent)
+        } else {
+            ListItemDefaults.colors()
+        },
         headlineContent = { Text(transaction.title) },
         supportingContent = {
             Text(
@@ -236,15 +324,15 @@ private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
             Text(
                 text = signedAmount(transaction.type, transaction.amountMinor, transaction.currencyCode),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (isIncome) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+                color = amountColor(transaction.type),
             )
         },
     )
 }
+
+@Composable
+private fun amountColor(type: TransactionType): Color =
+    if (type == TransactionType.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
 
 @Composable
 private fun signedAmount(type: TransactionType, amountMinor: Long, currencyCode: String): String =

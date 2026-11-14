@@ -13,6 +13,16 @@
     <string name="totals_expenses">Wydatki</string>
     <string name="totals_incomes">Przychody</string>
 
+    <string name="group_details">%1$s · %2$s</string>
+    <string name="group_expand">Rozwiń</string>
+    <string name="group_collapse">Zwiń</string>
+    <plurals name="transaction_count">
+        <item quantity="one">%d transakcja</item>
+        <item quantity="few">%d transakcje</item>
+        <item quantity="many">%d transakcji</item>
+        <item quantity="other">%d transakcji</item>
+    </plurals>
+
     <string name="period_month">%1$s %2$d</string>
     <string name="period_range">%1$s – %2$s</string>
     <string name="period_previous_month">Poprzedni miesiąc</string>
