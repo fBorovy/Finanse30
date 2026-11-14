@@ -8,6 +8,7 @@ import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.MIGRATION_1_2
 import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import com.fborowy.finanse30.data.local.MIGRATION_3_4
+import com.fborowy.finanse30.data.local.MIGRATION_4_5
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -191,6 +192,70 @@ class MigrationTest {
 
         helper.runMigrationsAndValidate(
             DB_NAME, 4, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4,
+        ).use { db ->
+            db.query("SELECT title, amountMinor, currencyCode, groupId FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Rozrywka", cursor.getString(0))
+                assertEquals(1999L, cursor.getLong(1))
+                assertEquals("PLN", cursor.getString(2))
+                assertTrue(cursor.isNull(3))
+            }
+        }
+    }
+
+    @Test
+    fun migrating4To5KeepsTransactionsAndGroupsAndAddsNoTransfers() {
+        helper.createDatabase(DB_NAME, 4).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            db.execSQL("INSERT INTO transaction_groups (id, name) VALUES (3, 'Wyjazd')")
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId)
+                VALUES (10, 'Hotel', 80000, 'PLN', 20000, 1, 1, 3), (11, 'Pensja', 500000, 'PLN', 20001, 1, 2, NULL)
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 5 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 5, true, MIGRATION_4_5).use { db ->
+            db.query("SELECT COUNT(*) FROM transfers").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query("SELECT id, title, amountMinor, groupId FROM transactions ORDER BY id").use { cursor ->
+                assertEquals(2, cursor.count)
+                cursor.moveToNext()
+                assertEquals(10L, cursor.getLong(0))
+                assertEquals("Hotel", cursor.getString(1))
+                assertEquals(80000L, cursor.getLong(2))
+                assertEquals(3L, cursor.getLong(3))
+                cursor.moveToNext()
+                assertEquals(11L, cursor.getLong(0))
+                assertTrue(cursor.isNull(3))
+            }
+            db.query("SELECT name FROM transaction_groups").use { cursor ->
+                cursor.moveToNext()
+                assertEquals("Wyjazd", cursor.getString(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To5KeepsTransactions() {
+        helper.createDatabase(DB_NAME, 1).use { db ->
+            insertStartingRows(db)
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId)
+                VALUES (10, 1999, 20000, 1, 1)
+                """.trimIndent(),
+            )
+        }
+
+        helper.runMigrationsAndValidate(
+            DB_NAME, 5, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode, groupId FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

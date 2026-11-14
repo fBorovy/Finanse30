@@ -4,6 +4,7 @@ import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -25,12 +26,15 @@ class TransactionListItemsTest {
 
     @Test
     fun `no transactions give no rows`() {
-        assertEquals(emptyList<TransactionListItem>(), emptyList<Transaction>().toListItems(TransactionSort.NEWEST))
+        assertEquals(
+            emptyList<TransactionListItem>(),
+            buildListItems(emptyList(), emptyList(), TransactionSort.NEWEST),
+        )
     }
 
     @Test
     fun `a group becomes one row with its transactions, totals and dates`() {
-        val group = transactions.toListItems(TransactionSort.NEWEST)
+        val group = rows(TransactionSort.NEWEST)
             .filterIsInstance<TransactionListItem.Group>()
             .single()
 
@@ -46,13 +50,13 @@ class TransactionListItemsTest {
     fun `newest first places a group at its newest transaction`() {
         assertEquals(
             listOf("group 7", "4", "1"),
-            transactions.toListItems(TransactionSort.NEWEST).labels(),
+            rows(TransactionSort.NEWEST).labels(),
         )
     }
 
     @Test
     fun `oldest first places a group at its oldest transaction and orders its transactions oldest first`() {
-        val items = transactions.toListItems(TransactionSort.OLDEST)
+        val items = rows(TransactionSort.OLDEST)
 
         assertEquals(listOf("1", "group 7", "4"), items.labels())
         assertEquals(
@@ -63,8 +67,22 @@ class TransactionListItemsTest {
 
     @Test
     fun `by amount a group is compared by the sum of its amounts whatever their currency and type`() {
-        assertEquals(listOf("4", "group 7", "1"), transactions.toListItems(TransactionSort.HIGHEST).labels())
-        assertEquals(listOf("1", "group 7", "4"), transactions.toListItems(TransactionSort.LOWEST).labels())
+        assertEquals(listOf("4", "group 7", "1"), rows(TransactionSort.HIGHEST).labels())
+        assertEquals(listOf("1", "group 7", "4"), rows(TransactionSort.LOWEST).labels())
+    }
+
+    @Test
+    fun `transfers get their own rows, ordered by date or by the amount sent`() {
+        val deposit = transfer(id = 1, day = 3, sentAmountMinor = 1500)
+
+        assertEquals(
+            listOf("group 7", "4", "transfer 1", "1"),
+            rows(TransactionSort.NEWEST, listOf(deposit)).labels(),
+        )
+        assertEquals(
+            listOf("4", "transfer 1", "group 7", "1"),
+            rows(TransactionSort.HIGHEST, listOf(deposit)).labels(),
+        )
     }
 
     @Test
@@ -72,19 +90,37 @@ class TransactionListItemsTest {
         val holiday = TransactionGroup(8, "Wakacje")
         val ticket = transaction(id = 6, day = 6, amountMinor = 100, group = holiday)
 
-        val groups = (transactions + ticket).toListItems(TransactionSort.NEWEST)
+        val groups = buildListItems(transactions + ticket, emptyList(), TransactionSort.NEWEST)
             .filterIsInstance<TransactionListItem.Group>()
 
         assertEquals(listOf(holiday, trip), groups.map { it.group })
         assertEquals(listOf(ticket), groups[0].transactions)
     }
 
+    private fun rows(sort: TransactionSort, transfers: List<Transfer> = emptyList()) =
+        buildListItems(transactions, transfers, sort)
+
     private fun List<TransactionListItem>.labels() = map {
         when (it) {
             is TransactionListItem.Single -> it.transaction.id.toString()
             is TransactionListItem.Group -> "group ${it.group.id}"
+            is TransactionListItem.Transfer -> "transfer ${it.transfer.id}"
         }
     }
+
+    private fun transfer(id: Long, day: Int, sentAmountMinor: Long) = Transfer(
+        id = id,
+        title = null,
+        date = LocalDate.of(2026, 11, day),
+        fromSourceId = 1,
+        fromSourceName = "mBank",
+        sentAmountMinor = sentAmountMinor,
+        sentCurrencyCode = "PLN",
+        toSourceId = 2,
+        toSourceName = "XTB",
+        receivedAmountMinor = sentAmountMinor,
+        receivedCurrencyCode = "PLN",
+    )
 
     private fun transaction(
         id: Long,

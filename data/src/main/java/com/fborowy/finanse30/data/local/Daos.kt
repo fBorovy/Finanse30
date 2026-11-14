@@ -92,3 +92,42 @@ internal interface TransactionDao {
     @Query("UPDATE transactions SET groupId = :groupId WHERE id IN (:ids)")
     suspend fun setGroup(ids: Collection<Long>, groupId: Long?)
 }
+
+@Dao
+internal interface TransferDao {
+    @Query(
+        """
+        SELECT t.id, t.title, t.epochDay,
+               t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
+               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode
+        FROM transfers t
+        INNER JOIN sources f ON f.id = t.fromSourceId
+        INNER JOIN sources d ON d.id = t.toSourceId
+        WHERE t.epochDay BETWEEN :fromEpochDay AND :toEpochDay
+        ORDER BY t.epochDay DESC, t.id DESC
+        """,
+    )
+    fun observeBetween(fromEpochDay: Long, toEpochDay: Long): Flow<List<TransferRow>>
+
+    @Query(
+        """
+        SELECT t.id, t.title, t.epochDay,
+               t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
+               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode
+        FROM transfers t
+        INNER JOIN sources f ON f.id = t.fromSourceId
+        INNER JOIN sources d ON d.id = t.toSourceId
+        WHERE t.id = :id
+        """,
+    )
+    suspend fun getById(id: Long): TransferRow?
+
+    @Insert
+    suspend fun insert(transfer: TransferEntity)
+
+    @Update
+    suspend fun update(transfer: TransferEntity)
+
+    @Query("DELETE FROM transfers WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}

@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.list.TransactionListItem
-import com.fborowy.finanse30.domain.list.toListItems
+import com.fborowy.finanse30.domain.list.buildListItems
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
@@ -93,7 +93,7 @@ class TransactionsViewModel @Inject constructor(
             period = period,
             isLoading = false,
             sort = sort,
-            items = transactions.toListItems(sort),
+            items = buildListItems(transactions, emptyList(), sort),
             expandedGroupIds = expanded,
             totals = summarize(transactions),
             selection = selection,

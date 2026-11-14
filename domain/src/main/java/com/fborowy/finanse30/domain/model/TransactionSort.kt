@@ -1,18 +1,26 @@
 package com.fborowy.finanse30.domain.model
 
+import java.time.LocalDate
+
 enum class TransactionSort { NEWEST, OLDEST, HIGHEST, LOWEST }
 
-private val newestFirst = compareByDescending<Transaction> { it.date }.thenByDescending { it.id }
+/** What a row of the list is ordered by. [id] breaks ties so the order is the same every time. */
+data class SortKey(val date: LocalDate, val amountMinor: Long, val id: Long)
+
+private val newestFirst = compareByDescending<SortKey> { it.date }.thenByDescending { it.id }
 
 /**
- * The order for [this] sort. Amounts are compared as plain numbers, whatever their currency and
- * type. Ties are ordered newest first, so the order is the same every time.
+ * The order of rows for [this] sort. Amounts are compared as plain numbers, whatever their
+ * currency and type. Ties are ordered newest first.
  */
-fun TransactionSort.comparator(): Comparator<Transaction> = when (this) {
+fun TransactionSort.keyComparator(): Comparator<SortKey> = when (this) {
     TransactionSort.NEWEST -> newestFirst
-    TransactionSort.OLDEST -> compareBy<Transaction> { it.date }.thenBy { it.id }
-    TransactionSort.HIGHEST -> compareByDescending<Transaction> { it.amountMinor }.then(newestFirst)
-    TransactionSort.LOWEST -> compareBy<Transaction> { it.amountMinor }.then(newestFirst)
+    TransactionSort.OLDEST -> compareBy<SortKey> { it.date }.thenBy { it.id }
+    TransactionSort.HIGHEST -> compareByDescending<SortKey> { it.amountMinor }.then(newestFirst)
+    TransactionSort.LOWEST -> compareBy<SortKey> { it.amountMinor }.then(newestFirst)
 }
 
-fun List<Transaction>.sortedBy(sort: TransactionSort): List<Transaction> = sortedWith(sort.comparator())
+fun Transaction.sortKey() = SortKey(date, amountMinor, id)
+
+fun List<Transaction>.sortedBy(sort: TransactionSort): List<Transaction> =
+    sortedWith(compareBy(sort.keyComparator()) { it.sortKey() })

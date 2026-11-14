@@ -16,8 +16,9 @@ import com.fborowy.finanse30.domain.model.TransactionType
         CurrencyEntity::class,
         TransactionEntity::class,
         TransactionGroupEntity::class,
+        TransferEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -26,6 +27,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun currencyDao(): CurrencyDao
     abstract fun transactionDao(): TransactionDao
     abstract fun groupDao(): GroupDao
+    abstract fun transferDao(): TransferDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -101,6 +103,34 @@ internal val MIGRATION_3_4 = object : Migration(3, 4) {
                 "REFERENCES `transaction_groups`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_groupId` ON `transactions` (`groupId`)")
+    }
+}
+
+/** Adds transfers between sources. No existing data changes. */
+internal val MIGRATION_4_5 = object : Migration(4, 5) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `transfers` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `title` TEXT,
+                `epochDay` INTEGER NOT NULL,
+                `fromSourceId` INTEGER NOT NULL,
+                `sentAmountMinor` INTEGER NOT NULL,
+                `sentCurrencyCode` TEXT NOT NULL,
+                `toSourceId` INTEGER NOT NULL,
+                `receivedAmountMinor` INTEGER NOT NULL,
+                `receivedCurrencyCode` TEXT NOT NULL,
+                FOREIGN KEY(`fromSourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`toSourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`sentCurrencyCode`) REFERENCES `currencies`(`code`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                FOREIGN KEY(`receivedCurrencyCode`) REFERENCES `currencies`(`code`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        listOf("epochDay", "fromSourceId", "toSourceId", "sentCurrencyCode", "receivedCurrencyCode").forEach {
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfers_$it` ON `transfers` (`$it`)")
+        }
     }
 }
 

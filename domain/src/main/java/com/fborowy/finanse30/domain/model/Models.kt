@@ -43,3 +43,34 @@ data class TransactionInput(
     val categoryId: Long,
     val groupId: Long?,
 )
+
+/**
+ * Money moved between two of the user's own sources, such as a bank account and a broker. It is
+ * neither an expense nor an income. The amount received differs from the amount sent only when
+ * the currencies differ. [title] is null when the user didn't give one.
+ */
+data class Transfer(
+    val id: Long,
+    val title: String?,
+    val date: LocalDate,
+    val fromSourceId: Long,
+    val fromSourceName: String,
+    val sentAmountMinor: Long,
+    val sentCurrencyCode: String,
+    val toSourceId: Long,
+    val toSourceName: String,
+    val receivedAmountMinor: Long,
+    val receivedCurrencyCode: String,
+)
+
+/** The values needed to create or update a transfer. */
+data class TransferInput(
+    val title: String?,
+    val date: LocalDate,
+    val fromSourceId: Long,
+    val sentAmountMinor: Long,
+    val sentCurrencyCode: String,
+    val toSourceId: Long,
+    val receivedAmountMinor: Long,
+    val receivedCurrencyCode: String,
+)

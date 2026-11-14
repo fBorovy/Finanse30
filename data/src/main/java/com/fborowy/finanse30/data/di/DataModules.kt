@@ -9,19 +9,23 @@ import com.fborowy.finanse30.data.local.GroupDao
 import com.fborowy.finanse30.data.local.MIGRATION_1_2
 import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import com.fborowy.finanse30.data.local.MIGRATION_3_4
+import com.fborowy.finanse30.data.local.MIGRATION_4_5
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.TransactionDao
+import com.fborowy.finanse30.data.local.TransferDao
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
+import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
+import com.fborowy.finanse30.domain.repository.TransferRepository
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -39,7 +43,7 @@ internal object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FinanseDatabase =
         Room.databaseBuilder(context, FinanseDatabase::class.java, "finanse.db")
             .addCallback(SeedCallback(context))
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
             .build()
 
     @Provides
@@ -56,6 +60,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideGroupDao(database: FinanseDatabase): GroupDao = database.groupDao()
+
+    @Provides
+    fun provideTransferDao(database: FinanseDatabase): TransferDao = database.transferDao()
 }
 
 @Module
@@ -76,4 +83,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindGroupRepository(impl: GroupRepositoryImpl): GroupRepository
+
+    @Binds
+    abstract fun bindTransferRepository(impl: TransferRepositoryImpl): TransferRepository
 }

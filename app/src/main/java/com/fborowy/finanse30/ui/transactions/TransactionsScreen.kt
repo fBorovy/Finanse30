@@ -176,6 +176,8 @@ fun TransactionsScreen(
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     state.items.forEach { row ->
                         when (row) {
+                            // The ViewModel doesn't load transfers yet, so there are none to show.
+                            is TransactionListItem.Transfer -> Unit
                             is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
                                 SelectableTransactionRow(
                                     transaction = row.transaction,

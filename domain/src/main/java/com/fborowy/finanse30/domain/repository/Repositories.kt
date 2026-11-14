@@ -7,6 +7,8 @@ import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.model.TransferInput
 import kotlinx.coroutines.flow.Flow
 
 interface SourceRepository {
@@ -54,4 +56,18 @@ interface TransactionRepository {
     suspend fun updateTransaction(id: Long, input: TransactionInput)
 
     suspend fun deleteTransaction(id: Long)
+}
+
+interface TransferRepository {
+    /** The transfers dated within [range], newest first. */
+    fun observeTransfers(range: DateRange): Flow<List<Transfer>>
+
+    /** Returns null if the transfer no longer exists. */
+    suspend fun getTransfer(id: Long): Transfer?
+
+    suspend fun addTransfer(input: TransferInput)
+
+    suspend fun updateTransfer(id: Long, input: TransferInput)
+
+    suspend fun deleteTransfer(id: Long)
 }

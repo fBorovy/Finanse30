@@ -11,6 +11,9 @@ import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransactionEntity
 import com.fborowy.finanse30.data.local.TransactionGroupEntity
 import com.fborowy.finanse30.data.local.TransactionRow
+import com.fborowy.finanse30.data.local.TransferDao
+import com.fborowy.finanse30.data.local.TransferEntity
+import com.fborowy.finanse30.data.local.TransferRow
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
@@ -18,11 +21,14 @@ import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
+import com.fborowy.finanse30.domain.repository.TransferRepository
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -127,4 +133,53 @@ private fun TransactionRow.toDomain() = Transaction(
     categoryName = categoryName,
     groupId = groupId,
     groupName = groupName,
+)
+
+internal class TransferRepositoryImpl @Inject constructor(
+    private val dao: TransferDao,
+) : TransferRepository {
+
+    override fun observeTransfers(range: DateRange): Flow<List<Transfer>> =
+        dao.observeBetween(range.from.toEpochDay(), range.to.toEpochDay())
+            .map { rows -> rows.map(TransferRow::toDomain) }
+
+    override suspend fun getTransfer(id: Long): Transfer? = dao.getById(id)?.toDomain()
+
+    override suspend fun addTransfer(input: TransferInput) {
+        dao.insert(input.toEntity())
+    }
+
+    override suspend fun updateTransfer(id: Long, input: TransferInput) {
+        dao.update(input.toEntity(id))
+    }
+
+    override suspend fun deleteTransfer(id: Long) {
+        dao.deleteById(id)
+    }
+}
+
+private fun TransferInput.toEntity(id: Long = 0) = TransferEntity(
+    id = id,
+    title = title,
+    epochDay = date.toEpochDay(),
+    fromSourceId = fromSourceId,
+    sentAmountMinor = sentAmountMinor,
+    sentCurrencyCode = sentCurrencyCode,
+    toSourceId = toSourceId,
+    receivedAmountMinor = receivedAmountMinor,
+    receivedCurrencyCode = receivedCurrencyCode,
+)
+
+private fun TransferRow.toDomain() = Transfer(
+    id = id,
+    title = title,
+    date = LocalDate.ofEpochDay(epochDay),
+    fromSourceId = fromSourceId,
+    fromSourceName = fromSourceName,
+    sentAmountMinor = sentAmountMinor,
+    sentCurrencyCode = sentCurrencyCode,
+    toSourceId = toSourceId,
+    toSourceName = toSourceName,
+    receivedAmountMinor = receivedAmountMinor,
+    receivedCurrencyCode = receivedCurrencyCode,
 )

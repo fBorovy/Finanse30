@@ -12,9 +12,11 @@ import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
+import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.TransferInput
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
@@ -37,6 +39,7 @@ class FinanseDatabaseTest {
     private lateinit var currencies: CurrencyRepositoryImpl
     private lateinit var transactions: TransactionRepositoryImpl
     private lateinit var groups: GroupRepositoryImpl
+    private lateinit var transfers: TransferRepositoryImpl
 
     @Before
     fun setUp() {
@@ -49,6 +52,7 @@ class FinanseDatabaseTest {
         currencies = CurrencyRepositoryImpl(database.currencyDao())
         transactions = TransactionRepositoryImpl(database.transactionDao())
         groups = GroupRepositoryImpl(database.groupDao(), database.transactionDao())
+        transfers = TransferRepositoryImpl(database.transferDao())
     }
 
     @After
@@ -268,6 +272,72 @@ class FinanseDatabaseTest {
         assertEquals(3, remaining.size)
         assertTrue(remaining.all { it.groupId == null && it.groupName == null })
     }
+
+    @Test
+    fun aTransferIsReturnedWithBothSourcesAndAmountsAndCanBeUpdatedAndDeleted() = runBlocking {
+        sources.addSource("XTB")
+        val (cash, broker) = sources.observeSources().first().sortedBy { it.id }
+        currencies.addCurrency("EUR")
+        val date = LocalDate.of(2026, 11, 14)
+
+        transfers.addTransfer(TransferInput(null, date, cash.id, 400000, "PLN", broker.id, 92540, "EUR"))
+
+        val saved = allTransfers().single()
+        assertNull(saved.title)
+        assertEquals(date, saved.date)
+        assertEquals(cash.id to "Gotówka", saved.fromSourceId to saved.fromSourceName)
+        assertEquals(400000L to "PLN", saved.sentAmountMinor to saved.sentCurrencyCode)
+        assertEquals(broker.id to "XTB", saved.toSourceId to saved.toSourceName)
+        assertEquals(92540L to "EUR", saved.receivedAmountMinor to saved.receivedCurrencyCode)
+
+        transfers.updateTransfer(
+            saved.id,
+            TransferInput("Wpłata", date, cash.id, 1000, "PLN", broker.id, 1000, "PLN"),
+        )
+        val updated = transfers.getTransfer(saved.id)!!
+        assertEquals("Wpłata", updated.title)
+        assertEquals(1000L, updated.receivedAmountMinor)
+        assertEquals("PLN", updated.receivedCurrencyCode)
+
+        transfers.deleteTransfer(saved.id)
+        assertNull(transfers.getTransfer(saved.id))
+        assertTrue(allTransfers().isEmpty())
+    }
+
+    @Test
+    fun transfersAreFilteredByDateNewestFirstAndKeptApartFromTransactions() = runBlocking {
+        sources.addSource("XTB")
+        val (cash, broker) = sources.observeSources().first().sortedBy { it.id }
+        suspend fun add(title: String, date: LocalDate) =
+            transfers.addTransfer(TransferInput(title, date, cash.id, 100, "PLN", broker.id, 100, "PLN"))
+        add("Before", LocalDate.of(2026, 10, 31))
+        add("First day", LocalDate.of(2026, 11, 1))
+        add("Last day", LocalDate.of(2026, 11, 30))
+
+        val november = transfers.observeTransfers(DateRange.month(YearMonth.of(2026, 11))).first()
+
+        assertEquals(listOf("Last day", "First day"), november.map { it.title })
+        assertTrue(allTransactions().isEmpty())
+    }
+
+    @Test
+    fun aTransferCannotUseACurrencyThatIsNotOnTheList() = runBlocking {
+        sources.addSource("XTB")
+        val (cash, broker) = sources.observeSources().first().sortedBy { it.id }
+
+        val result = runCatching {
+            transfers.addTransfer(
+                TransferInput(null, LocalDate.of(2026, 11, 14), cash.id, 100, "PLN", broker.id, 25, "EUR"),
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        assertTrue(allTransfers().isEmpty())
+    }
+
+    private suspend fun allTransfers() = transfers.observeTransfers(
+        DateRange(LocalDate.of(2000, 1, 1), LocalDate.of(2100, 12, 31)),
+    ).first()
 
     private suspend fun addThree() {
         val source = sources.observeSources().first().single()

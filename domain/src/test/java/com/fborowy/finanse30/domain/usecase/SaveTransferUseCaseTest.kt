@@ -1,0 +1,83 @@
+package com.fborowy.finanse30.domain.usecase
+
+import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.model.TransferInput
+import com.fborowy.finanse30.domain.repository.TransferRepository
+import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SaveTransferUseCaseTest {
+
+    private class FakeTransfers : TransferRepository {
+        val added = mutableListOf<TransferInput>()
+        val updated = mutableListOf<Pair<Long, TransferInput>>()
+        override fun observeTransfers(range: DateRange): Flow<List<Transfer>> = emptyFlow()
+        override suspend fun getTransfer(id: Long): Transfer? = null
+        override suspend fun addTransfer(input: TransferInput) {
+            added.add(input)
+        }
+        override suspend fun updateTransfer(id: Long, input: TransferInput) {
+            updated.add(id to input)
+        }
+        override suspend fun deleteTransfer(id: Long) = Unit
+    }
+
+    private val bank = Source(id = 1, name = "mBank")
+    private val broker = Source(id = 2, name = "XTB")
+    private val date = LocalDate.of(2026, 11, 14)
+    private val repository = FakeTransfers()
+    private val save = SaveTransferUseCase(repository)
+
+    @Test
+    fun `a transfer in one currency receives the amount sent and a blank title is no title`() = runBlocking {
+        val result = save(null, "  ", "1 000", "PLN", null, "", bank, broker, date)
+
+        assertEquals(SaveTransferResult.SAVED, result)
+        assertEquals(
+            listOf(TransferInput(null, date, 1, 100000, "PLN", 2, 100000, "PLN")),
+            repository.added,
+        )
+    }
+
+    @Test
+    fun `choosing the same currency to receive ignores the received amount`() = runBlocking {
+        save(null, "Wpłata", "50", "PLN", "PLN", "999", bank, broker, date)
+
+        assertEquals(5000L, repository.added.single().receivedAmountMinor)
+        assertEquals("Wpłata", repository.added.single().title)
+    }
+
+    @Test
+    fun `a transfer into another currency keeps both amounts`() = runBlocking {
+        val result = save(7, " Wpłata na XTB ", "4 000", "PLN", "EUR", "925,40", bank, broker, date)
+
+        assertEquals(SaveTransferResult.SAVED, result)
+        assertEquals(
+            listOf(7L to TransferInput("Wpłata na XTB", date, 1, 400000, "PLN", 2, 92540, "EUR")),
+            repository.updated,
+        )
+        assertTrue(repository.added.isEmpty())
+    }
+
+    @Test
+    fun `an incomplete transfer is reported and not stored`() = runBlocking {
+        assertEquals(SaveTransferResult.INVALID_AMOUNT, save(null, "", "0", "PLN", null, "", bank, broker, date))
+        assertEquals(SaveTransferResult.MISSING_CURRENCY, save(null, "", "10", null, null, "", bank, broker, date))
+        assertEquals(SaveTransferResult.MISSING_FROM_SOURCE, save(null, "", "10", "PLN", null, "", null, broker, date))
+        assertEquals(SaveTransferResult.MISSING_TO_SOURCE, save(null, "", "10", "PLN", null, "", bank, null, date))
+        assertEquals(SaveTransferResult.SAME_SOURCE, save(null, "", "10", "PLN", null, "", bank, bank, date))
+        assertEquals(
+            SaveTransferResult.INVALID_RECEIVED_AMOUNT,
+            save(null, "", "10", "PLN", "EUR", "", bank, broker, date),
+        )
+        assertTrue(repository.added.isEmpty())
+        assertTrue(repository.updated.isEmpty())
+    }
+}

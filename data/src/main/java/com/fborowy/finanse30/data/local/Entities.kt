@@ -94,3 +94,67 @@ internal data class TransactionRow(
     val groupId: Long?,
     val groupName: String?,
 )
+
+/** Money moved between two of the user's sources. Both sources and currencies must exist. */
+@Entity(
+    tableName = "transfers",
+    foreignKeys = [
+        ForeignKey(
+            entity = SourceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["fromSourceId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+        ForeignKey(
+            entity = SourceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["toSourceId"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["code"],
+            childColumns = ["sentCurrencyCode"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["code"],
+            childColumns = ["receivedCurrencyCode"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [
+        Index("epochDay"),
+        Index("fromSourceId"),
+        Index("toSourceId"),
+        Index("sentCurrencyCode"),
+        Index("receivedCurrencyCode"),
+    ],
+)
+internal data class TransferEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String?,
+    val epochDay: Long,
+    val fromSourceId: Long,
+    val sentAmountMinor: Long,
+    val sentCurrencyCode: String,
+    val toSourceId: Long,
+    val receivedAmountMinor: Long,
+    val receivedCurrencyCode: String,
+)
+
+/** A transfer joined with the names of its two sources. */
+internal data class TransferRow(
+    val id: Long,
+    val title: String?,
+    val epochDay: Long,
+    val fromSourceId: Long,
+    val fromSourceName: String,
+    val sentAmountMinor: Long,
+    val sentCurrencyCode: String,
+    val toSourceId: Long,
+    val toSourceName: String,
+    val receivedAmountMinor: Long,
+    val receivedCurrencyCode: String,
+)
