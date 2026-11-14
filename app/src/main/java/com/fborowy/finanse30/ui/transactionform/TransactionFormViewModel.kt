@@ -16,10 +16,13 @@ import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
+import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionUseCase
+import com.fborowy.finanse30.domain.usecase.SaveTransferResult
+import com.fborowy.finanse30.domain.usecase.SaveTransferUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -31,6 +34,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -39,15 +43,28 @@ import kotlinx.coroutines.launch
 /** The navigation argument holding the transaction to edit. Absent when adding a new one. */
 const val TRANSACTION_ID_ARG = "transactionId"
 
+/** The navigation argument holding the transfer to edit. */
+const val TRANSFER_ID_ARG = "transferId"
+
+/** What the form creates or edits. */
+enum class FormKind(val transactionType: TransactionType?) {
+    EXPENSE(TransactionType.EXPENSE),
+    INCOME(TransactionType.INCOME),
+    TRANSFER(null),
+}
+
 data class TransactionFormUiState(
     val isEditing: Boolean = false,
     val isLoading: Boolean = false,
-    val type: TransactionType = TransactionType.EXPENSE,
+    val kind: FormKind = FormKind.EXPENSE,
     val date: LocalDate = LocalDate.now(),
     val currencies: List<String> = emptyList(),
     val selectedCurrency: String? = null,
     val sources: List<Source> = emptyList(),
+    /** The transaction's source, or where a transfer comes from. */
     val selectedSource: Source? = null,
+    val selectedToSource: Source? = null,
+    val selectedReceivedCurrency: String? = null,
     val categories: List<Category> = emptyList(),
     val selectedCategory: Category? = null,
     val groups: List<TransactionGroup> = emptyList(),
@@ -55,8 +72,14 @@ data class TransactionFormUiState(
     val isCreatingGroup: Boolean = false,
     val newGroupError: AddNameResult? = null,
     val error: SaveTransactionResult? = null,
+    val transferError: SaveTransferResult? = null,
     val isFinished: Boolean = false,
-)
+) {
+    /** An entry can't change between a transaction and a transfer once it exists. */
+    val isKindLocked: Boolean get() = isEditing
+
+    val showsReceivedAmount: Boolean get() = selectedReceivedCurrency != selectedCurrency
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -66,35 +89,46 @@ class TransactionFormViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     currencyRepository: CurrencyRepository,
     private val transactionRepository: TransactionRepository,
+    private val transferRepository: TransferRepository,
     groupRepository: GroupRepository,
     private val saveTransaction: SaveTransactionUseCase,
+    private val saveTransfer: SaveTransferUseCase,
     private val addGroup: AddGroupUseCase,
 ) : ViewModel() {
 
     private data class Form(
         val isLoading: Boolean,
-        val type: TransactionType = TransactionType.EXPENSE,
+        val kind: FormKind = FormKind.EXPENSE,
         val date: LocalDate = LocalDate.now(),
         val currencyCode: String? = null,
         val sourceId: Long? = null,
         val categoryId: Long? = null,
         // Kept so that editing a transaction doesn't take it out of its group.
         val groupId: Long? = null,
+        val toSourceId: Long? = null,
+        // Null means the same as the currency sent.
+        val receivedCurrencyCode: String? = null,
         val isCreatingGroup: Boolean = false,
         val newGroupError: AddNameResult? = null,
         val error: SaveTransactionResult? = null,
+        val transferError: SaveTransferResult? = null,
         val isBusy: Boolean = false,
         val isFinished: Boolean = false,
     )
 
     private val transactionId: Long? = savedStateHandle[TRANSACTION_ID_ARG]
+    private val transferId: Long? = savedStateHandle[TRANSFER_ID_ARG]
+    private val isEditing = transactionId != null || transferId != null
 
-    private val form = MutableStateFlow(Form(isLoading = transactionId != null))
+    private val form = MutableStateFlow(Form(isLoading = isEditing))
 
     var title by mutableStateOf("")
         private set
 
     var amount by mutableStateOf("")
+        private set
+
+    var receivedAmount by mutableStateOf("")
         private set
 
     var newGroupName by mutableStateOf("")
@@ -103,9 +137,9 @@ class TransactionFormViewModel @Inject constructor(
     private val groups = groupRepository.observeGroups()
 
     private val categories = form
-        .map { it.type }
+        .map { it.kind.transactionType }
         .distinctUntilChanged()
-        .flatMapLatest { categoryRepository.observeCategories(it) }
+        .flatMapLatest { type -> type?.let(categoryRepository::observeCategories) ?: flowOf(emptyList()) }
 
     val uiState: StateFlow<TransactionFormUiState> = combine(
         form,
@@ -115,18 +149,22 @@ class TransactionFormViewModel @Inject constructor(
         groups,
     ) { form, sources, categories, currencies, groups ->
         // The two type flows can briefly disagree after a switch, so keep only matching rows.
-        val matchingCategories = categories.filter { it.type == form.type }
+        val matchingCategories = categories.filter { it.type == form.kind.transactionType }
+        // The list starts with the default currency, so a new entry preselects it.
+        val selectedCurrency = currencies.firstOrNull { it == form.currencyCode } ?: currencies.firstOrNull()
         TransactionFormUiState(
-            isEditing = transactionId != null,
+            isEditing = isEditing,
             isLoading = form.isLoading,
-            type = form.type,
+            kind = form.kind,
             date = form.date,
             currencies = currencies,
-            // The list starts with the default currency, so a new transaction preselects it.
-            selectedCurrency = currencies.firstOrNull { it == form.currencyCode } ?: currencies.firstOrNull(),
+            selectedCurrency = selectedCurrency,
             sources = sources,
             // Preselected so that a user with one source doesn't have to choose it.
             selectedSource = sources.firstOrNull { it.id == form.sourceId } ?: sources.firstOrNull(),
+            selectedToSource = sources.firstOrNull { it.id == form.toSourceId },
+            selectedReceivedCurrency = currencies.firstOrNull { it == form.receivedCurrencyCode }
+                ?: selectedCurrency,
             categories = matchingCategories,
             selectedCategory = matchingCategories.firstOrNull { it.id == form.categoryId },
             groups = groups,
@@ -134,21 +172,23 @@ class TransactionFormViewModel @Inject constructor(
             isCreatingGroup = form.isCreatingGroup,
             newGroupError = form.newGroupError,
             error = form.error,
+            transferError = form.transferError,
             isFinished = form.isFinished,
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        TransactionFormUiState(isEditing = transactionId != null, isLoading = transactionId != null),
+        TransactionFormUiState(isEditing = isEditing, isLoading = isEditing),
     )
 
     init {
-        if (transactionId != null) {
-            viewModelScope.launch { load(transactionId) }
+        when {
+            transactionId != null -> viewModelScope.launch { loadTransaction(transactionId) }
+            transferId != null -> viewModelScope.launch { loadTransfer(transferId) }
         }
     }
 
-    private suspend fun load(id: Long) {
+    private suspend fun loadTransaction(id: Long) {
         val transaction = transactionRepository.getTransaction(id)
         if (transaction == null) {
             form.update { it.copy(isLoading = false, isFinished = true) }
@@ -159,7 +199,7 @@ class TransactionFormViewModel @Inject constructor(
         form.update {
             it.copy(
                 isLoading = false,
-                type = transaction.type,
+                kind = if (transaction.type == TransactionType.INCOME) FormKind.INCOME else FormKind.EXPENSE,
                 date = transaction.date,
                 currencyCode = transaction.currencyCode,
                 sourceId = transaction.sourceId,
@@ -169,33 +209,69 @@ class TransactionFormViewModel @Inject constructor(
         }
     }
 
+    private suspend fun loadTransfer(id: Long) {
+        val transfer = transferRepository.getTransfer(id)
+        if (transfer == null) {
+            form.update { it.copy(isLoading = false, isFinished = true) }
+            return
+        }
+        title = transfer.title.orEmpty()
+        amount = formatAmount(transfer.sentAmountMinor)
+        receivedAmount = formatAmount(transfer.receivedAmountMinor)
+        form.update {
+            it.copy(
+                isLoading = false,
+                kind = FormKind.TRANSFER,
+                date = transfer.date,
+                currencyCode = transfer.sentCurrencyCode,
+                sourceId = transfer.fromSourceId,
+                toSourceId = transfer.toSourceId,
+                receivedCurrencyCode = transfer.receivedCurrencyCode,
+            )
+        }
+    }
+
     fun onTitleChange(value: String) {
         title = value
-        form.update { it.copy(error = null) }
+        clearErrors()
     }
 
     fun onAmountChange(value: String) {
         amount = value
-        form.update { it.copy(error = null) }
+        clearErrors()
+    }
+
+    fun onReceivedAmountChange(value: String) {
+        receivedAmount = value
+        clearErrors()
     }
 
     /** Clears the category because the lists are separate for each type. */
-    fun onTypeChange(type: TransactionType) {
+    fun onKindChange(kind: FormKind) {
+        if (isEditing) return
         form.update {
-            if (it.type == type) it else it.copy(type = type, categoryId = null, error = null)
+            if (it.kind == kind) it else it.copy(kind = kind, categoryId = null, error = null, transferError = null)
         }
     }
 
     fun onDateChange(date: LocalDate) {
-        form.update { it.copy(date = date, error = null) }
+        form.update { it.copy(date = date, error = null, transferError = null) }
     }
 
     fun onCurrencyChange(currencyCode: String) {
-        form.update { it.copy(currencyCode = currencyCode, error = null) }
+        form.update { it.copy(currencyCode = currencyCode, error = null, transferError = null) }
+    }
+
+    fun onReceivedCurrencyChange(currencyCode: String) {
+        form.update { it.copy(receivedCurrencyCode = currencyCode, transferError = null) }
     }
 
     fun onSourceChange(source: Source) {
-        form.update { it.copy(sourceId = source.id, error = null) }
+        form.update { it.copy(sourceId = source.id, error = null, transferError = null) }
+    }
+
+    fun onToSourceChange(source: Source) {
+        form.update { it.copy(toSourceId = source.id, transferError = null) }
     }
 
     fun onCategoryChange(category: Category) {
@@ -240,41 +316,60 @@ class TransactionFormViewModel @Inject constructor(
 
         val state = uiState.value
         viewModelScope.launch {
-            val result = saveTransaction(
-                id = transactionId,
-                title = title,
-                amountText = amount,
-                currencyCode = state.selectedCurrency,
-                source = state.selectedSource,
-                category = state.selectedCategory,
-                date = form.value.date,
-                groupId = form.value.groupId,
-            )
-            form.update {
-                it.copy(
-                    isBusy = false,
-                    isFinished = result == SaveTransactionResult.SAVED,
-                    error = result.takeUnless { r -> r == SaveTransactionResult.SAVED },
+            if (state.kind == FormKind.TRANSFER) {
+                val result = saveTransfer(
+                    id = transferId,
+                    title = title,
+                    amountText = amount,
+                    currencyCode = state.selectedCurrency,
+                    receivedCurrencyCode = state.selectedReceivedCurrency,
+                    receivedAmountText = receivedAmount,
+                    from = state.selectedSource,
+                    to = state.selectedToSource,
+                    date = form.value.date,
                 )
+                finishWork(saved = result == SaveTransferResult.SAVED) {
+                    it.copy(transferError = result.takeUnless { r -> r == SaveTransferResult.SAVED })
+                }
+            } else {
+                val result = saveTransaction(
+                    id = transactionId,
+                    title = title,
+                    amountText = amount,
+                    currencyCode = state.selectedCurrency,
+                    source = state.selectedSource,
+                    category = state.selectedCategory,
+                    date = form.value.date,
+                    groupId = form.value.groupId,
+                )
+                finishWork(saved = result == SaveTransactionResult.SAVED) {
+                    it.copy(error = result.takeUnless { r -> r == SaveTransactionResult.SAVED })
+                }
             }
         }
     }
 
     fun delete() {
-        val id = transactionId ?: return
-        if (!startWork()) return
+        if (!isEditing || !startWork()) return
 
         viewModelScope.launch {
-            transactionRepository.deleteTransaction(id)
-            form.update { it.copy(isBusy = false, isFinished = true) }
+            transactionId?.let { transactionRepository.deleteTransaction(it) }
+            transferId?.let { transferRepository.deleteTransfer(it) }
+            finishWork(saved = true) { it }
         }
     }
+
+    private fun clearErrors() = form.update { it.copy(error = null, transferError = null) }
 
     /** Returns false if the form can't accept work now, which stops a double tap saving twice. */
     private fun startWork(): Boolean {
         val current = form.value
         if (current.isLoading || current.isBusy || current.isFinished) return false
-        form.update { it.copy(isBusy = true, error = null) }
+        form.update { it.copy(isBusy = true, error = null, transferError = null) }
         return true
+    }
+
+    private fun finishWork(saved: Boolean, withError: (Form) -> Form) = form.update {
+        withError(it.copy(isBusy = false, isFinished = saved))
     }
 }

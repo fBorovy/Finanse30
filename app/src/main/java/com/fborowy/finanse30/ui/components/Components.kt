@@ -72,22 +72,39 @@ fun BackTopBar(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionTypeSelector(
     selected: TransactionType,
     onSelect: (TransactionType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val options = listOf(
-        TransactionType.EXPENSE to R.string.type_expense,
-        TransactionType.INCOME to R.string.type_income,
+    SegmentedSelector(
+        options = listOf(
+            TransactionType.EXPENSE to R.string.type_expense,
+            TransactionType.INCOME to R.string.type_income,
+        ),
+        selected = selected,
+        onSelect = onSelect,
+        modifier = modifier,
     )
+}
+
+/** A full-width row of [options], each a value and its label. [isEnabled] can turn options off. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> SegmentedSelector(
+    options: List<Pair<T, Int>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    isEnabled: (T) -> Boolean = { true },
+) {
     SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (type, label) ->
+        options.forEachIndexed { index, (value, label) ->
             SegmentedButton(
-                selected = type == selected,
-                onClick = { onSelect(type) },
+                selected = value == selected,
+                onClick = { onSelect(value) },
+                enabled = isEnabled(value),
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                 label = { Text(stringResource(label)) },
             )

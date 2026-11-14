@@ -1,20 +1,26 @@
 package com.fborowy.finanse30
 
 import androidx.annotation.StringRes
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.fborowy.finanse30.ui.transactions.TOTALS_TAG
 import java.time.YearMonth
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -203,6 +209,53 @@ class TransactionAcceptanceTest {
         deleteTransaction(first)
         deleteTransaction(second)
     }
+
+    @Test
+    fun aTransferAppearsInTheListWithoutChangingTotalsAndCanBeEditedAndDeleted() {
+        val broker = named("XTB")
+        val title = named("Wpłata na XTB")
+        addSource(broker)
+        val totalsBefore = totalsText()
+        assertTrue(totalsBefore.contains(string(R.string.totals_expenses)))
+
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
+        enterText(R.string.field_amount, "250")
+        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        waitUntilExists(hasText(broker))
+        composeRule.onNodeWithText(broker).performClick()
+        tapSave()
+
+        val row = hasText(string(R.string.transfer_route, CASH, broker)) and
+            hasText(string(R.string.amount_plain, "250,00", "zł"))
+        waitUntilExists(row)
+        assertEquals(totalsBefore, totalsText())
+
+        composeRule.onNode(row).performClick()
+        waitUntilExists(hasText(string(R.string.edit_transfer_title)))
+        waitUntilExists(hasText(broker))
+        composeRule.onNodeWithText(string(R.string.type_expense)).assertIsNotEnabled()
+        enterText(R.string.field_title_optional, title)
+        tapSave()
+
+        waitUntilExists(hasText(title) and hasText(string(R.string.amount_plain, "250,00", "zł")))
+        deleteTransaction(title)
+    }
+
+    private fun addSource(name: String) {
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.sources_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        waitUntilExists(hasText(name) and hasSetTextAction().not())
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitUntilExists(hasText(string(R.string.transactions_title)))
+    }
+
+    private fun totalsText(): String =
+        composeRule.onNodeWithTag(TOTALS_TAG).fetchSemanticsNode().config
+            .getOrElse(SemanticsProperties.Text) { emptyList() }
+            .joinToString(" ") { it.text }
 
     private fun addExpense(title: String, amount: String) {
         openNewTransactionForm()

@@ -3,6 +3,7 @@ package com.fborowy.finanse30.ui.transactions
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,9 +44,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -65,11 +68,14 @@ import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.toDisplayText
 
+const val TOTALS_TAG = "totals"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TransactionsScreen(
     onAddTransaction: () -> Unit,
     onOpenTransaction: (Long) -> Unit,
+    onOpenTransfer: (Long) -> Unit,
     onOpenSources: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenCurrencies: () -> Unit,
@@ -178,7 +184,10 @@ fun TransactionsScreen(
                     state.items.forEach { row ->
                         when (row) {
                             is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
-                                TransferRow(row.transfer)
+                                TransferRow(
+                                    transfer = row.transfer,
+                                    onClick = if (selection.isActive) null else ({ onOpenTransfer(row.transfer.id) }),
+                                )
                             }
                             is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
                                 SelectableTransactionRow(
@@ -264,9 +273,16 @@ private fun TransactionSort.labelRes(): Int = when (this) {
     TransactionSort.LOWEST -> R.string.sort_lowest
 }
 
+/** Read as one block by screen readers, and found by tests through [TOTALS_TAG]. */
 @Composable
 private fun Totals(totals: TransactionTotals, modifier: Modifier = Modifier) {
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag(TOTALS_TAG)
+            .semantics(mergeDescendants = true) {},
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         TotalLine(
             label = stringResource(R.string.totals_expenses),
             amounts = totals.expenses,
@@ -432,14 +448,18 @@ private fun SelectableTransactionRow(
     )
 }
 
-/** A transfer between two sources. It can't be grouped, so it isn't selectable. */
+/**
+ * A transfer between two sources. It can't be grouped, so it isn't selectable, and [onClick] is
+ * null while transactions are being selected.
+ */
 @Composable
-private fun TransferRow(transfer: Transfer) {
+private fun TransferRow(transfer: Transfer, onClick: (() -> Unit)?) {
     val route = stringResource(R.string.transfer_route, transfer.fromSourceName, transfer.toSourceName)
     val date = transfer.date.toDisplayText()
     val color = MaterialTheme.colorScheme.onSurfaceVariant
 
     ListItem(
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
         headlineContent = { Text(transfer.title ?: route) },
         supportingContent = {
             Text(

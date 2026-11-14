@@ -36,11 +36,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
+import com.fborowy.finanse30.domain.usecase.SaveTransferResult
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
 import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.SelectionField
-import com.fborowy.finanse30.ui.components.TransactionTypeSelector
+import com.fborowy.finanse30.ui.components.SegmentedSelector
 
 @Composable
 fun TransactionFormScreen(
@@ -50,6 +51,7 @@ fun TransactionFormScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var isConfirmingDelete by rememberSaveable { mutableStateOf(false) }
+    val isTransfer = state.kind == FormKind.TRANSFER
 
     LaunchedEffect(state.isFinished) {
         if (state.isFinished) onFinished()
@@ -57,6 +59,7 @@ fun TransactionFormScreen(
 
     if (isConfirmingDelete) {
         DeleteConfirmationDialog(
+            isTransfer = isTransfer,
             onConfirm = {
                 isConfirmingDelete = false
                 viewModel.delete()
@@ -79,7 +82,11 @@ fun TransactionFormScreen(
         topBar = {
             BackTopBar(
                 title = stringResource(
-                    if (state.isEditing) R.string.edit_transaction_title else R.string.add_transaction_title,
+                    when {
+                        !state.isEditing -> R.string.add_transaction_title
+                        isTransfer -> R.string.edit_transfer_title
+                        else -> R.string.edit_transaction_title
+                    },
                 ),
                 onBack = onBack,
                 actions = {
@@ -104,13 +111,24 @@ fun TransactionFormScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp),
         ) {
-            TransactionTypeSelector(selected = state.type, onSelect = viewModel::onTypeChange)
+            SegmentedSelector(
+                options = listOf(
+                    FormKind.EXPENSE to R.string.type_expense,
+                    FormKind.INCOME to R.string.type_income,
+                    FormKind.TRANSFER to R.string.type_transfer,
+                ),
+                selected = state.kind,
+                onSelect = viewModel::onKindChange,
+                isEnabled = { !state.isKindLocked || it == state.kind },
+            )
 
             OutlinedTextField(
                 value = viewModel.title,
                 onValueChange = viewModel::onTitleChange,
                 singleLine = true,
-                label = { Text(stringResource(R.string.field_title)) },
+                label = {
+                    Text(stringResource(if (isTransfer) R.string.field_title_optional else R.string.field_title))
+                },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 isError = state.error == SaveTransactionResult.MISSING_TITLE,
                 modifier = Modifier.fillMaxWidth(),
@@ -122,7 +140,8 @@ fun TransactionFormScreen(
                 singleLine = true,
                 label = { Text(stringResource(R.string.field_amount)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = state.error == SaveTransactionResult.INVALID_AMOUNT,
+                isError = state.error == SaveTransactionResult.INVALID_AMOUNT ||
+                    state.transferError == SaveTransferResult.INVALID_AMOUNT,
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -143,7 +162,7 @@ fun TransactionFormScreen(
             )
 
             SelectionField(
-                label = stringResource(R.string.field_source),
+                label = stringResource(if (isTransfer) R.string.field_from else R.string.field_source),
                 options = state.sources,
                 selected = state.selectedSource,
                 optionLabel = { it.name },
@@ -151,26 +170,31 @@ fun TransactionFormScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            SelectionField(
-                label = stringResource(R.string.field_category),
-                options = state.categories,
-                selected = state.selectedCategory,
-                optionLabel = { it.name },
-                onSelect = viewModel::onCategoryChange,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (isTransfer) {
+                TransferFields(state, viewModel)
+            } else {
+                SelectionField(
+                    label = stringResource(R.string.field_category),
+                    options = state.categories,
+                    selected = state.selectedCategory,
+                    optionLabel = { it.name },
+                    onSelect = viewModel::onCategoryChange,
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-            GroupField(
-                groups = state.groups,
-                selected = state.selectedGroup,
-                onSelect = viewModel::onGroupChange,
-                onNewGroup = viewModel::startNewGroup,
-                modifier = Modifier.fillMaxWidth(),
-            )
+                GroupField(
+                    groups = state.groups,
+                    selected = state.selectedGroup,
+                    onSelect = viewModel::onGroupChange,
+                    onNewGroup = viewModel::startNewGroup,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
-            errorMessage(state.error)?.let { message ->
+            val message = if (isTransfer) transferErrorMessage(state.transferError) else errorMessage(state.error)
+            message?.let {
                 Text(
-                    text = stringResource(message),
+                    text = stringResource(it),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -184,6 +208,40 @@ fun TransactionFormScreen(
                 Text(stringResource(R.string.action_save))
             }
         }
+    }
+}
+
+/** Where a transfer goes and, when its currency differs, how much arrives. */
+@Composable
+private fun TransferFields(state: TransactionFormUiState, viewModel: TransactionFormViewModel) {
+    SelectionField(
+        label = stringResource(R.string.field_to),
+        options = state.sources,
+        selected = state.selectedToSource,
+        optionLabel = { it.name },
+        onSelect = viewModel::onToSourceChange,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    SelectionField(
+        label = stringResource(R.string.field_received_currency),
+        options = state.currencies,
+        selected = state.selectedReceivedCurrency,
+        optionLabel = { it },
+        onSelect = viewModel::onReceivedCurrencyChange,
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    if (state.showsReceivedAmount) {
+        OutlinedTextField(
+            value = viewModel.receivedAmount,
+            onValueChange = viewModel::onReceivedAmountChange,
+            singleLine = true,
+            label = { Text(stringResource(R.string.field_received_amount)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = state.transferError == SaveTransferResult.INVALID_RECEIVED_AMOUNT,
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -227,10 +285,12 @@ private fun GroupField(
 }
 
 @Composable
-private fun DeleteConfirmationDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteConfirmationDialog(isTransfer: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_transaction_title)) },
+        title = {
+            Text(stringResource(if (isTransfer) R.string.delete_transfer_title else R.string.delete_transaction_title))
+        },
         text = { Text(stringResource(R.string.delete_transaction_message)) },
         confirmButton = {
             TextButton(onClick = onConfirm) {
@@ -252,4 +312,14 @@ private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
     SaveTransactionResult.MISSING_SOURCE -> R.string.error_missing_source
     SaveTransactionResult.MISSING_CATEGORY -> R.string.error_missing_category
     SaveTransactionResult.SAVED, null -> null
+}
+
+private fun transferErrorMessage(error: SaveTransferResult?): Int? = when (error) {
+    SaveTransferResult.INVALID_AMOUNT -> R.string.error_invalid_amount
+    SaveTransferResult.MISSING_CURRENCY -> R.string.error_missing_currency
+    SaveTransferResult.MISSING_FROM_SOURCE -> R.string.error_missing_from_source
+    SaveTransferResult.MISSING_TO_SOURCE -> R.string.error_missing_to_source
+    SaveTransferResult.SAME_SOURCE -> R.string.error_same_source
+    SaveTransferResult.INVALID_RECEIVED_AMOUNT -> R.string.error_invalid_received_amount
+    SaveTransferResult.SAVED, null -> null
 }

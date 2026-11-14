@@ -11,6 +11,7 @@ import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
 import com.fborowy.finanse30.ui.groups.GroupsScreen
 import com.fborowy.finanse30.ui.sources.SourcesScreen
 import com.fborowy.finanse30.ui.transactionform.TRANSACTION_ID_ARG
+import com.fborowy.finanse30.ui.transactionform.TRANSFER_ID_ARG
 import com.fborowy.finanse30.ui.transactionform.TransactionFormScreen
 import com.fborowy.finanse30.ui.transactions.TransactionsScreen
 
@@ -18,12 +19,14 @@ private object Routes {
     const val TRANSACTIONS = "transactions"
     const val ADD_TRANSACTION = "add-transaction"
     const val EDIT_TRANSACTION = "edit-transaction/{$TRANSACTION_ID_ARG}"
+    const val EDIT_TRANSFER = "edit-transfer/{$TRANSFER_ID_ARG}"
     const val SOURCES = "sources"
     const val CATEGORIES = "categories"
     const val CURRENCIES = "currencies"
     const val GROUPS = "groups"
 
     fun editTransaction(id: Long) = "edit-transaction/$id"
+    fun editTransfer(id: Long) = "edit-transfer/$id"
 }
 
 @Composable
@@ -42,6 +45,7 @@ fun FinanseNavHost() {
             TransactionsScreen(
                 onAddTransaction = { open(Routes.ADD_TRANSACTION) },
                 onOpenTransaction = { open(Routes.editTransaction(it)) },
+                onOpenTransfer = { open(Routes.editTransfer(it)) },
                 onOpenSources = { open(Routes.SOURCES) },
                 onOpenCategories = { open(Routes.CATEGORIES) },
                 onOpenCurrencies = { open(Routes.CURRENCIES) },
@@ -54,6 +58,12 @@ fun FinanseNavHost() {
         composable(
             route = Routes.EDIT_TRANSACTION,
             arguments = listOf(navArgument(TRANSACTION_ID_ARG) { type = NavType.LongType }),
+        ) {
+            TransactionFormScreen(onBack = goBack, onFinished = goBack)
+        }
+        composable(
+            route = Routes.EDIT_TRANSFER,
+            arguments = listOf(navArgument(TRANSFER_ID_ARG) { type = NavType.LongType }),
         ) {
             TransactionFormScreen(onBack = goBack, onFinished = goBack)
         }

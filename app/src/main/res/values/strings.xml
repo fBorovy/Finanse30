@@ -78,15 +78,23 @@
 
     <string name="add_transaction_title">Nowa transakcja</string>
     <string name="edit_transaction_title">Edytuj transakcję</string>
+    <string name="edit_transfer_title">Edytuj przelew</string>
     <string name="delete_transaction_title">Usunąć transakcję?</string>
+    <string name="delete_transfer_title">Usunąć przelew?</string>
     <string name="delete_transaction_message">Tej operacji nie można cofnąć.</string>
     <string name="type_expense">Wydatek</string>
     <string name="type_income">Przychód</string>
+    <string name="type_transfer">Przelew</string>
     <string name="field_title">Tytuł</string>
+    <string name="field_title_optional">Tytuł (opcjonalnie)</string>
     <string name="field_amount">Kwota</string>
     <string name="field_currency">Waluta</string>
     <string name="field_date">Data</string>
     <string name="field_source">Źródło</string>
+    <string name="field_from">Z</string>
+    <string name="field_to">Do</string>
+    <string name="field_received_currency">Waluta docelowa</string>
+    <string name="field_received_amount">Kwota otrzymana</string>
     <string name="field_category">Kategoria</string>
     <string name="field_group">Grupa</string>
     <string name="action_save">Zapisz</string>
@@ -116,6 +124,10 @@
     <string name="error_missing_currency">Wybierz walutę</string>
     <string name="error_missing_source">Wybierz źródło</string>
     <string name="error_missing_category">Wybierz kategorię</string>
+    <string name="error_missing_from_source">Wybierz, skąd idą pieniądze</string>
+    <string name="error_missing_to_source">Wybierz, dokąd idą pieniądze</string>
+    <string name="error_same_source">Wybierz dwa różne źródła</string>
+    <string name="error_invalid_received_amount">Podaj otrzymaną kwotę, np. 925,40</string>
     <string name="error_name_blank">Podaj nazwę</string>
     <string name="error_name_exists">Ta nazwa już istnieje</string>
 </resources>
