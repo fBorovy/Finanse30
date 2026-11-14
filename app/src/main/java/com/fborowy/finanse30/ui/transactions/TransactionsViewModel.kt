@@ -8,12 +8,15 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.buildListItems
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
+import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.summarize
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
+import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +29,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,10 +64,18 @@ data class TransactionsUiState(
     val groups: List<TransactionGroup> = emptyList(),
 )
 
+/** What the repositories returned for [period]. */
+private data class Loaded(
+    val period: ListPeriod,
+    val transactions: List<Transaction>,
+    val transfers: List<Transfer>,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    repository: TransactionRepository,
+    transactionRepository: TransactionRepository,
+    transferRepository: TransferRepository,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
 ) : ViewModel() {
@@ -79,7 +89,10 @@ class TransactionsViewModel @Inject constructor(
         private set
 
     private val loaded = period.flatMapLatest { period ->
-        repository.observeTransactions(period.range).map { period to it }
+        combine(
+            transactionRepository.observeTransactions(period.range),
+            transferRepository.observeTransfers(period.range),
+        ) { transactions, transfers -> Loaded(period, transactions, transfers) }
     }
 
     val uiState: StateFlow<TransactionsUiState> = combine(
@@ -88,12 +101,12 @@ class TransactionsViewModel @Inject constructor(
         expandedGroupIds,
         selection,
         groupRepository.observeGroups(),
-    ) { (period, transactions), sort, expanded, selection, groups ->
+    ) { (period, transactions, transfers), sort, expanded, selection, groups ->
         TransactionsUiState(
             period = period,
             isLoading = false,
             sort = sort,
-            items = buildListItems(transactions, emptyList(), sort),
+            items = buildListItems(transactions, transfers, sort),
             expandedGroupIds = expanded,
             totals = summarize(transactions),
             selection = selection,

@@ -58,6 +58,7 @@ import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
@@ -176,8 +177,9 @@ fun TransactionsScreen(
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
                     state.items.forEach { row ->
                         when (row) {
-                            // The ViewModel doesn't load transfers yet, so there are none to show.
-                            is TransactionListItem.Transfer -> Unit
+                            is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
+                                TransferRow(row.transfer)
+                            }
                             is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
                                 SelectableTransactionRow(
                                     transaction = row.transaction,
@@ -426,6 +428,51 @@ private fun SelectableTransactionRow(
                 style = MaterialTheme.typography.titleMedium,
                 color = amountColor(transaction.type),
             )
+        },
+    )
+}
+
+/** A transfer between two sources. It can't be grouped, so it isn't selectable. */
+@Composable
+private fun TransferRow(transfer: Transfer) {
+    val route = stringResource(R.string.transfer_route, transfer.fromSourceName, transfer.toSourceName)
+    val date = transfer.date.toDisplayText()
+    val color = MaterialTheme.colorScheme.onSurfaceVariant
+
+    ListItem(
+        headlineContent = { Text(transfer.title ?: route) },
+        supportingContent = {
+            Text(
+                if (transfer.title == null) {
+                    stringResource(R.string.transfer_details, stringResource(R.string.transfer_label), date)
+                } else {
+                    stringResource(R.string.transaction_details, stringResource(R.string.transfer_label), route, date)
+                },
+            )
+        },
+        trailingContent = {
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = stringResource(
+                        R.string.amount_plain,
+                        formatAmount(transfer.sentAmountMinor),
+                        currencyLabel(transfer.sentCurrencyCode),
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = color,
+                )
+                if (transfer.receivedCurrencyCode != transfer.sentCurrencyCode) {
+                    Text(
+                        text = stringResource(
+                            R.string.amount_received,
+                            formatAmount(transfer.receivedAmountMinor),
+                            currencyLabel(transfer.receivedCurrencyCode),
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = color,
+                    )
+                }
+            }
         },
     )
 }

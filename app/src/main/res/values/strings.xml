@@ -13,6 +13,10 @@
     <string name="totals_expenses">Wydatki</string>
     <string name="totals_incomes">Przychody</string>
 
+    <string name="transfer_label">Przelew</string>
+    <string name="transfer_route">%1$s → %2$s</string>
+    <string name="transfer_details">%1$s · %2$s</string>
+    <string name="amount_received">→ %1$s %2$s</string>
     <string name="group_details">%1$s · %2$s</string>
     <string name="group_expand">Rozwiń</string>
     <string name="group_collapse">Zwiń</string>
