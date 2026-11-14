@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.time.YearMonth
 import java.util.UUID
 import org.junit.Rule
 import org.junit.Test
@@ -81,6 +82,46 @@ class TransactionAcceptanceTest {
 
         waitUntilExists(hasText(string(R.string.error_missing_title)))
         composeRule.onNodeWithText(string(R.string.action_save)).assertExists()
+    }
+
+    @Test
+    fun theListStartsOnTheCurrentMonthAndTheArrowsChangeIt() {
+        val now = YearMonth.now()
+        val previous = now.minusMonths(1)
+
+        composeRule.onNodeWithText(monthLabel(now)).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(string(R.string.period_previous_month)).performClick()
+        composeRule.onNodeWithText(monthLabel(previous)).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(string(R.string.period_next_month)).performClick()
+        composeRule.onNodeWithText(monthLabel(now)).assertIsDisplayed()
+    }
+
+    @Test
+    fun anExpenseAddedTodayIsCountedInTheCurrentMonthOnly() {
+        val title = uniqueTitle()
+
+        openNewTransactionForm()
+        enterText(R.string.field_title, title)
+        enterText(R.string.field_amount, "1")
+        chooseCategory(GROCERY)
+        tapSave()
+        waitUntilExists(hasText(title))
+
+        composeRule.onNodeWithContentDescription(string(R.string.period_previous_month)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty()
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.period_next_month)).performClick()
+        waitUntilExists(hasText(title))
+        deleteTransaction(title)
+    }
+
+    private fun monthLabel(month: YearMonth): String {
+        val name = composeRule.activity.resources.getStringArray(R.array.months)[month.monthValue - 1]
+        return string(R.string.period_month, name, month.year)
     }
 
     private fun openNewTransactionForm() {

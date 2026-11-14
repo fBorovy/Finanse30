@@ -10,6 +10,7 @@ import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransactionEntity
 import com.fborowy.finanse30.data.local.TransactionRow
 import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -62,8 +63,9 @@ internal class TransactionRepositoryImpl @Inject constructor(
     private val dao: TransactionDao,
 ) : TransactionRepository {
 
-    override fun observeTransactions(): Flow<List<Transaction>> =
-        dao.observeAll().map { rows -> rows.map(TransactionRow::toDomain) }
+    override fun observeTransactions(range: DateRange): Flow<List<Transaction>> =
+        dao.observeBetween(range.from.toEpochDay(), range.to.toEpochDay())
+            .map { rows -> rows.map(TransactionRow::toDomain) }
 
     override suspend fun getTransaction(id: Long): Transaction? =
         dao.getById(id)?.toDomain()

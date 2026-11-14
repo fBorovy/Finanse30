@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.domain.repository
 
 import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -30,8 +31,8 @@ interface CurrencyRepository {
 }
 
 interface TransactionRepository {
-    /** Newest first. */
-    fun observeTransactions(): Flow<List<Transaction>>
+    /** The transactions dated within [range], newest first. */
+    fun observeTransactions(range: DateRange): Flow<List<Transaction>>
 
     /** Returns null if the transaction no longer exists. */
     suspend fun getTransaction(id: Long): Transaction?

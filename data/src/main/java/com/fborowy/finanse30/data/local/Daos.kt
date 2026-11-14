@@ -48,10 +48,11 @@ internal interface TransactionDao {
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
+        WHERE t.epochDay BETWEEN :fromEpochDay AND :toEpochDay
         ORDER BY t.epochDay DESC, t.id DESC
         """,
     )
-    fun observeAll(): Flow<List<TransactionRow>>
+    fun observeBetween(fromEpochDay: Long, toEpochDay: Long): Flow<List<TransactionRow>>
 
     @Query(
         """

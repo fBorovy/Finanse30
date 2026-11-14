@@ -2,11 +2,49 @@
     <string name="app_name">Finanse 3.0</string>
 
     <string name="transactions_title">Transakcje</string>
-    <string name="transactions_empty">Brak transakcji. Dodaj pierwszą, aby zacząć.</string>
+    <string name="transactions_empty">Brak transakcji w tym okresie</string>
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%1$s %2$s</string>
     <string name="amount_income">+%1$s %2$s</string>
     <string name="currency_pln_symbol">zł</string>
+
+    <string name="period_month">%1$s %2$d</string>
+    <string name="period_range">%1$s – %2$s</string>
+    <string name="period_previous_month">Poprzedni miesiąc</string>
+    <string name="period_next_month">Następny miesiąc</string>
+    <string name="period_previous_year">Poprzedni rok</string>
+    <string name="period_next_year">Następny rok</string>
+    <string name="period_current_month">Bieżący miesiąc</string>
+    <string name="period_pick_month">Wybierz miesiąc</string>
+    <string name="period_pick_range">Własny zakres</string>
+    <string-array name="months">
+        <item>Styczeń</item>
+        <item>Luty</item>
+        <item>Marzec</item>
+        <item>Kwiecień</item>
+        <item>Maj</item>
+        <item>Czerwiec</item>
+        <item>Lipiec</item>
+        <item>Sierpień</item>
+        <item>Wrzesień</item>
+        <item>Październik</item>
+        <item>Listopad</item>
+        <item>Grudzień</item>
+    </string-array>
+    <string-array name="months_short">
+        <item>Sty</item>
+        <item>Lut</item>
+        <item>Mar</item>
+        <item>Kwi</item>
+        <item>Maj</item>
+        <item>Cze</item>
+        <item>Lip</item>
+        <item>Sie</item>
+        <item>Wrz</item>
+        <item>Paź</item>
+        <item>Lis</item>
+        <item>Gru</item>
+    </string-array>
 
     <string name="add_transaction_title">Nowa transakcja</string>
     <string name="edit_transaction_title">Edytuj transakcję</string>

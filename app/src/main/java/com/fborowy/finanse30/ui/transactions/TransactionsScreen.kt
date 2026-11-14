@@ -2,6 +2,7 @@ package com.fborowy.finanse30.ui.transactions
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +14,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -95,20 +97,30 @@ fun TransactionsScreen(
             }
         },
     ) { padding ->
-        if (!state.isLoading && state.transactions.isEmpty()) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-                    .padding(24.dp),
-            ) {
-                Text(stringResource(R.string.transactions_empty))
-            }
-        } else {
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
-                items(state.transactions, key = { it.id }) { transaction ->
-                    TransactionRow(transaction, onClick = { onOpenTransaction(transaction.id) })
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            PeriodBar(
+                period = state.period,
+                onPreviousMonth = viewModel::showPreviousMonth,
+                onNextMonth = viewModel::showNextMonth,
+                onCurrentMonth = viewModel::showCurrentMonth,
+                onMonthChosen = viewModel::showMonth,
+                onRangeChosen = viewModel::showRange,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            HorizontalDivider()
+
+            if (!state.isLoading && state.transactions.isEmpty()) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.fillMaxSize().padding(24.dp),
+                ) {
+                    Text(stringResource(R.string.transactions_empty))
+                }
+            } else {
+                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                    items(state.transactions, key = { it.id }) { transaction ->
+                        TransactionRow(transaction, onClick = { onOpenTransaction(transaction.id) })
+                    }
                 }
             }
         }
@@ -117,12 +129,6 @@ fun TransactionsScreen(
 
 @Composable
 private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
-    val amount = formatAmount(transaction.amountMinor)
-    val currency = if (transaction.currencyCode == DEFAULT_CURRENCY_CODE) {
-        stringResource(R.string.currency_pln_symbol)
-    } else {
-        transaction.currencyCode
-    }
     val isIncome = transaction.type == TransactionType.INCOME
 
     ListItem(
@@ -140,11 +146,7 @@ private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
         },
         trailingContent = {
             Text(
-                text = stringResource(
-                    if (isIncome) R.string.amount_income else R.string.amount_expense,
-                    amount,
-                    currency,
-                ),
+                text = signedAmount(transaction.type, transaction.amountMinor, transaction.currencyCode),
                 style = MaterialTheme.typography.titleMedium,
                 color = if (isIncome) {
                     MaterialTheme.colorScheme.primary
@@ -155,3 +157,15 @@ private fun TransactionRow(transaction: Transaction, onClick: () -> Unit) {
         },
     )
 }
+
+@Composable
+private fun signedAmount(type: TransactionType, amountMinor: Long, currencyCode: String): String =
+    stringResource(
+        if (type == TransactionType.INCOME) R.string.amount_income else R.string.amount_expense,
+        formatAmount(amountMinor),
+        currencyLabel(currencyCode),
+    )
+
+@Composable
+private fun currencyLabel(currencyCode: String): String =
+    if (currencyCode == DEFAULT_CURRENCY_CODE) stringResource(R.string.currency_pln_symbol) else currencyCode

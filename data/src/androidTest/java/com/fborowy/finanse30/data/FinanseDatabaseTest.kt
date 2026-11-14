@@ -11,9 +11,11 @@ import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
+import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -98,7 +100,7 @@ class FinanseDatabaseTest {
             TransactionInput("Kino", 1999, "EUR", LocalDate.of(2026, 11, 5), source.id, expense.id),
         )
 
-        assertEquals("EUR", transactions.observeTransactions().first().single().currencyCode)
+        assertEquals("EUR", allTransactions().single().currencyCode)
     }
 
     @Test
@@ -113,7 +115,7 @@ class FinanseDatabaseTest {
         }
 
         assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
-        assertTrue(transactions.observeTransactions().first().isEmpty())
+        assertTrue(allTransactions().isEmpty())
     }
 
     @Test
@@ -127,7 +129,7 @@ class FinanseDatabaseTest {
         transactions.addTransaction(TransactionInput("Kino", 1999, "PLN", newer,source.id, expense.id))
         transactions.addTransaction(TransactionInput("Pensja", 500000, "PLN", older,source.id, income.id))
 
-        val result = transactions.observeTransactions().first()
+        val result = allTransactions()
         assertEquals(listOf("Kino", "Pensja"), result.map { it.title })
         assertEquals(listOf(newer, older), result.map { it.date })
         assertEquals(listOf(TransactionType.EXPENSE, TransactionType.INCOME), result.map { it.type })
@@ -144,7 +146,7 @@ class FinanseDatabaseTest {
         val date = LocalDate.of(2026, 11, 5)
         transactions.addTransaction(TransactionInput("A", 100, "PLN", date,source.id, expense.id))
         transactions.addTransaction(TransactionInput("B", 200, "PLN", date,source.id, expense.id))
-        val edited = transactions.observeTransactions().first().first { it.amountMinor == 100L }
+        val edited = allTransactions().first { it.amountMinor == 100L }
         val newDate = LocalDate.of(2026, 10, 1)
 
         transactions.updateTransaction(
@@ -160,7 +162,7 @@ class FinanseDatabaseTest {
         assertEquals(TransactionType.INCOME, updated.type)
         assertEquals(
             listOf(200L, 150L),
-            transactions.observeTransactions().first().map { it.amountMinor },
+            allTransactions().map { it.amountMinor },
         )
     }
 
@@ -171,14 +173,34 @@ class FinanseDatabaseTest {
         val date = LocalDate.of(2026, 11, 5)
         transactions.addTransaction(TransactionInput("A", 100, "PLN", date,source.id, expense.id))
         transactions.addTransaction(TransactionInput("B", 200, "PLN", date,source.id, expense.id))
-        val deleted = transactions.observeTransactions().first().first { it.amountMinor == 100L }
+        val deleted = allTransactions().first { it.amountMinor == 100L }
 
         transactions.deleteTransaction(deleted.id)
 
         assertNull(transactions.getTransaction(deleted.id))
         assertEquals(
             listOf(200L),
-            transactions.observeTransactions().first().map { it.amountMinor },
+            allTransactions().map { it.amountMinor },
         )
     }
+
+    @Test
+    fun aDateRangeIncludesBothEndDaysAndNothingOutside() = runBlocking {
+        val source = sources.observeSources().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        suspend fun add(title: String, date: LocalDate) =
+            transactions.addTransaction(TransactionInput(title, 100, "PLN", date, source.id, expense.id))
+        add("Before", LocalDate.of(2026, 10, 31))
+        add("First day", LocalDate.of(2026, 11, 1))
+        add("Last day", LocalDate.of(2026, 11, 30))
+        add("After", LocalDate.of(2026, 12, 1))
+
+        val november = transactions.observeTransactions(DateRange.month(YearMonth.of(2026, 11))).first()
+
+        assertEquals(listOf("Last day", "First day"), november.map { it.title })
+    }
+
+    private suspend fun allTransactions() = transactions.observeTransactions(
+        DateRange(LocalDate.of(2000, 1, 1), LocalDate.of(2100, 12, 31)),
+    ).first()
 }

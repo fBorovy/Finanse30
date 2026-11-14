@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -40,7 +41,7 @@ class AddUseCasesTest {
     private class FakeTransactions : TransactionRepository {
         val added = mutableListOf<TransactionInput>()
         val updated = mutableListOf<Pair<Long, TransactionInput>>()
-        override fun observeTransactions(): Flow<List<Transaction>> = emptyFlow()
+        override fun observeTransactions(range: DateRange): Flow<List<Transaction>> = emptyFlow()
         override suspend fun getTransaction(id: Long): Transaction? = null
         override suspend fun addTransaction(input: TransactionInput) {
             added.add(input)
