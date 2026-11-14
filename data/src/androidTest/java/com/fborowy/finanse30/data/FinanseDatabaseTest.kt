@@ -10,10 +10,17 @@ import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
+import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.ExistingEntryKeys
+import com.fborowy.finanse30.domain.model.ImportBatch
+import com.fborowy.finanse30.domain.model.ImportedTransaction
+import com.fborowy.finanse30.domain.model.ImportedTransfer
+import com.fborowy.finanse30.domain.model.PayeeRuleTarget
+import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.TransferInput
@@ -40,6 +47,7 @@ class FinanseDatabaseTest {
     private lateinit var transactions: TransactionRepositoryImpl
     private lateinit var groups: GroupRepositoryImpl
     private lateinit var transfers: TransferRepositoryImpl
+    private lateinit var imports: ImportRepositoryImpl
 
     @Before
     fun setUp() {
@@ -53,6 +61,12 @@ class FinanseDatabaseTest {
         transactions = TransactionRepositoryImpl(database.transactionDao())
         groups = GroupRepositoryImpl(database.groupDao(), database.transactionDao())
         transfers = TransferRepositoryImpl(database.transferDao())
+        imports = ImportRepositoryImpl(
+            database,
+            database.transactionDao(),
+            database.transferDao(),
+            database.payeeRuleDao(),
+        )
     }
 
     @After
@@ -333,6 +347,158 @@ class FinanseDatabaseTest {
 
         assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
         assertTrue(allTransfers().isEmpty())
+    }
+
+    @Test
+    fun anImportStoresItsEntriesWithKeysThatAreFoundLater() = runBlocking {
+        val (bank, broker) = twoSources()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 14)
+
+        imports.saveImport(
+            ImportBatch(
+                transactions = listOf(
+                    ImportedTransaction(TransactionInput("Żabka", 1250, "PLN", date, bank.id, expense.id, null), "ing:1"),
+                ),
+                transfers = listOf(
+                    ImportedTransfer(TransferInput(null, date, bank.id, 50000, "PLN", broker.id, 50000, "PLN"), "ing:2", null),
+                ),
+            ),
+        )
+
+        assertEquals(setOf("ing:1", "ing:2"), imports.findImportedKeys(listOf("ing:1", "ing:2", "ing:3")))
+        assertEquals("Żabka", allTransactions().single().title)
+        assertEquals(50000L, allTransfers().single().sentAmountMinor)
+    }
+
+    @Test
+    fun editingAnImportedEntryInTheFormKeepsItsKey() = runBlocking {
+        val (bank, broker) = twoSources()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 14)
+        imports.saveImport(
+            ImportBatch(
+                transactions = listOf(
+                    ImportedTransaction(TransactionInput("Żabka", 1250, "PLN", date, bank.id, expense.id, null), "ing:1"),
+                ),
+                transfers = listOf(
+                    ImportedTransfer(TransferInput(null, date, bank.id, 100, "PLN", broker.id, 100, "PLN"), "ing:2", "rev:2"),
+                ),
+            ),
+        )
+
+        val transaction = allTransactions().single()
+        transactions.updateTransaction(
+            transaction.id,
+            TransactionInput("Zakupy", 1300, "PLN", date, bank.id, expense.id, null),
+        )
+        val transfer = allTransfers().single()
+        transfers.updateTransfer(transfer.id, TransferInput("Wpłata", date, bank.id, 200, "PLN", broker.id, 200, "PLN"))
+
+        assertEquals("Zakupy", transactions.getTransaction(transaction.id)!!.title)
+        assertEquals("Wpłata", transfers.getTransfer(transfer.id)!!.title)
+        assertEquals(setOf("ing:1", "ing:2", "rev:2"), imports.findImportedKeys(listOf("ing:1", "ing:2", "rev:2")))
+    }
+
+    @Test
+    fun keysCanBeAttachedToEntriesTypedInByHand() = runBlocking {
+        val (bank, broker) = twoSources()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 14)
+        transactions.addTransaction(TransactionInput("Kawa", 900, "PLN", date, bank.id, expense.id, null))
+        transfers.addTransfer(TransferInput(null, date, bank.id, 100, "PLN", broker.id, 100, "PLN"))
+        val transaction = allTransactions().single()
+        val transfer = allTransfers().single()
+
+        imports.saveImport(
+            ImportBatch(
+                existingEntryKeys = ExistingEntryKeys(
+                    transactionKeys = mapOf(transaction.id to "ing:9"),
+                    transferKeys = mapOf(transfer.id to ("ing:10" to null)),
+                ),
+            ),
+        )
+        // The other account's statement later adds its own key and leaves the first one.
+        imports.saveImport(
+            ImportBatch(existingEntryKeys = ExistingEntryKeys(transferKeys = mapOf(transfer.id to (null to "rev:10")))),
+        )
+
+        assertEquals(
+            setOf("ing:9", "ing:10", "rev:10"),
+            imports.findImportedKeys(listOf("ing:9", "ing:10", "rev:10")),
+        )
+        assertEquals("Kawa", transactions.getTransaction(transaction.id)!!.title)
+    }
+
+    @Test
+    fun aFailingImportStoresNothing() = runBlocking {
+        val (bank, _) = twoSources()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 14)
+        val input = TransactionInput("Kawa", 900, "PLN", date, bank.id, expense.id, null)
+
+        // The second row repeats the first one's key, which the database refuses.
+        val result = runCatching {
+            imports.saveImport(
+                ImportBatch(
+                    transactions = listOf(ImportedTransaction(input, "ing:1"), ImportedTransaction(input, "ing:1")),
+                    rules = listOf("KAWIARNIA" to PayeeRuleTarget.Category(expense.id)),
+                ),
+            )
+        }
+
+        assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        assertTrue(allTransactions().isEmpty())
+        assertTrue(imports.getPayeeRules().isEmpty())
+    }
+
+    @Test
+    fun payeeRulesAreStoredInUpperCaseAndReplacedByTheSameKeyword() = runBlocking {
+        val (_, broker) = twoSources()
+        val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()
+
+        imports.saveImport(
+            ImportBatch(
+                rules = listOf(
+                    "żabka" to PayeeRuleTarget.Category(entertainment.id),
+                    "Revolut**" to PayeeRuleTarget.OwnSource(broker.id),
+                ),
+            ),
+        )
+        imports.saveImport(ImportBatch(rules = listOf(" ŻABKA " to PayeeRuleTarget.Category(grocery.id))))
+
+        val rules = imports.getPayeeRules().associate { it.keyword to it.target }
+        assertEquals(
+            mapOf(
+                "REVOLUT**" to PayeeRuleTarget.OwnSource(broker.id),
+                "ŻABKA" to PayeeRuleTarget.Category(grocery.id),
+            ),
+            rules,
+        )
+    }
+
+    @Test
+    fun manyKeysAreLookedUpDespiteSqliteLimits() = runBlocking {
+        val (bank, _) = twoSources()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 14)
+        imports.saveImport(
+            ImportBatch(
+                transactions = (1..3).map {
+                    ImportedTransaction(TransactionInput("T$it", 100, "PLN", date, bank.id, expense.id, null), "k:$it")
+                },
+            ),
+        )
+
+        val asked = (1..2_500).map { "k:$it" }
+
+        assertEquals(setOf("k:1", "k:2", "k:3"), imports.findImportedKeys(asked))
+    }
+
+    private suspend fun twoSources(): Pair<Source, Source> {
+        sources.addSource("XTB")
+        val (cash, broker) = sources.observeSources().first().sortedBy { it.id }
+        return cash to broker
     }
 
     private suspend fun allTransfers() = transfers.observeTransfers(

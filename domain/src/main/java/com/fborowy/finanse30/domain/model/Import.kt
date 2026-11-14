@@ -1,0 +1,37 @@
+package com.fborowy.finanse30.domain.model
+
+/** What an import does with operations whose payee contains a rule's keyword. */
+sealed interface PayeeRuleTarget {
+    data class Category(val categoryId: Long) : PayeeRuleTarget
+
+    /** A transfer between the imported source and this one, such as a top-up of another account. */
+    data class OwnSource(val sourceId: Long) : PayeeRuleTarget
+}
+
+/** [keyword] is matched against payees ignoring case, so "BIEDRONKA" covers every Biedronka shop. */
+data class PayeeRule(val id: Long, val keyword: String, val target: PayeeRuleTarget)
+
+/** A transaction created by an import, with the key of the statement row it came from. */
+data class ImportedTransaction(val input: TransactionInput, val importKey: String)
+
+/**
+ * A transfer created by an import. Each of the two accounts' statements lists it under its own
+ * key, so it keeps one for the source it left and one for the source it reached.
+ */
+data class ImportedTransfer(val input: TransferInput, val fromImportKey: String?, val toImportKey: String?)
+
+/** Keys of statement rows that turned out to be entries already in the app. */
+data class ExistingEntryKeys(
+    val transactionKeys: Map<Long, String> = emptyMap(),
+    /** Transfer id to its (from, to) keys; a null key leaves the stored one as it is. */
+    val transferKeys: Map<Long, Pair<String?, String?>> = emptyMap(),
+)
+
+/** Everything one import stores, saved all at once or not at all. */
+data class ImportBatch(
+    val transactions: List<ImportedTransaction> = emptyList(),
+    val transfers: List<ImportedTransfer> = emptyList(),
+    val existingEntryKeys: ExistingEntryKeys = ExistingEntryKeys(),
+    /** New or changed rules; a rule with the same keyword, ignoring case, is replaced. */
+    val rules: List<Pair<String, PayeeRuleTarget>> = emptyList(),
+)

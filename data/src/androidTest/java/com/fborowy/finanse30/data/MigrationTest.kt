@@ -9,6 +9,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_1_2
 import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import com.fborowy.finanse30.data.local.MIGRATION_3_4
 import com.fborowy.finanse30.data.local.MIGRATION_4_5
+import com.fborowy.finanse30.data.local.MIGRATION_5_6
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -238,6 +239,76 @@ class MigrationTest {
             db.query("SELECT name FROM transaction_groups").use { cursor ->
                 cursor.moveToNext()
                 assertEquals("Wyjazd", cursor.getString(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrating5To6KeepsEntriesWithoutImportKeysAndAddsNoRules() {
+        helper.createDatabase(DB_NAME, 5).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO sources (id, name) VALUES (2, 'XTB')")
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId)
+                VALUES (10, 'Kino', 1999, 'PLN', 20000, 1, 1, NULL)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO transfers (id, title, epochDay, fromSourceId, sentAmountMinor, sentCurrencyCode,
+                    toSourceId, receivedAmountMinor, receivedCurrencyCode)
+                VALUES (20, NULL, 20001, 1, 50000, 'PLN', 2, 50000, 'PLN')
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 6 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 6, true, MIGRATION_5_6).use { db ->
+            db.query("SELECT title, amountMinor, importKey FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Kino", cursor.getString(0))
+                assertEquals(1999L, cursor.getLong(1))
+                assertTrue(cursor.isNull(2))
+            }
+            db.query("SELECT sentAmountMinor, fromImportKey, toImportKey FROM transfers").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals(50000L, cursor.getLong(0))
+                assertTrue(cursor.isNull(1))
+                assertTrue(cursor.isNull(2))
+            }
+            db.query("SELECT COUNT(*) FROM payee_rules").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To6KeepsTransactions() {
+        helper.createDatabase(DB_NAME, 1).use { db ->
+            insertStartingRows(db)
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId)
+                VALUES (10, 1999, 20000, 1, 1)
+                """.trimIndent(),
+            )
+        }
+
+        helper.runMigrationsAndValidate(
+            DB_NAME, 6, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6,
+        ).use { db ->
+            db.query("SELECT title, amountMinor, currencyCode, importKey FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Rozrywka", cursor.getString(0))
+                assertEquals(1999L, cursor.getLong(1))
+                assertEquals("PLN", cursor.getString(2))
+                assertTrue(cursor.isNull(3))
             }
         }
     }

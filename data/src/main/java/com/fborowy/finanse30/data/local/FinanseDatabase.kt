@@ -17,8 +17,9 @@ import com.fborowy.finanse30.domain.model.TransactionType
         TransactionEntity::class,
         TransactionGroupEntity::class,
         TransferEntity::class,
+        PayeeRuleEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -28,6 +29,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun transactionDao(): TransactionDao
     abstract fun groupDao(): GroupDao
     abstract fun transferDao(): TransferDao
+    abstract fun payeeRuleDao(): PayeeRuleDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -131,6 +133,36 @@ internal val MIGRATION_4_5 = object : Migration(4, 5) {
         listOf("epochDay", "fromSourceId", "toSourceId", "sentCurrencyCode", "receivedCurrencyCode").forEach {
             db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfers_$it` ON `transfers` (`$it`)")
         }
+    }
+}
+
+/**
+ * Adds import keys, so that importing a bank statement again skips what it already added, and
+ * payee rules. Existing entries have no key, and their data doesn't change.
+ */
+internal val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE transactions ADD COLUMN `importKey` TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_transactions_importKey` ON `transactions` (`importKey`)")
+        db.execSQL("ALTER TABLE transfers ADD COLUMN `fromImportKey` TEXT")
+        db.execSQL("ALTER TABLE transfers ADD COLUMN `toImportKey` TEXT")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_transfers_fromImportKey` ON `transfers` (`fromImportKey`)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_transfers_toImportKey` ON `transfers` (`toImportKey`)")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `payee_rules` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `keyword` TEXT NOT NULL COLLATE NOCASE,
+                `categoryId` INTEGER,
+                `transferSourceId` INTEGER,
+                FOREIGN KEY(`categoryId`) REFERENCES `categories`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`transferSourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_payee_rules_keyword` ON `payee_rules` (`keyword`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_payee_rules_categoryId` ON `payee_rules` (`categoryId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_payee_rules_transferSourceId` ON `payee_rules` (`transferSourceId`)")
     }
 }
 

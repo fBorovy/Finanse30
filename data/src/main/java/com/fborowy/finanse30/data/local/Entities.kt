@@ -66,6 +66,7 @@ internal data class CurrencyEntity(
         Index("epochDay"),
         Index("currencyCode"),
         Index("groupId"),
+        Index(value = ["importKey"], unique = true),
     ],
 )
 internal data class TransactionEntity(
@@ -77,6 +78,8 @@ internal data class TransactionEntity(
     val sourceId: Long,
     val categoryId: Long,
     val groupId: Long?,
+    // Set on transactions that came from a bank statement, to recognise them on the next import.
+    val importKey: String? = null,
 )
 
 /** A transaction joined with its source, category and group. */
@@ -130,6 +133,8 @@ internal data class TransactionRow(
         Index("toSourceId"),
         Index("sentCurrencyCode"),
         Index("receivedCurrencyCode"),
+        Index(value = ["fromImportKey"], unique = true),
+        Index(value = ["toImportKey"], unique = true),
     ],
 )
 internal data class TransferEntity(
@@ -142,6 +147,9 @@ internal data class TransferEntity(
     val toSourceId: Long,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
+    // Each account's statement lists a transfer under its own key.
+    val fromImportKey: String? = null,
+    val toImportKey: String? = null,
 )
 
 /** A transfer joined with the names of its two sources. */
@@ -155,6 +163,64 @@ internal data class TransferRow(
     val sentCurrencyCode: String,
     val toSourceId: Long,
     val toSourceName: String,
+    val receivedAmountMinor: Long,
+    val receivedCurrencyCode: String,
+)
+
+/**
+ * Remembers what an import does with a payee: put it in a category, or make it a transfer to one
+ * of the user's own sources. Exactly one of [categoryId] and [transferSourceId] is set.
+ */
+@Entity(
+    tableName = "payee_rules",
+    foreignKeys = [
+        ForeignKey(
+            entity = CategoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["categoryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = SourceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["transferSourceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [
+        Index(value = ["keyword"], unique = true),
+        Index("categoryId"),
+        Index("transferSourceId"),
+    ],
+)
+internal data class PayeeRuleEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val keyword: String,
+    val categoryId: Long?,
+    val transferSourceId: Long?,
+)
+
+/** A transaction's editable values, so editing it in the form leaves its import key alone. */
+internal data class TransactionUpdate(
+    val id: Long,
+    val title: String,
+    val amountMinor: Long,
+    val currencyCode: String,
+    val epochDay: Long,
+    val sourceId: Long,
+    val categoryId: Long,
+    val groupId: Long?,
+)
+
+/** A transfer's editable values, so editing it in the form leaves its import keys alone. */
+internal data class TransferUpdate(
+    val id: Long,
+    val title: String?,
+    val epochDay: Long,
+    val fromSourceId: Long,
+    val sentAmountMinor: Long,
+    val sentCurrencyCode: String,
+    val toSourceId: Long,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
 )

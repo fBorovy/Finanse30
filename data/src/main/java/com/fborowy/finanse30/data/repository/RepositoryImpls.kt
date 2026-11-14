@@ -1,21 +1,30 @@
 package com.fborowy.finanse30.data.repository
 
+import androidx.room.withTransaction
 import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CategoryEntity
 import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.CurrencyEntity
+import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.GroupDao
+import com.fborowy.finanse30.data.local.PayeeRuleDao
+import com.fborowy.finanse30.data.local.PayeeRuleEntity
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.SourceEntity
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransactionEntity
 import com.fborowy.finanse30.data.local.TransactionGroupEntity
 import com.fborowy.finanse30.data.local.TransactionRow
+import com.fborowy.finanse30.data.local.TransactionUpdate
 import com.fborowy.finanse30.data.local.TransferDao
 import com.fborowy.finanse30.data.local.TransferEntity
 import com.fborowy.finanse30.data.local.TransferRow
+import com.fborowy.finanse30.data.local.TransferUpdate
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.ImportBatch
+import com.fborowy.finanse30.domain.model.PayeeRule
+import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -26,6 +35,7 @@ import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
+import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -101,7 +111,7 @@ internal class TransactionRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateTransaction(id: Long, input: TransactionInput) {
-        dao.update(input.toEntity(id))
+        dao.update(input.toUpdate(id))
     }
 
     override suspend fun deleteTransaction(id: Long) {
@@ -109,7 +119,18 @@ internal class TransactionRepositoryImpl @Inject constructor(
     }
 }
 
-private fun TransactionInput.toEntity(id: Long = 0) = TransactionEntity(
+private fun TransactionInput.toEntity(importKey: String? = null) = TransactionEntity(
+    title = title,
+    amountMinor = amountMinor,
+    currencyCode = currencyCode,
+    epochDay = date.toEpochDay(),
+    sourceId = sourceId,
+    categoryId = categoryId,
+    groupId = groupId,
+    importKey = importKey,
+)
+
+private fun TransactionInput.toUpdate(id: Long) = TransactionUpdate(
     id = id,
     title = title,
     amountMinor = amountMinor,
@@ -150,7 +171,7 @@ internal class TransferRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateTransfer(id: Long, input: TransferInput) {
-        dao.update(input.toEntity(id))
+        dao.update(input.toUpdate(id))
     }
 
     override suspend fun deleteTransfer(id: Long) {
@@ -158,7 +179,20 @@ internal class TransferRepositoryImpl @Inject constructor(
     }
 }
 
-private fun TransferInput.toEntity(id: Long = 0) = TransferEntity(
+private fun TransferInput.toEntity(fromImportKey: String? = null, toImportKey: String? = null) = TransferEntity(
+    title = title,
+    epochDay = date.toEpochDay(),
+    fromSourceId = fromSourceId,
+    sentAmountMinor = sentAmountMinor,
+    sentCurrencyCode = sentCurrencyCode,
+    toSourceId = toSourceId,
+    receivedAmountMinor = receivedAmountMinor,
+    receivedCurrencyCode = receivedCurrencyCode,
+    fromImportKey = fromImportKey,
+    toImportKey = toImportKey,
+)
+
+private fun TransferInput.toUpdate(id: Long) = TransferUpdate(
     id = id,
     title = title,
     epochDay = date.toEpochDay(),
@@ -183,3 +217,46 @@ private fun TransferRow.toDomain() = Transfer(
     receivedAmountMinor = receivedAmountMinor,
     receivedCurrencyCode = receivedCurrencyCode,
 )
+
+/** SQLite limits the values in one query, so long key lists are looked up in chunks. */
+private const val KEYS_PER_QUERY = 500
+
+internal class ImportRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
+    private val transactionDao: TransactionDao,
+    private val transferDao: TransferDao,
+    private val payeeRuleDao: PayeeRuleDao,
+) : ImportRepository {
+
+    override suspend fun findImportedKeys(keys: Collection<String>): Set<String> =
+        keys.distinct().chunked(KEYS_PER_QUERY).flatMapTo(mutableSetOf()) { chunk ->
+            transactionDao.findImportKeys(chunk) + transferDao.findImportKeys(chunk)
+        }
+
+    override suspend fun getPayeeRules(): List<PayeeRule> = payeeRuleDao.getAll().map { rule ->
+        val target = rule.categoryId?.let { PayeeRuleTarget.Category(it) }
+            ?: PayeeRuleTarget.OwnSource(checkNotNull(rule.transferSourceId) { "Rule ${rule.id} has no target" })
+        PayeeRule(rule.id, rule.keyword, target)
+    }
+
+    override suspend fun saveImport(batch: ImportBatch) {
+        database.withTransaction {
+            transactionDao.insertAll(batch.transactions.map { it.input.toEntity(importKey = it.importKey) })
+            transferDao.insertAll(batch.transfers.map { it.input.toEntity(it.fromImportKey, it.toImportKey) })
+            batch.existingEntryKeys.transactionKeys.forEach { (id, key) -> transactionDao.setImportKey(id, key) }
+            batch.existingEntryKeys.transferKeys.forEach { (id, keys) ->
+                transferDao.setImportKeys(id, fromKey = keys.first, toKey = keys.second)
+            }
+            batch.rules.forEach { (keyword, target) ->
+                payeeRuleDao.upsert(
+                    PayeeRuleEntity(
+                        // Upper case, because SQLite's NOCASE doesn't fold Polish letters.
+                        keyword = keyword.trim().uppercase(),
+                        categoryId = (target as? PayeeRuleTarget.Category)?.categoryId,
+                        transferSourceId = (target as? PayeeRuleTarget.OwnSource)?.sourceId,
+                    ),
+                )
+            }
+        }
+    }
+}

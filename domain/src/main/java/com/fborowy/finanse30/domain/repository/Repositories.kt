@@ -2,6 +2,8 @@ package com.fborowy.finanse30.domain.repository
 
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.ImportBatch
+import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -70,4 +72,14 @@ interface TransferRepository {
     suspend fun updateTransfer(id: Long, input: TransferInput)
 
     suspend fun deleteTransfer(id: Long)
+}
+
+interface ImportRepository {
+    /** Which of [keys] are already stored on a transaction or on either side of a transfer. */
+    suspend fun findImportedKeys(keys: Collection<String>): Set<String>
+
+    suspend fun getPayeeRules(): List<PayeeRule>
+
+    /** Saves the whole [batch] in one database transaction, so a failure stores nothing. */
+    suspend fun saveImport(batch: ImportBatch)
 }

@@ -83,14 +83,23 @@ internal interface TransactionDao {
     @Insert
     suspend fun insert(transaction: TransactionEntity)
 
-    @Update
-    suspend fun update(transaction: TransactionEntity)
+    @Insert
+    suspend fun insertAll(transactions: List<TransactionEntity>)
+
+    @Update(entity = TransactionEntity::class)
+    suspend fun update(transaction: TransactionUpdate)
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
     @Query("UPDATE transactions SET groupId = :groupId WHERE id IN (:ids)")
     suspend fun setGroup(ids: Collection<Long>, groupId: Long?)
+
+    @Query("SELECT importKey FROM transactions WHERE importKey IN (:keys)")
+    suspend fun findImportKeys(keys: List<String>): List<String>
+
+    @Query("UPDATE transactions SET importKey = :key WHERE id = :id")
+    suspend fun setImportKey(id: Long, key: String)
 }
 
 @Dao
@@ -125,9 +134,40 @@ internal interface TransferDao {
     @Insert
     suspend fun insert(transfer: TransferEntity)
 
-    @Update
-    suspend fun update(transfer: TransferEntity)
+    @Insert
+    suspend fun insertAll(transfers: List<TransferEntity>)
+
+    @Update(entity = TransferEntity::class)
+    suspend fun update(transfer: TransferUpdate)
 
     @Query("DELETE FROM transfers WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query(
+        """
+        SELECT fromImportKey FROM transfers WHERE fromImportKey IN (:keys)
+        UNION SELECT toImportKey FROM transfers WHERE toImportKey IN (:keys)
+        """,
+    )
+    suspend fun findImportKeys(keys: List<String>): List<String>
+
+    /** A null key leaves the stored one as it is. */
+    @Query(
+        """
+        UPDATE transfers
+        SET fromImportKey = COALESCE(:fromKey, fromImportKey), toImportKey = COALESCE(:toKey, toImportKey)
+        WHERE id = :id
+        """,
+    )
+    suspend fun setImportKeys(id: Long, fromKey: String?, toKey: String?)
+}
+
+@Dao
+internal interface PayeeRuleDao {
+    @Query("SELECT * FROM payee_rules ORDER BY keyword")
+    suspend fun getAll(): List<PayeeRuleEntity>
+
+    /** A rule whose keyword already exists, ignoring case, is replaced. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(rule: PayeeRuleEntity)
 }
