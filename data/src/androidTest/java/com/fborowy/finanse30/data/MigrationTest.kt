@@ -10,6 +10,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import com.fborowy.finanse30.data.local.MIGRATION_3_4
 import com.fborowy.finanse30.data.local.MIGRATION_4_5
 import com.fborowy.finanse30.data.local.MIGRATION_5_6
+import com.fborowy.finanse30.data.local.MIGRATION_6_7
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -283,6 +284,58 @@ class MigrationTest {
             db.query("SELECT COUNT(*) FROM payee_rules").use { cursor ->
                 cursor.moveToNext()
                 assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+    @Test
+    fun migrating6To7KeepsDataAndAddsNoProfiles() {
+        helper.createDatabase(DB_NAME, 6).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId, importKey)
+                VALUES (10, 'Kino', 1999, 'PLN', 20000, 1, 1, NULL, 'ing:1')
+                """.trimIndent(),
+            )
+            db.execSQL("INSERT INTO payee_rules (keyword, categoryId, transferSourceId) VALUES ('KINO', 1, NULL)")
+        }
+
+        // Also checks that the migrated structure matches the version 7 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 7, true, MIGRATION_6_7).use { db ->
+            db.query("SELECT title, importKey FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Kino", cursor.getString(0))
+                assertEquals("ing:1", cursor.getString(1))
+            }
+            db.query("SELECT keyword FROM payee_rules").use { cursor ->
+                cursor.moveToNext()
+                assertEquals("KINO", cursor.getString(0))
+            }
+            db.query("SELECT COUNT(*) FROM import_profiles").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To7KeepsTransactions() {
+        helper.createDatabase(DB_NAME, 1).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
+        }
+
+        helper.runMigrationsAndValidate(
+            DB_NAME, 7, true, MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7,
+        ).use { db ->
+            db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Rozrywka", cursor.getString(0))
+                assertEquals(1999L, cursor.getLong(1))
+                assertEquals("PLN", cursor.getString(2))
             }
         }
     }

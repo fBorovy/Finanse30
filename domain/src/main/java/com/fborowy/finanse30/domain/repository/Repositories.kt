@@ -11,6 +11,7 @@ import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
+import com.fborowy.finanse30.domain.statement.TableProfile
 import kotlinx.coroutines.flow.Flow
 
 interface SourceRepository {
@@ -82,4 +83,13 @@ interface ImportRepository {
 
     /** Saves the whole [batch] in one database transaction, so a failure stores nothing. */
     suspend fun saveImport(batch: ImportBatch)
+
+    /** Profiles the user made by matching the columns of a bank without a built-in one. */
+    suspend fun getSavedProfiles(): List<TableProfile>
+
+    /**
+     * Saves [profile]. One saved before for the same header is replaced and its id kept, so rows
+     * imported with it are still recognised. Returns the profile as saved.
+     */
+    suspend fun saveProfile(profile: TableProfile): TableProfile
 }

@@ -24,6 +24,7 @@ import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.TransferInput
+import com.fborowy.finanse30.domain.statement.TableProfile
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
@@ -66,6 +67,7 @@ class FinanseDatabaseTest {
             database.transactionDao(),
             database.transferDao(),
             database.payeeRuleDao(),
+            database.importProfileDao(),
         )
     }
 
@@ -493,6 +495,57 @@ class FinanseDatabaseTest {
         val asked = (1..2_500).map { "k:$it" }
 
         assertEquals(setOf("k:1", "k:2", "k:3"), imports.findImportedKeys(asked))
+    }
+
+    @Test
+    fun aSavedProfileComesBackWithAllItsColumns() = runBlocking {
+        val profile = TableProfile(
+            id = "custom-1",
+            bankName = "Bank Przykładowy",
+            date = "#Data operacji",
+            amountIn = "Uznania",
+            amountOut = "Obciążenia",
+            fixedCurrency = "PLN",
+            payeeWhenOut = listOf("Kontrahent"),
+            description = listOf("Tytuł; opis"),
+            header = listOf("#Data operacji", "Kontrahent", "Tytuł; opis", "Uznania", "Obciążenia", ""),
+        )
+
+        assertEquals(profile, imports.saveProfile(profile))
+        assertEquals(listOf(profile), imports.getSavedProfiles())
+    }
+
+    @Test
+    fun matchingTheSameHeaderAgainReplacesTheProfileAndKeepsItsId() = runBlocking {
+        val header = listOf("Data", "Kwota", "Opis")
+        val first = TableProfile(
+            id = "custom-1",
+            bankName = "Bank",
+            date = "Data",
+            amount = "Kwota",
+            fixedCurrency = "PLN",
+            header = header,
+        )
+        val other = TableProfile(
+            id = "custom-2",
+            bankName = "Inny",
+            date = "Dzień",
+            amount = "Ile",
+            fixedCurrency = "PLN",
+            header = listOf("Dzień", "Ile"),
+        )
+        imports.saveProfile(first)
+        imports.saveProfile(other)
+
+        val saved = imports.saveProfile(
+            first.copy(id = "custom-3", bankName = "Bank poprawiony", description = listOf("Opis")),
+        )
+
+        assertEquals("custom-1", saved.id)
+        assertEquals(
+            listOf("Bank poprawiony" to listOf("Opis"), "Inny" to emptyList<String>()),
+            imports.getSavedProfiles().map { it.bankName to it.description },
+        )
     }
 
     private suspend fun twoSources(): Pair<Source, Source> {

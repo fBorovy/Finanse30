@@ -7,6 +7,9 @@ import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.CurrencyEntity
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.GroupDao
+import com.fborowy.finanse30.data.local.HEADER_SEPARATOR
+import com.fborowy.finanse30.data.local.ImportProfileDao
+import com.fborowy.finanse30.data.local.ImportProfileEntity
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.PayeeRuleEntity
 import com.fborowy.finanse30.data.local.SourceDao
@@ -39,6 +42,7 @@ import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
+import com.fborowy.finanse30.domain.statement.TableProfile
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -229,6 +233,7 @@ internal class ImportRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
     private val transferDao: TransferDao,
     private val payeeRuleDao: PayeeRuleDao,
+    private val importProfileDao: ImportProfileDao,
 ) : ImportRepository {
 
     override suspend fun findImportedKeys(keys: Collection<String>): Set<String> =
@@ -262,4 +267,44 @@ internal class ImportRepositoryImpl @Inject constructor(
             }
         }
     }
+
+    override suspend fun getSavedProfiles(): List<TableProfile> = importProfileDao.getAll().map { it.toDomain() }
+
+    override suspend fun saveProfile(profile: TableProfile): TableProfile {
+        val header = checkNotNull(profile.header) { "A saved profile needs the header it was made from" }
+            .joinToString(HEADER_SEPARATOR.toString())
+        // Matching the same bank's columns again keeps the id that its imported rows' keys start with.
+        val saved = profile.copy(id = importProfileDao.findByHeader(header)?.id ?: profile.id)
+        importProfileDao.upsert(saved.toEntity(header))
+        return saved
+    }
 }
+
+private fun ImportProfileEntity.toDomain() = TableProfile(
+    id = id,
+    bankName = bankName,
+    date = dateColumn,
+    amount = amountColumn,
+    amountIn = amountInColumn,
+    amountOut = amountOutColumn,
+    currency = currencyColumn,
+    fixedCurrency = fixedCurrency,
+    payeeWhenOut = listOfNotNull(payeeColumn),
+    description = listOfNotNull(descriptionColumn),
+    header = header.split(HEADER_SEPARATOR),
+)
+
+/** Saved profiles come from column matching, which sets one payee and one description column. */
+private fun TableProfile.toEntity(header: String) = ImportProfileEntity(
+    id = id,
+    bankName = bankName,
+    header = header,
+    dateColumn = date,
+    amountColumn = amount,
+    amountInColumn = amountIn,
+    amountOutColumn = amountOut,
+    currencyColumn = currency,
+    fixedCurrency = fixedCurrency,
+    payeeColumn = payeeWhenOut.firstOrNull(),
+    descriptionColumn = description.firstOrNull(),
+)

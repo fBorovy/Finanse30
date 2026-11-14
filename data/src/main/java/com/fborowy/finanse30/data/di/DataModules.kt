@@ -6,11 +6,13 @@ import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.GroupDao
+import com.fborowy.finanse30.data.local.ImportProfileDao
 import com.fborowy.finanse30.data.local.MIGRATION_1_2
 import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import com.fborowy.finanse30.data.local.MIGRATION_3_4
 import com.fborowy.finanse30.data.local.MIGRATION_4_5
 import com.fborowy.finanse30.data.local.MIGRATION_5_6
+import com.fborowy.finanse30.data.local.MIGRATION_6_7
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.local.SourceDao
@@ -47,7 +49,14 @@ internal object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FinanseDatabase =
         Room.databaseBuilder(context, FinanseDatabase::class.java, "finanse.db")
             .addCallback(SeedCallback(context))
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+            .addMigrations(
+                MIGRATION_1_2,
+                MIGRATION_2_3,
+                MIGRATION_3_4,
+                MIGRATION_4_5,
+                MIGRATION_5_6,
+                MIGRATION_6_7,
+            )
             .build()
 
     @Provides
@@ -70,6 +79,9 @@ internal object DatabaseModule {
 
     @Provides
     fun providePayeeRuleDao(database: FinanseDatabase): PayeeRuleDao = database.payeeRuleDao()
+
+    @Provides
+    fun provideImportProfileDao(database: FinanseDatabase): ImportProfileDao = database.importProfileDao()
 }
 
 @Module

@@ -227,3 +227,25 @@ internal data class TransferUpdate(
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
 )
+
+/**
+ * A bank profile the user made by matching columns. [header] is the file's header row, whose cells
+ * are joined by [HEADER_SEPARATOR]; a file with this exact header is read with this profile.
+ */
+@Entity(tableName = "import_profiles", indices = [Index(value = ["header"], unique = true)])
+internal data class ImportProfileEntity(
+    @PrimaryKey val id: String,
+    val bankName: String,
+    val header: String,
+    val dateColumn: String,
+    val amountColumn: String?,
+    val amountInColumn: String?,
+    val amountOutColumn: String?,
+    val currencyColumn: String?,
+    val fixedCurrency: String?,
+    val payeeColumn: String?,
+    val descriptionColumn: String?,
+)
+
+/** The ASCII unit separator, which never appears in a header cell. */
+internal const val HEADER_SEPARATOR = '\u001F'

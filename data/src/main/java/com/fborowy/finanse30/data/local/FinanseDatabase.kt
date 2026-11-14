@@ -18,8 +18,9 @@ import com.fborowy.finanse30.domain.model.TransactionType
         TransactionGroupEntity::class,
         TransferEntity::class,
         PayeeRuleEntity::class,
+        ImportProfileEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -30,6 +31,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun groupDao(): GroupDao
     abstract fun transferDao(): TransferDao
     abstract fun payeeRuleDao(): PayeeRuleDao
+    abstract fun importProfileDao(): ImportProfileDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -163,6 +165,31 @@ internal val MIGRATION_5_6 = object : Migration(5, 6) {
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_payee_rules_keyword` ON `payee_rules` (`keyword`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_payee_rules_categoryId` ON `payee_rules` (`categoryId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_payee_rules_transferSourceId` ON `payee_rules` (`transferSourceId`)")
+    }
+}
+
+/** Adds bank profiles made by matching columns. No existing data changes. */
+internal val MIGRATION_6_7 = object : Migration(6, 7) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `import_profiles` (
+                `id` TEXT NOT NULL,
+                `bankName` TEXT NOT NULL,
+                `header` TEXT NOT NULL,
+                `dateColumn` TEXT NOT NULL,
+                `amountColumn` TEXT,
+                `amountInColumn` TEXT,
+                `amountOutColumn` TEXT,
+                `currencyColumn` TEXT,
+                `fixedCurrency` TEXT,
+                `payeeColumn` TEXT,
+                `descriptionColumn` TEXT,
+                PRIMARY KEY(`id`)
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_import_profiles_header` ON `import_profiles` (`header`)")
     }
 }
 

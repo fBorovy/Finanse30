@@ -173,3 +173,16 @@ internal interface PayeeRuleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(rule: PayeeRuleEntity)
 }
+
+@Dao
+internal interface ImportProfileDao {
+    @Query("SELECT * FROM import_profiles ORDER BY bankName")
+    suspend fun getAll(): List<ImportProfileEntity>
+
+    @Query("SELECT * FROM import_profiles WHERE header = :header")
+    suspend fun findByHeader(header: String): ImportProfileEntity?
+
+    /** A profile with the same id or header is replaced. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(profile: ImportProfileEntity)
+}
