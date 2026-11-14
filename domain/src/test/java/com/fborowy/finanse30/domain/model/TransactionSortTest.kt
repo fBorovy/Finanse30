@@ -55,5 +55,7 @@ class TransactionSortTest {
         sourceName = "Gotówka",
         categoryId = 1,
         categoryName = "Rozrywka",
+        groupId = null,
+        groupName = null,
     )
 }

@@ -9,6 +9,7 @@ import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
+import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.domain.model.DateRange
@@ -35,6 +36,7 @@ class FinanseDatabaseTest {
     private lateinit var categories: CategoryRepositoryImpl
     private lateinit var currencies: CurrencyRepositoryImpl
     private lateinit var transactions: TransactionRepositoryImpl
+    private lateinit var groups: GroupRepositoryImpl
 
     @Before
     fun setUp() {
@@ -46,6 +48,7 @@ class FinanseDatabaseTest {
         categories = CategoryRepositoryImpl(database.categoryDao())
         currencies = CurrencyRepositoryImpl(database.currencyDao())
         transactions = TransactionRepositoryImpl(database.transactionDao())
+        groups = GroupRepositoryImpl(database.groupDao(), database.transactionDao())
     }
 
     @After
@@ -97,7 +100,7 @@ class FinanseDatabaseTest {
         currencies.addCurrency("EUR")
 
         transactions.addTransaction(
-            TransactionInput("Kino", 1999, "EUR", LocalDate.of(2026, 11, 5), source.id, expense.id),
+            TransactionInput("Kino", 1999, "EUR", LocalDate.of(2026, 11, 5), source.id, expense.id, null),
         )
 
         assertEquals("EUR", allTransactions().single().currencyCode)
@@ -110,7 +113,7 @@ class FinanseDatabaseTest {
 
         val result = runCatching {
             transactions.addTransaction(
-                TransactionInput("Kino", 1999, "EUR", LocalDate.of(2026, 11, 5), source.id, expense.id),
+                TransactionInput("Kino", 1999, "EUR", LocalDate.of(2026, 11, 5), source.id, expense.id, null),
             )
         }
 
@@ -126,8 +129,8 @@ class FinanseDatabaseTest {
         val older = LocalDate.of(2026, 11, 1)
         val newer = LocalDate.of(2026, 11, 5)
 
-        transactions.addTransaction(TransactionInput("Kino", 1999, "PLN", newer,source.id, expense.id))
-        transactions.addTransaction(TransactionInput("Pensja", 500000, "PLN", older,source.id, income.id))
+        transactions.addTransaction(TransactionInput("Kino", 1999, "PLN", newer, source.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Pensja", 500000, "PLN", older, source.id, income.id, null))
 
         val result = allTransactions()
         assertEquals(listOf("Kino", "Pensja"), result.map { it.title })
@@ -144,14 +147,14 @@ class FinanseDatabaseTest {
         val income = categories.observeCategories(TransactionType.INCOME).first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 5)
-        transactions.addTransaction(TransactionInput("A", 100, "PLN", date,source.id, expense.id))
-        transactions.addTransaction(TransactionInput("B", 200, "PLN", date,source.id, expense.id))
+        transactions.addTransaction(TransactionInput("A", 100, "PLN", date, source.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("B", 200, "PLN", date, source.id, expense.id, null))
         val edited = allTransactions().first { it.amountMinor == 100L }
         val newDate = LocalDate.of(2026, 10, 1)
 
         transactions.updateTransaction(
             edited.id,
-            TransactionInput("C", 150, "PLN", newDate,source.id, income.id),
+            TransactionInput("C", 150, "PLN", newDate, source.id, income.id, null),
         )
 
         val updated = transactions.getTransaction(edited.id)!!
@@ -171,8 +174,8 @@ class FinanseDatabaseTest {
         val source = sources.observeSources().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 5)
-        transactions.addTransaction(TransactionInput("A", 100, "PLN", date,source.id, expense.id))
-        transactions.addTransaction(TransactionInput("B", 200, "PLN", date,source.id, expense.id))
+        transactions.addTransaction(TransactionInput("A", 100, "PLN", date, source.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("B", 200, "PLN", date, source.id, expense.id, null))
         val deleted = allTransactions().first { it.amountMinor == 100L }
 
         transactions.deleteTransaction(deleted.id)
@@ -189,7 +192,7 @@ class FinanseDatabaseTest {
         val source = sources.observeSources().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         suspend fun add(title: String, date: LocalDate) =
-            transactions.addTransaction(TransactionInput(title, 100, "PLN", date, source.id, expense.id))
+            transactions.addTransaction(TransactionInput(title, 100, "PLN", date, source.id, expense.id, null))
         add("Before", LocalDate.of(2026, 10, 31))
         add("First day", LocalDate.of(2026, 11, 1))
         add("Last day", LocalDate.of(2026, 11, 30))
@@ -198,6 +201,81 @@ class FinanseDatabaseTest {
         val november = transactions.observeTransactions(DateRange.month(YearMonth.of(2026, 11))).first()
 
         assertEquals(listOf("Last day", "First day"), november.map { it.title })
+    }
+
+    @Test
+    fun groupsAreSortedByNameAndDuplicatesAreRejectedIgnoringCase() = runBlocking {
+        assertTrue(groups.addGroup("Wyjazd"))
+        assertTrue(groups.addGroup("Remont"))
+        assertFalse(groups.addGroup("WYJAZD"))
+
+        assertEquals(listOf("Remont", "Wyjazd"), groups.observeGroups().first().map { it.name })
+    }
+
+    @Test
+    fun transactionsCanBeMovedIntoAndOutOfAGroup() = runBlocking {
+        addThree()
+        groups.addGroup("Wyjazd")
+        val trip = groups.observeGroups().first().single()
+        val (a, b, c) = allTransactions().sortedBy { it.title }
+
+        groups.assignToGroup(listOf(a.id, b.id), trip.id)
+
+        val grouped = allTransactions().associateBy { it.title }
+        assertEquals(trip.id, grouped.getValue("A").groupId)
+        assertEquals("Wyjazd", grouped.getValue("A").groupName)
+        assertEquals(trip.id, grouped.getValue("B").groupId)
+        assertNull(grouped.getValue("C").groupId)
+        assertNull(grouped.getValue("C").groupName)
+        assertEquals(trip.id, transactions.getTransaction(a.id)!!.groupId)
+
+        groups.assignToGroup(listOf(a.id), null)
+
+        assertNull(transactions.getTransaction(a.id)!!.groupId)
+        assertEquals(trip.id, transactions.getTransaction(b.id)!!.groupId)
+        assertNull(transactions.getTransaction(c.id)!!.groupId)
+    }
+
+    @Test
+    fun aTransactionCanBeSavedInAGroupAndKeepsItWhenUpdated() = runBlocking {
+        val source = sources.observeSources().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        groups.addGroup("Wyjazd")
+        val trip = groups.observeGroups().first().single()
+        val date = LocalDate.of(2026, 11, 5)
+
+        transactions.addTransaction(TransactionInput("Hotel", 800, "PLN", date, source.id, expense.id, trip.id))
+        val saved = allTransactions().single()
+        transactions.updateTransaction(
+            saved.id,
+            TransactionInput("Hotel nad morzem", 900, "PLN", date, source.id, expense.id, trip.id),
+        )
+
+        assertEquals(trip.id, transactions.getTransaction(saved.id)!!.groupId)
+    }
+
+    @Test
+    fun deletingAGroupKeepsItsTransactions() = runBlocking {
+        addThree()
+        groups.addGroup("Wyjazd")
+        val trip = groups.observeGroups().first().single()
+        groups.assignToGroup(allTransactions().map { it.id }, trip.id)
+
+        // There's no way to delete a group in the app yet; this checks the database keeps the data.
+        database.openHelper.writableDatabase.execSQL("DELETE FROM transaction_groups")
+
+        val remaining = allTransactions()
+        assertEquals(3, remaining.size)
+        assertTrue(remaining.all { it.groupId == null && it.groupName == null })
+    }
+
+    private suspend fun addThree() {
+        val source = sources.observeSources().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 5)
+        listOf("A", "B", "C").forEach {
+            transactions.addTransaction(TransactionInput(it, 100, "PLN", date, source.id, expense.id, null))
+        }
     }
 
     private suspend fun allTransactions() = transactions.observeTransactions(

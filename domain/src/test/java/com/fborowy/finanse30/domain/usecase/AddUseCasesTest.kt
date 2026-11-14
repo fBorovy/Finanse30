@@ -4,9 +4,11 @@ import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
@@ -36,6 +38,16 @@ class AddUseCasesTest {
         }
         override suspend fun addCategory(name: String, type: TransactionType): Boolean =
             if (name to type in added) false else added.add(name to type)
+    }
+
+    private class FakeGroups : GroupRepository {
+        val names = mutableListOf<String>()
+        override fun observeGroups(): Flow<List<TransactionGroup>> = flow {
+            emit(names.map { TransactionGroup(id = 0, name = it) })
+        }
+        override suspend fun addGroup(name: String): Boolean =
+            if (name in names) false else names.add(name)
+        override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) = Unit
     }
 
     private class FakeTransactions : TransactionRepository {
@@ -96,28 +108,38 @@ class AddUseCasesTest {
     }
 
     @Test
+    fun `adding a group trims the name and rejects blank and Polish-case duplicates`() = runBlocking {
+        val repository = FakeGroups()
+        val useCase = AddGroupUseCase(repository)
+        assertEquals(AddNameResult.BLANK_NAME, useCase("  "))
+        assertEquals(AddNameResult.ADDED, useCase("  Wyjazd do Łodzi "))
+        assertEquals(AddNameResult.ALREADY_EXISTS, useCase("WYJAZD DO ŁODZI"))
+        assertEquals(listOf("Wyjazd do Łodzi"), repository.names)
+    }
+
+    @Test
     fun `saving without an id adds a transaction with a trimmed title`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository)(
-            null, "  Kino ", "19,99", "EUR", source, category, date,
+            null, "  Kino ", "19,99", "EUR", source, category, date, null,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
         assertEquals(
-            listOf(TransactionInput("Kino", 1999, "EUR", date, source.id, category.id)),
+            listOf(TransactionInput("Kino", 1999, "EUR", date, source.id, category.id, null)),
             repository.added,
         )
         assertTrue(repository.updated.isEmpty())
     }
 
     @Test
-    fun `saving with an id updates that transaction`() = runBlocking {
+    fun `saving with an id updates that transaction and keeps its group`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository)(
-            7, "Czynsz", "1 234,50", "PLN", source, category, date,
+            7, "Czynsz", "1 234,50", "PLN", source, category, date, 3,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
         assertEquals(
-            listOf(7L to TransactionInput("Czynsz", 123450, "PLN", date,source.id, category.id)),
+            listOf(7L to TransactionInput("Czynsz", 123450, "PLN", date, source.id, category.id, 3)),
             repository.updated,
         )
         assertTrue(repository.added.isEmpty())
@@ -129,23 +151,23 @@ class AddUseCasesTest {
         val useCase = SaveTransactionUseCase(repository)
         assertEquals(
             SaveTransactionResult.MISSING_TITLE,
-            useCase(null, "   ", "10", "PLN", source, category, date),
+            useCase(null, "   ", "10", "PLN", source, category, date, null),
         )
         assertEquals(
             SaveTransactionResult.INVALID_AMOUNT,
-            useCase(null, "Kino", "abc", "PLN", source, category, date),
+            useCase(null, "Kino", "abc", "PLN", source, category, date, null),
         )
         assertEquals(
             SaveTransactionResult.MISSING_CURRENCY,
-            useCase(null, "Kino", "10", null, source, category, date),
+            useCase(null, "Kino", "10", null, source, category, date, null),
         )
         assertEquals(
             SaveTransactionResult.MISSING_SOURCE,
-            useCase(null, "Kino", "10", "PLN", null, category, date),
+            useCase(null, "Kino", "10", "PLN", null, category, date, null),
         )
         assertEquals(
             SaveTransactionResult.MISSING_CATEGORY,
-            useCase(7, "Kino", "10", "PLN", source, null, date),
+            useCase(7, "Kino", "10", "PLN", source, null, date, null),
         )
         assertTrue(repository.added.isEmpty())
         assertTrue(repository.updated.isEmpty())

@@ -15,8 +15,9 @@ import com.fborowy.finanse30.domain.model.TransactionType
         CategoryEntity::class,
         CurrencyEntity::class,
         TransactionEntity::class,
+        TransactionGroupEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -24,6 +25,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun categoryDao(): CategoryDao
     abstract fun currencyDao(): CurrencyDao
     abstract fun transactionDao(): TransactionDao
+    abstract fun groupDao(): GroupDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -77,6 +79,28 @@ internal val MIGRATION_2_3 = object : Migration(2, 3) {
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_categoryId` ON `transactions` (`categoryId`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_epochDay` ON `transactions` (`epochDay`)")
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_currencyCode` ON `transactions` (`currencyCode`)")
+    }
+}
+
+/**
+ * Adds groups. Existing transactions aren't in any group.
+ *
+ * A nullable column with a foreign key can be added in place, so the table isn't rebuilt.
+ */
+internal val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `transaction_groups` " +
+                "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL COLLATE NOCASE)",
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_transaction_groups_name` ON `transaction_groups` (`name`)",
+        )
+        db.execSQL(
+            "ALTER TABLE transactions ADD COLUMN `groupId` INTEGER " +
+                "REFERENCES `transaction_groups`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transactions_groupId` ON `transactions` (`groupId`)")
     }
 }
 

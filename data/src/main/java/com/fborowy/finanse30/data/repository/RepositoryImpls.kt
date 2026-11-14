@@ -4,19 +4,23 @@ import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CategoryEntity
 import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.CurrencyEntity
+import com.fborowy.finanse30.data.local.GroupDao
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.SourceEntity
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransactionEntity
+import com.fborowy.finanse30.data.local.TransactionGroupEntity
 import com.fborowy.finanse30.data.local.TransactionRow
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
@@ -59,6 +63,22 @@ internal class CurrencyRepositoryImpl @Inject constructor(
         dao.insert(CurrencyEntity(code)) != INSERT_IGNORED
 }
 
+internal class GroupRepositoryImpl @Inject constructor(
+    private val groupDao: GroupDao,
+    private val transactionDao: TransactionDao,
+) : GroupRepository {
+
+    override fun observeGroups(): Flow<List<TransactionGroup>> =
+        groupDao.observeAll().map { rows -> rows.map { TransactionGroup(it.id, it.name) } }
+
+    override suspend fun addGroup(name: String): Boolean =
+        groupDao.insert(TransactionGroupEntity(name = name)) != INSERT_IGNORED
+
+    override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) {
+        transactionDao.setGroup(transactionIds, groupId)
+    }
+}
+
 internal class TransactionRepositoryImpl @Inject constructor(
     private val dao: TransactionDao,
 ) : TransactionRepository {
@@ -91,6 +111,7 @@ private fun TransactionInput.toEntity(id: Long = 0) = TransactionEntity(
     epochDay = date.toEpochDay(),
     sourceId = sourceId,
     categoryId = categoryId,
+    groupId = groupId,
 )
 
 private fun TransactionRow.toDomain() = Transaction(
@@ -104,4 +125,6 @@ private fun TransactionRow.toDomain() = Transaction(
     sourceName = sourceName,
     categoryId = categoryId,
     categoryName = categoryName,
+    groupId = groupId,
+    groupName = groupName,
 )

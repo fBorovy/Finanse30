@@ -40,14 +40,26 @@ internal interface CurrencyDao {
 }
 
 @Dao
+internal interface GroupDao {
+    @Query("SELECT * FROM transaction_groups ORDER BY name")
+    fun observeAll(): Flow<List<TransactionGroupEntity>>
+
+    /** Returns -1 if the name already exists. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(group: TransactionGroupEntity): Long
+}
+
+@Dao
 internal interface TransactionDao {
     @Query(
         """
         SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
-               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
+               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName,
+               t.groupId, g.name AS groupName
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
         WHERE t.epochDay BETWEEN :fromEpochDay AND :toEpochDay
         ORDER BY t.epochDay DESC, t.id DESC
         """,
@@ -57,10 +69,12 @@ internal interface TransactionDao {
     @Query(
         """
         SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
-               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName
+               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName,
+               t.groupId, g.name AS groupName
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
         WHERE t.id = :id
         """,
     )
@@ -74,4 +88,7 @@ internal interface TransactionDao {
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("UPDATE transactions SET groupId = :groupId WHERE id IN (:ids)")
+    suspend fun setGroup(ids: Collection<Long>, groupId: Long?)
 }

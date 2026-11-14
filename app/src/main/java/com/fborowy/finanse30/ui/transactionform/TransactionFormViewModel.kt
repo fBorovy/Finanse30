@@ -67,6 +67,8 @@ class TransactionFormViewModel @Inject constructor(
         val currencyCode: String? = null,
         val sourceId: Long? = null,
         val categoryId: Long? = null,
+        // Kept so that editing a transaction doesn't take it out of its group.
+        val groupId: Long? = null,
         val error: SaveTransactionResult? = null,
         val isBusy: Boolean = false,
         val isFinished: Boolean = false,
@@ -139,6 +141,7 @@ class TransactionFormViewModel @Inject constructor(
                 currencyCode = transaction.currencyCode,
                 sourceId = transaction.sourceId,
                 categoryId = transaction.categoryId,
+                groupId = transaction.groupId,
             )
         }
     }
@@ -189,6 +192,7 @@ class TransactionFormViewModel @Inject constructor(
                 source = state.selectedSource,
                 category = state.selectedCategory,
                 date = form.value.date,
+                groupId = form.value.groupId,
             )
             form.update {
                 it.copy(

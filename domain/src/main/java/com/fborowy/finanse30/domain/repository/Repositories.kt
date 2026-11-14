@@ -4,6 +4,7 @@ import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +29,17 @@ interface CurrencyRepository {
 
     /** Returns false if this currency is already on the list. */
     suspend fun addCurrency(code: String): Boolean
+}
+
+interface GroupRepository {
+    /** Sorted by name. */
+    fun observeGroups(): Flow<List<TransactionGroup>>
+
+    /** Returns false if a group with this name already exists. */
+    suspend fun addGroup(name: String): Boolean
+
+    /** Moves the transactions with [transactionIds] into the group with [groupId], or out of any group if null. */
+    suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?)
 }
 
 interface TransactionRepository {

@@ -20,7 +20,10 @@ enum class SaveTransactionResult {
 class SaveTransactionUseCase @Inject constructor(
     private val repository: TransactionRepository,
 ) {
-    /** Updates the transaction with [id], or creates a new one if [id] is null. */
+    /**
+     * Updates the transaction with [id], or creates a new one if [id] is null.
+     * [groupId] is null for a transaction that isn't in a group.
+     */
     suspend operator fun invoke(
         id: Long?,
         title: String,
@@ -29,6 +32,7 @@ class SaveTransactionUseCase @Inject constructor(
         source: Source?,
         category: Category?,
         date: LocalDate,
+        groupId: Long?,
     ): SaveTransactionResult {
         val trimmedTitle = title.trim()
         if (trimmedTitle.isEmpty()) return SaveTransactionResult.MISSING_TITLE
@@ -44,6 +48,7 @@ class SaveTransactionUseCase @Inject constructor(
             date = date,
             sourceId = source.id,
             categoryId = category.id,
+            groupId = groupId,
         )
         if (id == null) {
             repository.addTransaction(input)

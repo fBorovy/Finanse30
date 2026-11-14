@@ -20,6 +20,12 @@ internal data class CategoryEntity(
     val type: TransactionType,
 )
 
+@Entity(tableName = "transaction_groups", indices = [Index(value = ["name"], unique = true)])
+internal data class TransactionGroupEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+)
+
 @Entity(tableName = "currencies")
 internal data class CurrencyEntity(
     @PrimaryKey val code: String,
@@ -46,8 +52,21 @@ internal data class CurrencyEntity(
             childColumns = ["categoryId"],
             onDelete = ForeignKey.RESTRICT,
         ),
+        // Deleting a group keeps its transactions.
+        ForeignKey(
+            entity = TransactionGroupEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["groupId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
-    indices = [Index("sourceId"), Index("categoryId"), Index("epochDay"), Index("currencyCode")],
+    indices = [
+        Index("sourceId"),
+        Index("categoryId"),
+        Index("epochDay"),
+        Index("currencyCode"),
+        Index("groupId"),
+    ],
 )
 internal data class TransactionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -57,9 +76,10 @@ internal data class TransactionEntity(
     val epochDay: Long,
     val sourceId: Long,
     val categoryId: Long,
+    val groupId: Long?,
 )
 
-/** A transaction joined with its source and category. */
+/** A transaction joined with its source, category and group. */
 internal data class TransactionRow(
     val id: Long,
     val title: String,
@@ -71,4 +91,6 @@ internal data class TransactionRow(
     val sourceName: String,
     val categoryId: Long,
     val categoryName: String,
+    val groupId: Long?,
+    val groupName: String?,
 )

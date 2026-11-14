@@ -5,17 +5,21 @@ import androidx.room.Room
 import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.FinanseDatabase
+import com.fborowy.finanse30.data.local.GroupDao
 import com.fborowy.finanse30.data.local.MIGRATION_1_2
 import com.fborowy.finanse30.data.local.MIGRATION_2_3
+import com.fborowy.finanse30.data.local.MIGRATION_3_4
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
+import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import dagger.Binds
@@ -35,7 +39,7 @@ internal object DatabaseModule {
     fun provideDatabase(@ApplicationContext context: Context): FinanseDatabase =
         Room.databaseBuilder(context, FinanseDatabase::class.java, "finanse.db")
             .addCallback(SeedCallback(context))
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
 
     @Provides
@@ -49,6 +53,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideTransactionDao(database: FinanseDatabase): TransactionDao = database.transactionDao()
+
+    @Provides
+    fun provideGroupDao(database: FinanseDatabase): GroupDao = database.groupDao()
 }
 
 @Module
@@ -66,4 +73,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindTransactionRepository(impl: TransactionRepositoryImpl): TransactionRepository
+
+    @Binds
+    abstract fun bindGroupRepository(impl: GroupRepositoryImpl): GroupRepository
 }

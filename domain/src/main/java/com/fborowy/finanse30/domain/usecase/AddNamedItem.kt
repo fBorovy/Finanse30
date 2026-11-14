@@ -2,6 +2,7 @@ package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -27,6 +28,17 @@ class AddCategoryUseCase @Inject constructor(
             name = name,
             existingNames = { repository.observeCategories(type).first().map { it.name } },
             add = { repository.addCategory(it, type) },
+        )
+}
+
+class AddGroupUseCase @Inject constructor(
+    private val repository: GroupRepository,
+) {
+    suspend operator fun invoke(name: String): AddNameResult =
+        addUniqueName(
+            name = name,
+            existingNames = { repository.observeGroups().first().map { it.name } },
+            add = { repository.addGroup(it) },
         )
 }
 
