@@ -1,0 +1,169 @@
+package com.fborowy.finanse30.domain.statement
+
+import java.io.ByteArrayOutputStream
+import java.nio.charset.Charset
+import java.time.LocalDate
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Made-up exports laid out like Revolut's CSV and BNP Paribas's XLSX. */
+class TableStatementsTest {
+
+    private val revolutPolish = """
+        Rodzaj,Produkt,Data rozpoczęcia,Data zrealizowania,Opis,Kwota,Opłata,Waluta,State,Saldo
+        Zasilenie,Bieżące,2025-09-08 15:08:13,2025-09-08 15:08:13,Top-up by *1234,500.00,0.00,PLN,ZAKOŃCZONO,500.00
+        Płatność kartą,Bieżące,2025-10-12 07:42:41,2025-10-13 03:41:34,Café Łódź,-22.77,0.00,PLN,ZAKOŃCZONO,477.23
+        Płatność kartą,Bieżące,2025-10-12 09:00:00,2025-10-13 03:41:34,"Sklep ""Pod Lipą"", Gdańsk",-10.00,0.50,PLN,ZAKOŃCZONO,466.73
+        Wymiana,Bieżące,2025-10-14 20:50:02,2025-10-14 20:50:02,Wymieniono na EUR,-100.00,0.00,PLN,ZAKOŃCZONO,366.73
+        Wymiana,Bieżące,2025-10-14 20:50:02,2025-10-14 20:50:02,Wymieniono z PLN,23.40,0.00,EUR,ZAKOŃCZONO,23.40
+        Płatność kartą,Bieżące,2025-10-15 11:00:00,,Kino,-30.00,0.00,PLN,COFNIĘTO,366.73
+        Bankomat,Bieżące,2025-10-16 12:00:00,2025-10-16 12:00:00,Cash at ATM,-50.00,0.00,PLN,ZAKOŃCZONO,316.73
+    """.trimIndent()
+
+    private val revolutEnglish = revolutPolish
+        .replace(
+            "Rodzaj,Produkt,Data rozpoczęcia,Data zrealizowania,Opis,Kwota,Opłata,Waluta,State,Saldo",
+            "Type,Product,Started Date,Completed Date,Description,Amount,Fee,Currency,State,Balance",
+        )
+        .replace("Zasilenie,Bieżące", "TOPUP,Current").replace("Płatność kartą,Bieżące", "CARD_PAYMENT,Current")
+        .replace("Wymiana,Bieżące", "EXCHANGE,Current").replace("Bankomat,Bieżące", "ATM,Current")
+        .replace("ZAKOŃCZONO", "COMPLETED").replace("COFNIĘTO", "REVERTED")
+
+    @Test
+    fun `a Revolut export is read with fees, currencies and types`() {
+        val result = readStatement(revolutPolish.toByteArray()) as StatementReadResult.Read
+
+        assertEquals("Revolut", result.bankName)
+        assertEquals(1, result.skippedCount)
+        assertEquals(listOf(50000L, -2277L, -1050L, -10000L, 2340L, -5000L), result.rows.map { it.amountMinor })
+        assertEquals(listOf("PLN", "PLN", "PLN", "PLN", "EUR", "PLN"), result.rows.map { it.currencyCode })
+        assertEquals(LocalDate.of(2025, 10, 12), result.rows[1].date)
+        assertEquals("Café Łódź", result.rows[1].payee)
+        assertEquals("Sklep \"Pod Lipą\", Gdańsk", result.rows[2].payee)
+        assertEquals(
+            listOf(
+                RowSuggestion.TRANSFER, RowSuggestion.EXPENSE, RowSuggestion.EXPENSE,
+                RowSuggestion.SKIP, RowSuggestion.SKIP, RowSuggestion.TRANSFER,
+            ),
+            result.rows.map { it.suggestion },
+        )
+    }
+
+    @Test
+    fun `Revolut exports in Polish and English give the same keys`() {
+        val polish = readStatement(revolutPolish.toByteArray()) as StatementReadResult.Read
+        val english = readStatement(revolutEnglish.toByteArray()) as StatementReadResult.Read
+
+        assertEquals(polish.rows.map { it.importKey }, english.rows.map { it.importKey })
+        assertEquals(polish.rows.map { it.suggestion }, english.rows.map { it.suggestion })
+    }
+
+    @Test
+    fun `a CSV in Windows-1250 with semicolons is read`() {
+        val csv = "Data transakcji;Kwota;Waluta;Odbiorca;Nadawca;Opis;Status;Data zaksięgowania;Data odrzucenia;Typ transakcji\r\n" +
+            "13.11.2026;-1 234,56;PLN;Żabka;;Zakupy;Zrealizowana;14.11.2026;;Transakcja kartą\r\n"
+
+        val result = readStatement(csv.toByteArray(Charset.forName("windows-1250"))) as StatementReadResult.Read
+
+        assertEquals(-123456L, result.rows.single().amountMinor)
+        assertEquals("Żabka", result.rows.single().payee)
+    }
+
+    @Test
+    fun `a BNP Paribas export is read and pending or rejected operations are skipped`() {
+        val header = listOf(
+            "Data transakcji", "Data zaksięgowania", "Data odrzucenia", "Kwota", "Waluta", "Nadawca", "Odbiorca",
+            "Opis", "Produkt", "Typ transakcji", "Kwota zlecenia", "Waluta zlecenia", "Status", "Saldo po transakcji",
+        )
+        val rows = listOf(
+            // Pending: no booking date yet.
+            listOf(46339, "", "", -28.36, "PLN", "", "LIDL WARSZAWA", "Blokada środków", "Konto", "Blokada środków", -28.36, "PLN", "W trakcie realizacji", ""),
+            listOf(46338, 46339, "", -30.82, "PLN", "", "ŻABKA KRAKÓW", "Karta 5168 Żabka", "Konto", "Transakcja kartą", -30.82, "PLN", "Zrealizowana", 969.18),
+            listOf(46337, 46337, "", 1000, "PLN", "Jan Przykładowy", "", "Zwrot pożyczki", "Konto", "Przelew przychodzący", 1000, "PLN", "Zrealizowana", 1000),
+            listOf(46336, 46336, "", -200, "PLN", "", "", "Wypłata z bankomatu", "Konto", "Operacja gotówkowa", -200, "PLN", "Zrealizowana", 0),
+            // Rejected.
+            listOf(46335, "", 46336, -15, "PLN", "", "Sklep", "Odrzucona", "Konto", "Transakcja kartą", -15, "PLN", "Odrzucona", ""),
+        )
+
+        val result = readStatement(xlsx(header, rows)) as StatementReadResult.Read
+
+        assertEquals("BNP Paribas", result.bankName)
+        assertEquals(2, result.skippedCount)
+        assertEquals(listOf(-3082L, 100000L, -20000L), result.rows.map { it.amountMinor })
+        assertEquals(LocalDate.of(2026, 11, 12), result.rows[0].date)
+        assertEquals(listOf("ŻABKA KRAKÓW", "Jan Przykładowy", "Wypłata z bankomatu"), result.rows.map { it.payee })
+        assertEquals("Karta 5168 Żabka", result.rows[0].description)
+        assertEquals(
+            listOf(RowSuggestion.EXPENSE, RowSuggestion.INCOME, RowSuggestion.TRANSFER),
+            result.rows.map { it.suggestion },
+        )
+    }
+
+    @Test
+    fun `identical operations on one day keep separate keys`() {
+        val csv = "Data transakcji;Kwota;Waluta;Odbiorca;Nadawca;Opis;Status;Data zaksięgowania;Data odrzucenia;Typ transakcji\n" +
+            "13.11.2026;-2,00;PLN;Kawiarnia;;Kawa;Zrealizowana;13.11.2026;;Transakcja kartą\n" +
+            "13.11.2026;-2,00;PLN;Kawiarnia;;Kawa;Zrealizowana;13.11.2026;;Transakcja kartą\n"
+
+        val keys = (readStatement(csv.toByteArray()) as StatementReadResult.Read).rows.map { it.importKey }
+
+        assertEquals(2, keys.toSet().size)
+        assertTrue(keys[1].endsWith("#2"))
+    }
+
+    @Test
+    fun `a table from an unknown bank is returned with its header for matching`() {
+        val result = readStatement("Dzień;Ile;Komu\n2026-11-13;-5,00;Piekarnia\n".toByteArray())
+
+        assertEquals(listOf("Dzień", "Ile", "Komu"), (result as StatementReadResult.UnknownTable).table.header)
+        assertEquals(listOf(listOf("2026-11-13", "-5,00", "Piekarnia")), result.table.rows)
+    }
+
+    @Test
+    fun `a file that isn't a statement is unreadable`() {
+        assertEquals(StatementReadResult.Unreadable, readStatement(byteArrayOf()))
+        assertEquals(StatementReadResult.Unreadable, readStatement("PK\u0003\u0004 broken".toByteArray()))
+        assertEquals(StatementReadResult.Unreadable, readStatement("just one line of text".toByteArray()))
+    }
+
+    /** Builds an XLSX the way BNP's is laid out: text as shared strings, numbers as plain cells. */
+    private fun xlsx(header: List<String>, rows: List<List<Any>>): ByteArray {
+        val strings = mutableListOf<String>()
+        fun cell(column: Int, row: Int, value: Any): String {
+            val ref = "${'A' + column}$row"
+            return when (value) {
+                is Number -> "<c r=\"$ref\" s=\"4\"><v>$value</v></c>"
+                "" -> "<c r=\"$ref\" s=\"5\"/>"
+                else -> {
+                    strings.add(value.toString())
+                    "<c r=\"$ref\" t=\"s\"><v>${strings.size - 1}</v></c>"
+                }
+            }
+        }
+        val sheetRows = (listOf(header) + rows).mapIndexed { index, values ->
+            "<row r=\"${index + 1}\">" + values.mapIndexed { column, value -> cell(column, index + 1, value) }.joinToString("") + "</row>"
+        }
+        val sheet = """<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${sheetRows.joinToString("")}</sheetData></worksheet>"""
+        // The first string is split into two runs, as Excel does for mixed formatting.
+        val sharedStrings = """<?xml version="1.0" encoding="UTF-8"?><sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""" +
+            strings.mapIndexed { i, s ->
+                if (i == 0) "<si><r><t>${s.take(4).xml()}</t></r><r><t xml:space=\"preserve\">${s.drop(4).xml()}</t></r></si>"
+                else "<si><t>${s.xml()}</t></si>"
+            }.joinToString("") + "</sst>"
+
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            mapOf("xl/worksheets/sheet1.xml" to sheet, "xl/sharedStrings.xml" to sharedStrings).forEach { (name, content) ->
+                zip.putNextEntry(ZipEntry(name))
+                zip.write(content.toByteArray())
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
+    }
+
+    private fun String.xml() = replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+}
