@@ -2,7 +2,7 @@ package com.fborowy.finanse30.domain.statement
 
 /**
  * Says which columns of a bank's CSV or XLSX export hold what. Columns are found by their header
- * text, ignoring case.
+ * text, ignoring case and a leading "#", which some banks put before every header.
  *
  * [id] is part of every import key, so it must never change once rows have been imported with it;
  * different header languages of one bank share an id.
@@ -11,10 +11,16 @@ data class TableProfile(
     val id: String,
     val bankName: String,
     val date: String,
-    val amount: String,
-    val currency: String,
+    /** A signed amount. Banks without one use [amountIn] and [amountOut] instead. */
+    val amount: String? = null,
+    /** Money coming in, and money going out whatever its sign; an empty cell counts as zero. */
+    val amountIn: String? = null,
+    val amountOut: String? = null,
+    /** The currency's column, or [fixedCurrency] for every row when the bank has none. */
+    val currency: String? = null,
+    val fixedCurrency: String? = null,
     /** The other party when money goes out, then when it comes in; the first filled column is used. */
-    val payeeWhenOut: List<String>,
+    val payeeWhenOut: List<String> = emptyList(),
     val payeeWhenIn: List<String> = payeeWhenOut,
     val description: List<String> = emptyList(),
     /** A charge in its own column, as a positive number taken off the amount. */
@@ -28,11 +34,24 @@ data class TableProfile(
     val skippedWhenFilled: List<String> = emptyList(),
     val type: String? = null,
     val suggestionsByType: Map<String, RowSuggestion> = emptyMap(),
+    /**
+     * The whole header of the file a profile was made from. When set, the profile is used only for
+     * files with exactly this header, so a profile made by the user isn't applied to another bank.
+     */
+    val header: List<String>? = null,
 ) {
+    init {
+        require(amount != null || amountIn != null || amountOut != null) { "Profile $id has no amount column" }
+        require(currency != null || fixedCurrency != null) { "Profile $id has no currency" }
+    }
+
     val columns: List<String>
-        get() = listOfNotNull(date, amount, currency, fee, status, type) +
+        get() = listOfNotNull(date, amount, amountIn, amountOut, currency, fee, status, type) +
             payeeWhenOut + payeeWhenIn + description + requiredFilled + skippedWhenFilled
 }
+
+/** How header cells are compared: "#Data operacji " and "data operacji" are the same column. */
+internal fun normalizeColumn(name: String): String = name.trim().removePrefix("#").trim().lowercase()
 
 private val REVOLUT_TYPES = mapOf(
     "Wymiana" to RowSuggestion.SKIP,
@@ -89,19 +108,23 @@ val BUILT_IN_PROFILES = listOf(
     ),
 )
 
-/** Finds the profile whose columns are all in [header], or null. */
+/** Finds the first profile that fits [header]: all its columns are there, and its whole header if it has one. */
 fun List<TableProfile>.matching(header: List<String>): TableProfile? {
-    val names = header.map { it.trim().lowercase() }.toSet()
-    return firstOrNull { profile -> profile.columns.all { it.lowercase() in names } }
+    val names = header.map(::normalizeColumn)
+    val nameSet = names.toSet()
+    return firstOrNull { profile ->
+        profile.columns.all { normalizeColumn(it) in nameSet } &&
+            (profile.header == null || profile.header.map(::normalizeColumn) == names)
+    }
 }
 
 /** Reads [table] with [profile]. Rows that are pending, reversed or can't be read are counted as skipped. */
 fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
-    val index = table.header.withIndex().associate { (i, name) -> name.trim().lowercase() to i }
+    val index = table.header.withIndex().associate { (i, name) -> normalizeColumn(name) to i }
     var skipped = 0
     val rows = table.rows.mapNotNull { cells ->
         fun cell(column: String?): String =
-            column?.let { index[it.lowercase()] }?.let { cells.getOrNull(it) }.orEmpty().trim()
+            column?.let { index[normalizeColumn(it)] }?.let { cells.getOrNull(it) }.orEmpty().trim()
 
         val row = when {
             profile.status != null && cell(profile.status) !in profile.completedStatuses -> null
@@ -118,10 +141,11 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
 private fun readRow(profile: TableProfile, cell: (String?) -> String): StatementRow? {
     val rawDate = cell(profile.date)
     val date = parseBankDate(rawDate) ?: return null
-    val amount = parseSignedMinor(cell(profile.amount)) ?: return null
+    val (amount, currencyInAmount) = readAmount(profile, cell) ?: return null
     val fee = profile.fee?.let { parseSignedMinor(cell(it).ifEmpty { "0" }) } ?: 0L
     val amountMinor = Math.subtractExact(amount, fee)
-    val currency = cell(profile.currency).uppercase()
+    // A code written next to the amount, as in "-45,20 PLN", is more precise than a fixed currency.
+    val currency = (profile.currency?.let(cell) ?: currencyInAmount ?: profile.fixedCurrency).orEmpty().uppercase()
     if (currency.length != 3) return null
 
     val payeeColumns = if (amountMinor < 0) profile.payeeWhenOut else profile.payeeWhenIn
@@ -139,4 +163,20 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String): Statement
         suggestion = typeSuggestion ?: if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
         importKey = "${profile.id}:$rawDate:${amountMinor.toKeyAmount()}:$currency:$payee:$description",
     )
+}
+
+/**
+ * A signed amount, or money in minus money out when the bank splits them, with any currency code
+ * written next to it. Money out may be written with or without a minus. Returns null when nothing
+ * in the row is an amount.
+ */
+private fun readAmount(profile: TableProfile, cell: (String?) -> String): Pair<Long, String?>? {
+    profile.amount?.let { column ->
+        val (text, code) = splitCurrency(cell(column))
+        return parseSignedMinor(text)?.let { it to code }
+    }
+    val sides = listOf(profile.amountIn, profile.amountOut).map { splitCurrency(cell(it)) }
+    if (sides.all { (text, _) -> text.isBlank() }) return null
+    val (incoming, outgoing) = sides.map { (text, _) -> if (text.isBlank()) 0L else parseSignedMinor(text) ?: return null }
+    return Math.subtractExact(Math.abs(incoming), Math.abs(outgoing)) to sides.firstNotNullOfOrNull { it.second }
 }

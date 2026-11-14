@@ -27,13 +27,17 @@ internal fun decodeUtf8OrNull(bytes: ByteArray): String? {
     }
 }
 
-/** Reads CSV with the separator found in the header line: `;`, `,` or a tab. */
-internal fun readCsv(text: String): Table? {
-    val firstLine = text.lineSequence().firstOrNull { it.isNotBlank() } ?: return null
-    val separator = listOf(';', ',', '\t').maxBy { candidate -> firstLine.count { it == candidate } }
+/**
+ * Reads CSV with the separator used most in its first lines: `;`, `,` or a tab. Returns null
+ * unless some row has at least two cells.
+ */
+internal fun readCsv(text: String): RawTable? {
+    val start = text.lineSequence().filter { it.isNotBlank() }.take(20).joinToString("\n")
+    if (start.isEmpty()) return null
+    val separator = listOf(';', ',', '\t').maxBy { candidate -> start.count { it == candidate } }
     val records = parseCsvRecords(text, separator).filter { record -> record.any { it.isNotBlank() } }
-    if (records.size < 1 || records.first().size < 2) return null
-    return Table(header = records.first().map { it.trim() }, rows = records.drop(1))
+    if (records.none { it.size >= 2 }) return null
+    return RawTable(records)
 }
 
 /** Splits CSV into records, allowing quoted fields with separators, doubled quotes and line breaks. */

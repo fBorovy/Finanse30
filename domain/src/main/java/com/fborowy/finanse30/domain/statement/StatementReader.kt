@@ -2,20 +2,22 @@ package com.fborowy.finanse30.domain.statement
 
 /**
  * Reads a bank statement file: MT940, XLSX or CSV, recognised from its content rather than its
- * name. A table is read with the first of [profiles] whose columns it has.
+ * name. A table is read with the first of [profiles] that fits the header row found in it.
  */
 fun readStatement(bytes: ByteArray, profiles: List<TableProfile> = BUILT_IN_PROFILES): StatementReadResult {
     if (looksLikeMt940(bytes)) return readMt940(bytes)
 
-    val table = try {
+    val source = try {
         if (isZip(bytes)) readXlsx(bytes) else readCsv(decodeBankText(bytes))
     } catch (_: Exception) {
         // A damaged or unexpected file; the parsers report problems by throwing.
         null
     } ?: return StatementReadResult.Unreadable
 
-    val profile = profiles.matching(table.header) ?: return StatementReadResult.UnknownTable(table)
-    return readTable(table, profile)
+    val headerIndex = detectHeaderIndex(source)
+    val table = source.withHeaderAt(headerIndex)
+    val profile = profiles.matching(table.header) ?: return StatementReadResult.UnknownTable(source, headerIndex)
+    return readTable(table, profile).copy(source = source)
 }
 
 private fun isZip(bytes: ByteArray) = bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()

@@ -57,3 +57,14 @@ internal fun parseBankDate(text: String): LocalDate? {
 
 /** Formats hundredths for an import key, so keys don't depend on how the bank wrote the number. */
 internal fun Long.toKeyAmount(): String = BigDecimal.valueOf(this, 2).toPlainString()
+
+private val TRAILING_CURRENCY = Regex("""^(.*?)\s*([A-Z]{3})$""")
+
+/**
+ * Splits "-45,20 PLN", as some banks write amounts, into the amount and the currency code. Text
+ * without a code comes back whole, with a null code.
+ */
+internal fun splitCurrency(text: String): Pair<String, String?> {
+    val match = TRAILING_CURRENCY.matchEntire(text.trim()) ?: return text to null
+    return match.groupValues[1] to match.groupValues[2]
+}

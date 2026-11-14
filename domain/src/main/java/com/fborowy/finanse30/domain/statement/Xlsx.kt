@@ -10,12 +10,12 @@ private const val SHARED_STRINGS = "xl/sharedStrings.xml"
 private val WORKSHEET = Regex("""xl/worksheets/sheet(\d+)\.xml""")
 
 /**
- * Reads the first worksheet of an XLSX file as text cells. The first non-empty row is the header.
+ * Reads the first worksheet of an XLSX file as text cells, without empty rows.
  *
  * Numbers, including dates, come back as Excel writes them: a date is a day count, such as
  * "46340". Profiles know which columns hold dates.
  */
-internal fun readXlsx(bytes: ByteArray): Table? {
+internal fun readXlsx(bytes: ByteArray): RawTable? {
     val entries = unzip(bytes)
     val sharedStrings = entries[SHARED_STRINGS]?.let(::readSharedStrings).orEmpty()
     val sheet = entries.keys
@@ -26,8 +26,7 @@ internal fun readXlsx(bytes: ByteArray): Table? {
     val rows = readSheetRows(sheet, sharedStrings).filter { row -> row.any { it.isNotBlank() } }
     if (rows.isEmpty()) return null
     val width = rows.maxOf { it.size }
-    val padded = rows.map { it + List(width - it.size) { "" } }
-    return Table(header = padded.first().map { it.trim() }, rows = padded.drop(1))
+    return RawTable(rows.map { it + List(width - it.size) { "" } })
 }
 
 private fun unzip(bytes: ByteArray): Map<String, ByteArray> {

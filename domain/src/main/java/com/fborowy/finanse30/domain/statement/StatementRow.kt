@@ -39,14 +39,33 @@ sealed interface StatementReadResult {
         val bankName: String,
         val rows: List<StatementRow>,
         val skippedCount: Int,
+        /** The file's table, for matching its columns again; null for MT940. */
+        val source: RawTable? = null,
     ) : StatementReadResult
 
-    /** A table whose columns don't match any known bank. [table] lets the user match them. */
-    data class UnknownTable(val table: Table) : StatementReadResult
+    /**
+     * A table whose columns don't match any known bank, so the user matches them. [headerIndex]
+     * is the row that looks like the header.
+     */
+    data class UnknownTable(val source: RawTable, val headerIndex: Int) : StatementReadResult {
+        val table: Table get() = source.withHeaderAt(headerIndex)
+    }
 
     /** Not a statement this app can read. */
     data object Unreadable : StatementReadResult
 }
 
-/** Rows of text cells under a header row, from a CSV or XLSX file. */
+/**
+ * Every row of a CSV or XLSX file as text cells. Some banks put lines about the account above the
+ * header row, so which row is the header is decided separately.
+ */
+data class RawTable(val rows: List<List<String>>) {
+    /** The table under the row at [index], without empty rows. */
+    fun withHeaderAt(index: Int): Table = Table(
+        header = rows[index].map { it.trim() },
+        rows = rows.drop(index + 1).filter { row -> row.any { it.isNotBlank() } },
+    )
+}
+
+/** Rows of text cells under a header row. */
 data class Table(val header: List<String>, val rows: List<List<String>>)
