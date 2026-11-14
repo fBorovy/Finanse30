@@ -1,9 +1,12 @@
 package com.fborowy.finanse30.ui.transactions
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -29,7 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +42,8 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.toDisplayText
 
@@ -107,6 +114,7 @@ fun TransactionsScreen(
                 onRangeChosen = viewModel::showRange,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
+            Totals(state.totals, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             HorizontalDivider()
 
             if (!state.isLoading && state.transactions.isEmpty()) {
@@ -124,6 +132,45 @@ fun TransactionsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Totals(totals: TransactionTotals, modifier: Modifier = Modifier) {
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        TotalLine(
+            label = stringResource(R.string.totals_expenses),
+            amounts = totals.expenses,
+            type = TransactionType.EXPENSE,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        TotalLine(
+            label = stringResource(R.string.totals_incomes),
+            amounts = totals.incomes,
+            type = TransactionType.INCOME,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+@Composable
+private fun TotalLine(label: String, amounts: List<CurrencyAmount>, type: TransactionType, color: Color) {
+    val text = if (amounts.isEmpty()) {
+        stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
+    } else {
+        amounts
+            .map { signedAmount(type, it.amountMinor, it.currencyCode) }
+            .joinToString(stringResource(R.string.amounts_separator))
+    }
+    Row {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            color = color,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(),
+        )
     }
 }
 

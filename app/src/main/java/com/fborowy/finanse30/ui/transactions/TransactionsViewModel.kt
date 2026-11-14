@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.money.TransactionTotals
+import com.fborowy.finanse30.domain.money.summarize
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
@@ -32,6 +34,7 @@ data class TransactionsUiState(
     val period: ListPeriod,
     val isLoading: Boolean = true,
     val transactions: List<Transaction> = emptyList(),
+    val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,7 +47,12 @@ class TransactionsViewModel @Inject constructor(
 
     val uiState: StateFlow<TransactionsUiState> = period.flatMapLatest { period ->
         repository.observeTransactions(period.range).map { transactions ->
-            TransactionsUiState(period = period, isLoading = false, transactions = transactions)
+            TransactionsUiState(
+                period = period,
+                isLoading = false,
+                transactions = transactions,
+                totals = summarize(transactions),
+            )
         }
     }.stateIn(
         viewModelScope,

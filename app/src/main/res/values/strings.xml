@@ -6,7 +6,12 @@
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%1$s %2$s</string>
     <string name="amount_income">+%1$s %2$s</string>
+    <string name="amount_plain">%1$s %2$s</string>
+    <string name="amounts_separator">" · "</string>
     <string name="currency_pln_symbol">zł</string>
+
+    <string name="totals_expenses">Wydatki</string>
+    <string name="totals_incomes">Przychody</string>
 
     <string name="period_month">%1$s %2$d</string>
     <string name="period_range">%1$s – %2$s</string>
