@@ -1,0 +1,148 @@
+package com.fborowy.finanse30
+
+import android.app.Activity
+import android.app.Instrumentation.ActivityResult
+import android.content.Intent
+import android.net.Uri
+import androidx.annotation.StringRes
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.File
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import kotlin.random.Random
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * Imports a made-up ING statement through the real import screen. The system file picker is
+ * replaced by Espresso-Intents, which answers it with a file the test writes.
+ */
+@RunWith(AndroidJUnit4::class)
+class ImportAcceptanceTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @Before
+    fun setUp() = Intents.init()
+
+    @After
+    fun tearDown() = Intents.release()
+
+    @Test
+    fun aStatementIsImportedOnceAndACategoryChosenOnceCoversTheSamePayee() {
+        val account = "ING ${Random.nextInt(1000, 10000)}"
+        val shop = "Sklep ${Random.nextInt(1000, 10000)}"
+        addSource(account)
+        answerFilePickerWith(statementFile(shop))
+
+        openImport()
+        // The source named like the bank is chosen by itself.
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        waitUntilExists(hasText(account))
+        waitUntilCount(hasText(shop), 2)
+
+        composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
+        waitUntilExists(hasText(GROCERY))
+        composeRule.onNodeWithText(GROCERY).performClick()
+        // The menu is a popup window; a tap while it closes can't reach the screen behind it.
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+
+        // Both rows were saved with the category chosen for the first one.
+        waitUntilCount(hasText(shop) and hasText("$GROCERY · $account ·", substring = true), 2)
+
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_already_imported, 2)))
+        composeRule.onNodeWithText(string(R.string.import_nothing_new)).assertExists()
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        repeat(2) { deleteTransaction(shop) }
+    }
+
+    /** Two card payments at [shop] today, laid out like ING's MT940 export. */
+    private fun statementFile(shop: String): File {
+        val today = LocalDate.now()
+        val yymmdd = today.format(DateTimeFormatter.ofPattern("yyMMdd"))
+        val mmdd = today.format(DateTimeFormatter.ofPattern("MMdd"))
+        val text = """
+            :20:MT940
+            :25:/PL61105000000000000000000001
+            :28C:00001
+            :60F:C${yymmdd}PLN100,00
+            :61:$yymmdd${mmdd}D12,50S04100000000001
+            :86:041~00IK07
+            ~20Platnosc BLIK
+            ~32$shop
+            :61:$yymmdd${mmdd}D7,25S04100000000002
+            :86:041~00IK07
+            ~20Platnosc BLIK
+            ~32$shop
+            :62F:C${yymmdd}PLN80,25
+        """.trimIndent().replace("\n", "\r\n")
+        return File(composeRule.activity.cacheDir, "statement.sta").apply { writeText(text) }
+    }
+
+    private fun answerFilePickerWith(file: File) {
+        intending(hasAction(Intent.ACTION_OPEN_DOCUMENT))
+            .respondWith(ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))))
+    }
+
+    private fun openImport() {
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.import_title)).performClick()
+    }
+
+    private fun addSource(name: String) {
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.sources_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        waitUntilExists(hasText(name) and hasSetTextAction().not())
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitUntilExists(hasText(string(R.string.transactions_title)))
+    }
+
+    private fun deleteTransaction(title: String) {
+        waitUntilExists(hasText(title))
+        composeRule.onAllNodesWithText(title).onFirst().performScrollTo().performClick()
+        waitUntilExists(hasText(title) and hasSetTextAction())
+        composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        waitUntilExists(hasText(string(R.string.transactions_title)))
+    }
+
+    private fun waitUntilExists(matcher: SemanticsMatcher) = waitUntilCount(matcher, atLeast = 1)
+
+    private fun waitUntilCount(matcher: SemanticsMatcher, atLeast: Int) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(matcher).fetchSemanticsNodes().size >= atLeast
+        }
+    }
+
+    private fun string(@StringRes id: Int, vararg args: Any): String =
+        composeRule.activity.getString(id, *args)
+
+    private companion object {
+        const val TIMEOUT_MILLIS = 5_000L
+        const val GROCERY = "Zakupy spożywcze"
+    }
+}

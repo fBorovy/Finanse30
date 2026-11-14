@@ -1,0 +1,330 @@
+package com.fborowy.finanse30.ui.statementimport
+
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
+import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.domain.statement.ExistingMatch
+import com.fborowy.finanse30.domain.statement.ImportDecision
+import com.fborowy.finanse30.domain.statement.ImportProblem
+import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.SegmentedSelector
+import com.fborowy.finanse30.ui.components.SelectionField
+import com.fborowy.finanse30.ui.components.toDisplayText
+import kotlin.math.abs
+
+@Composable
+fun ImportScreen(
+    onBack: () -> Unit,
+    onFinished: () -> Unit,
+    viewModel: ImportViewModel = hiltViewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    var hasOpenedPicker by rememberSaveable { mutableStateOf(false) }
+
+    // Bank files have no single type (MT940 is often "application/octet-stream"), so any file can be picked.
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        when {
+            uri != null -> viewModel.onFileChosen(uri)
+            state.stage == ImportStage.CHOOSING_FILE -> onBack()
+        }
+    }
+    LaunchedEffect(Unit) {
+        if (!hasOpenedPicker) {
+            hasOpenedPicker = true
+            picker.launch(arrayOf("*/*"))
+        }
+    }
+
+    val importedCount = state.importedCount
+    LaunchedEffect(importedCount) {
+        if (importedCount != null) {
+            val message = context.resources.getQuantityString(R.plurals.import_done, importedCount, importedCount)
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            onFinished()
+        }
+    }
+
+    Scaffold(
+        topBar = { BackTopBar(stringResource(R.string.import_title), onBack) },
+        bottomBar = {
+            if (state.stage == ImportStage.PREVIEW && state.rows.isNotEmpty()) {
+                SaveBar(state, onSave = viewModel::save)
+            }
+        },
+    ) { padding ->
+        Box(modifier = Modifier.fillMaxSize().padding(padding).imePadding()) {
+            when (state.stage) {
+                ImportStage.CHOOSING_FILE, ImportStage.READING -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+                ImportStage.UNREADABLE -> Message(R.string.import_unreadable) { picker.launch(arrayOf("*/*")) }
+                ImportStage.UNKNOWN_BANK -> Message(R.string.import_unknown_bank) { picker.launch(arrayOf("*/*")) }
+                ImportStage.CHOOSING_SOURCE, ImportStage.PREVIEW -> Preview(state, viewModel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Message(text: Int, onChooseOther: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(text))
+        Button(onClick = onChooseOther) { Text(stringResource(R.string.import_choose_other)) }
+    }
+}
+
+@Composable
+private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.import_recognised, state.bankName), style = MaterialTheme.typography.titleMedium)
+                if (state.skippedCount > 0) Text(stringResource(R.string.import_skipped, state.skippedCount))
+                SelectionField(
+                    label = stringResource(R.string.field_import_source),
+                    options = state.sources,
+                    selected = state.selectedSource,
+                    optionLabel = { it.name },
+                    onSelect = viewModel::onSourceChange,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (state.stage == ImportStage.PREVIEW) {
+                    if (state.alreadyImportedCount > 0) {
+                        Text(stringResource(R.string.import_already_imported, state.alreadyImportedCount))
+                    }
+                    if (state.rows.isEmpty()) Text(stringResource(R.string.import_nothing_new))
+                }
+            }
+        }
+        if (state.stage == ImportStage.PREVIEW) {
+            itemsIndexed(state.rows, key = { _, row -> row.preview.row.importKey }) { index, row ->
+                ImportRowCard(index, row, state, viewModel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiState, viewModel: ImportViewModel) {
+    val preview = rowState.preview
+    val row = preview.row
+    val match = preview.match
+    val linked = match != null && preview.useMatch
+
+    Card(
+        colors = if (rowState.problem != null) {
+            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+        } else {
+            CardDefaults.cardColors()
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(row.payee.ifBlank { row.description }, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = listOf(row.date.toDisplayText(), row.description).filter { it.isNotBlank() }.joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        if (row.amountMinor < 0) R.string.amount_expense else R.string.amount_income,
+                        formatAmount(abs(row.amountMinor)),
+                        if (row.currencyCode == DEFAULT_CURRENCY_CODE) stringResource(R.string.currency_pln_symbol) else row.currencyCode,
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
+            }
+
+            if (match != null) {
+                Text(
+                    text = stringResource(
+                        if (linked) R.string.import_existing else R.string.import_existing_ignored,
+                        match.label(),
+                        match.date.toDisplayText(),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = { viewModel.onUseMatchChange(index, !preview.useMatch) }) {
+                    Text(stringResource(if (linked) R.string.import_anyway else R.string.import_same_entry))
+                }
+            }
+
+            if (!linked) DecisionControls(index, rowState, state, viewModel)
+
+            rowState.problem?.let { problem ->
+                Text(
+                    text = when (problem) {
+                        is ImportProblem.MissingCategory -> stringResource(R.string.error_missing_category)
+                        is ImportProblem.MissingOtherSource -> stringResource(R.string.import_error_other_source)
+                        is ImportProblem.SameSource -> stringResource(R.string.import_error_same_source)
+                        is ImportProblem.CurrencyNotOnList -> stringResource(R.string.import_currency_missing, row.currencyCode)
+                    },
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DecisionControls(index: Int, rowState: ImportRowState, state: ImportUiState, viewModel: ImportViewModel) {
+    val preview = rowState.preview
+    val decision = preview.decision
+
+    SegmentedSelector(
+        options = listOf(
+            DecisionKind.EXPENSE to R.string.type_expense,
+            DecisionKind.INCOME to R.string.type_income,
+            DecisionKind.TRANSFER to R.string.type_transfer,
+            DecisionKind.SKIP to R.string.import_skip,
+        ),
+        selected = decision.kind,
+        onSelect = { viewModel.onDecisionKindChange(index, it) },
+    )
+
+    val hasTarget = when (decision) {
+        is ImportDecision.Expense -> {
+            SelectionField(
+                label = stringResource(R.string.field_category),
+                options = state.expenseCategories,
+                selected = state.expenseCategories.firstOrNull { it.id == decision.categoryId },
+                optionLabel = { it.name },
+                onSelect = { viewModel.onCategoryChange(index, it) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            decision.categoryId != null
+        }
+        is ImportDecision.Income -> {
+            SelectionField(
+                label = stringResource(R.string.field_category),
+                options = state.incomeCategories,
+                selected = state.incomeCategories.firstOrNull { it.id == decision.categoryId },
+                optionLabel = { it.name },
+                onSelect = { viewModel.onCategoryChange(index, it) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            decision.categoryId != null
+        }
+        is ImportDecision.Transfer -> {
+            val others = state.sources.filter { it.id != state.selectedSource?.id }
+            SelectionField(
+                label = stringResource(R.string.field_other_source),
+                options = others,
+                selected = others.firstOrNull { it.id == decision.otherSourceId },
+                optionLabel = { it.name },
+                onSelect = { viewModel.onOtherSourceChange(index, it) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            decision.otherSourceId != null
+        }
+        ImportDecision.Skip -> false
+    }
+
+    val rule = preview.rule
+    when {
+        rule != null -> Text(stringResource(R.string.import_rule, rule), style = MaterialTheme.typography.bodySmall)
+        hasTarget -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = rowState.remember, onCheckedChange = { viewModel.onRememberChange(index, it) })
+            OutlinedTextField(
+                value = viewModel.keywords[index].orEmpty(),
+                onValueChange = { viewModel.onKeywordChange(index, it) },
+                singleLine = true,
+                enabled = rowState.remember,
+                label = { Text(stringResource(R.string.import_remember)) },
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+
+    val currency = preview.row.currencyCode
+    if (decision != ImportDecision.Skip && currency !in state.currencies) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.import_currency_missing, currency),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { viewModel.addCurrency(currency) }) {
+                Text(stringResource(R.string.import_add_currency, currency))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExistingMatch.label(): String = when (this) {
+    is ExistingMatch.OfTransaction -> transaction.title
+    is ExistingMatch.OfTransfer -> transfer.title
+        ?: stringResource(R.string.transfer_route, transfer.fromSourceName, transfer.toSourceName)
+}
+
+@Composable
+private fun SaveBar(state: ImportUiState, onSave: () -> Unit) {
+    Surface(tonalElevation = 3.dp) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (state.problemCount > 0) {
+                Text(
+                    pluralStringResource(R.plurals.import_problems, state.problemCount, state.problemCount),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Button(onClick = onSave, enabled = !state.isSaving, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.import_save))
+            }
+        }
+    }
+}

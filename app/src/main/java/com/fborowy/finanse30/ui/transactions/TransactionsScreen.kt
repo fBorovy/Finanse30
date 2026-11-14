@@ -80,6 +80,7 @@ fun TransactionsScreen(
     onOpenCategories: () -> Unit,
     onOpenCurrencies: () -> Unit,
     onOpenGroups: () -> Unit,
+    onOpenImport: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -141,6 +142,10 @@ fun TransactionsScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.groups_title)) },
                                     onClick = { openFromMenu(onOpenGroups) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.import_title)) },
+                                    onClick = { openFromMenu(onOpenImport) },
                                 )
                             }
                         }
