@@ -96,6 +96,7 @@ internal data class TransactionRow(
     val categoryName: String,
     val groupId: Long?,
     val groupName: String?,
+    val importKey: String?,
 )
 
 /** Money moved between two of the user's sources. Both sources and currencies must exist. */
@@ -165,6 +166,8 @@ internal data class TransferRow(
     val toSourceName: String,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
+    val fromImportKey: String?,
+    val toImportKey: String?,
 )
 
 /**

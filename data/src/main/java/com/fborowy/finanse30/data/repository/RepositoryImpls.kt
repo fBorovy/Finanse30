@@ -154,6 +154,7 @@ private fun TransactionRow.toDomain() = Transaction(
     categoryName = categoryName,
     groupId = groupId,
     groupName = groupName,
+    importKey = importKey,
 )
 
 internal class TransferRepositoryImpl @Inject constructor(
@@ -216,6 +217,8 @@ private fun TransferRow.toDomain() = Transfer(
     toSourceName = toSourceName,
     receivedAmountMinor = receivedAmountMinor,
     receivedCurrencyCode = receivedCurrencyCode,
+    fromImportKey = fromImportKey,
+    toImportKey = toImportKey,
 )
 
 /** SQLite limits the values in one query, so long key lists are looked up in chunks. */

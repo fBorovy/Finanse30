@@ -1,0 +1,282 @@
+package com.fborowy.finanse30.domain.statement
+
+import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.ExistingEntryKeys
+import com.fborowy.finanse30.domain.model.ImportedTransaction
+import com.fborowy.finanse30.domain.model.ImportedTransfer
+import com.fborowy.finanse30.domain.model.PayeeRule
+import com.fborowy.finanse30.domain.model.PayeeRuleTarget
+import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionInput
+import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.model.TransferInput
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ImportPreviewTest {
+
+    private val bank = 1L
+    private val revolut = 2L
+    private val cash = 3L
+    private val grocery = Category(10, "Zakupy spożywcze", TransactionType.EXPENSE)
+    private val fun_ = Category(11, "Rozrywka", TransactionType.EXPENSE)
+    private val salary = Category(12, "Wynagrodzenie", TransactionType.INCOME)
+    private val categories = listOf(grocery, fun_, salary)
+    private val nov10 = LocalDate.of(2026, 11, 10)
+
+    @Test
+    fun `rows imported before are left out and counted`() {
+        val rows = listOf(row("a", -100), row("b", -200))
+
+        val preview = preview(rows, importedKeys = setOf("a"))
+
+        assertEquals(listOf("b"), preview.rows.map { it.row.importKey })
+        assertEquals(1, preview.alreadyImportedCount)
+    }
+
+    @Test
+    fun `a rule fills in the category, matching part of the payee and preferring the longest keyword`() {
+        val rules = listOf(
+            PayeeRule(1, "BIEDRONKA", PayeeRuleTarget.Category(grocery.id)),
+            PayeeRule(2, "JMP S.A. BIEDRONKA KINO", PayeeRuleTarget.Category(fun_.id)),
+        )
+        val rows = listOf(
+            row("a", -100, payee = "JMP S.A. Biedronka 730 Radom"),
+            row("b", -100, payee = "JMP S.A. BIEDRONKA KINO 1"),
+            row("c", -100, payee = "Lidl"),
+        )
+
+        val preview = preview(rows, rules = rules)
+
+        assertEquals(
+            listOf(ImportDecision.Expense(grocery.id), ImportDecision.Expense(fun_.id), ImportDecision.Expense(null)),
+            preview.rows.map { it.decision },
+        )
+        assertEquals(listOf("BIEDRONKA", "JMP S.A. BIEDRONKA KINO", null), preview.rows.map { it.rule })
+    }
+
+    @Test
+    fun `an expense category from a rule isn't used for money coming in`() {
+        val rules = listOf(PayeeRule(1, "BIEDRONKA", PayeeRuleTarget.Category(grocery.id)))
+
+        val preview = preview(listOf(row("a", 500, payee = "Biedronka zwrot")), rules = rules)
+
+        assertEquals(ImportDecision.Income(null), preview.rows.single().decision)
+    }
+
+    @Test
+    fun `transfers come from own-source rules or the statement, and skipped rows stay skipped`() {
+        val rules = listOf(PayeeRule(1, "REVOLUT", PayeeRuleTarget.OwnSource(revolut)))
+        val rows = listOf(
+            row("a", -50000, payee = "Revolut**9475*"),
+            row("b", -20000, payee = "Bankomat", suggestion = RowSuggestion.TRANSFER),
+            row("c", -10000, payee = "Wymiana", suggestion = RowSuggestion.SKIP),
+        )
+
+        val decisions = preview(rows, rules = rules).rows.map { it.decision }
+
+        assertEquals(
+            listOf(ImportDecision.Transfer(revolut), ImportDecision.Transfer(null), ImportDecision.Skip),
+            decisions,
+        )
+    }
+
+    @Test
+    fun `a row matches an entry typed by hand in the same source with the same amount within three days`() {
+        val typed = transaction(id = 7, amountMinor = 4520, date = nov10.minusDays(3))
+        val tooEarly = transaction(id = 8, amountMinor = 4520, date = nov10.minusDays(4))
+        val otherSource = transaction(id = 9, amountMinor = 4520, date = nov10, sourceId = cash)
+        val alreadyKeyed = transaction(id = 10, amountMinor = 4520, date = nov10, importKey = "old")
+
+        val preview = preview(
+            listOf(row("a", -4520)),
+            transactions = listOf(tooEarly, otherSource, alreadyKeyed, typed),
+        )
+
+        assertEquals(ExistingMatch.OfTransaction(typed), preview.rows.single().match)
+        assertEquals(true, preview.rows.single().useMatch)
+    }
+
+    @Test
+    fun `an income doesn't match an expense of the same amount`() {
+        val preview = preview(listOf(row("a", 4520)), transactions = listOf(transaction(id = 7, amountMinor = 4520)))
+
+        assertNull(preview.rows.single().match)
+    }
+
+    @Test
+    fun `one typed entry matches only the closest of two identical rows`() {
+        val typed = transaction(id = 7, amountMinor = 200, date = nov10.plusDays(1))
+        val rows = listOf(row("a", -200, date = nov10.minusDays(1)), row("b", -200, date = nov10))
+
+        val matches = preview(rows, transactions = listOf(typed)).rows.map { it.match }
+
+        assertEquals(listOf(null, ExistingMatch.OfTransaction(typed)), matches)
+    }
+
+    @Test
+    fun `a transfer matches from the side the statement belongs to`() {
+        val topUp = transfer(id = 4, from = bank, to = revolut, amountMinor = 50000)
+
+        val fromBank = preview(listOf(row("ing", -50000)), transfers = listOf(topUp), sourceId = bank)
+        val toRevolut = preview(listOf(row("rev", 50000)), transfers = listOf(topUp), sourceId = revolut)
+        val bankKeyed = preview(
+            listOf(row("ing2", -50000)),
+            transfers = listOf(topUp.copy(fromImportKey = "ing")),
+            sourceId = bank,
+        )
+
+        assertEquals(ExistingMatch.OfTransfer(topUp, isFromSide = true), fromBank.rows.single().match)
+        assertEquals(ExistingMatch.OfTransfer(topUp, isFromSide = false), toRevolut.rows.single().match)
+        assertNull(bankKeyed.rows.single().match)
+    }
+
+    @Test
+    fun `saving turns decisions into transactions and transfers with their keys`() {
+        val rows = listOf(
+            PreviewRow(row("e", -4520, payee = "Żabka"), ImportDecision.Expense(grocery.id)),
+            PreviewRow(row("i", 600000, payee = "Pracodawca"), ImportDecision.Income(salary.id)),
+            PreviewRow(row("out", -50000, payee = "Revolut**"), ImportDecision.Transfer(revolut)),
+            PreviewRow(row("in", 30000, payee = "Revolut**"), ImportDecision.Transfer(revolut)),
+            PreviewRow(row("s", -100), ImportDecision.Skip),
+        )
+
+        val batch = (buildImportBatch(bank, rows, setOf("PLN")) as BatchResult.Ready).batch
+
+        assertEquals(
+            listOf(
+                ImportedTransaction(TransactionInput("Żabka", 4520, "PLN", nov10, bank, grocery.id, null), "e"),
+                ImportedTransaction(TransactionInput("Pracodawca", 600000, "PLN", nov10, bank, salary.id, null), "i"),
+            ),
+            batch.transactions,
+        )
+        assertEquals(
+            listOf(
+                ImportedTransfer(TransferInput(null, nov10, bank, 50000, "PLN", revolut, 50000, "PLN"), "out", null),
+                ImportedTransfer(TransferInput(null, nov10, revolut, 30000, "PLN", bank, 30000, "PLN"), null, "in"),
+            ),
+            batch.transfers,
+        )
+    }
+
+    @Test
+    fun `matched rows give their key to the entry unless the user imports them anyway`() {
+        val typed = transaction(id = 7, amountMinor = 4520)
+        val topUp = transfer(id = 4, from = bank, to = revolut, amountMinor = 50000)
+        val rows = listOf(
+            PreviewRow(row("a", -4520), ImportDecision.Expense(grocery.id), match = ExistingMatch.OfTransaction(typed)),
+            PreviewRow(row("b", -50000), ImportDecision.Transfer(revolut), match = ExistingMatch.OfTransfer(topUp, true)),
+            PreviewRow(
+                row("c", -4520),
+                ImportDecision.Expense(grocery.id),
+                match = ExistingMatch.OfTransaction(typed),
+                useMatch = false,
+            ),
+        )
+
+        val batch = (buildImportBatch(bank, rows, setOf("PLN")) as BatchResult.Ready).batch
+
+        assertEquals(ExistingEntryKeys(mapOf(7L to "a"), mapOf(4L to ("b" to null))), batch.existingEntryKeys)
+        assertEquals(listOf("c"), batch.transactions.map { it.importKey })
+        assertEquals(emptyList<ImportedTransfer>(), batch.transfers)
+    }
+
+    @Test
+    fun `rows that can't be saved yet are reported and nothing is saved`() {
+        val rows = listOf(
+            PreviewRow(row("cat", -100), ImportDecision.Expense(null)),
+            PreviewRow(row("src", -100), ImportDecision.Transfer(null)),
+            PreviewRow(row("self", -100), ImportDecision.Transfer(bank)),
+            PreviewRow(row("eur", -100, currency = "EUR"), ImportDecision.Expense(grocery.id)),
+            PreviewRow(row("eur-skip", -100, currency = "EUR"), ImportDecision.Skip),
+            PreviewRow(row("ok", -100), ImportDecision.Expense(grocery.id)),
+        )
+
+        val problems = (buildImportBatch(bank, rows, setOf("PLN")) as BatchResult.Problems).problems
+
+        assertEquals(
+            listOf(
+                ImportProblem.MissingCategory(rows[0].row),
+                ImportProblem.MissingOtherSource(rows[1].row),
+                ImportProblem.SameSource(rows[2].row),
+                ImportProblem.CurrencyNotOnList(rows[3].row),
+            ),
+            problems,
+        )
+    }
+
+    @Test
+    fun `a transaction without a payee is titled by its description`() {
+        val rows = listOf(PreviewRow(row("a", -100, payee = "", description = "Opłata za kartę"), ImportDecision.Expense(grocery.id)))
+
+        val batch = (buildImportBatch(bank, rows, setOf("PLN")) as BatchResult.Ready).batch
+
+        assertEquals("Opłata za kartę", batch.transactions.single().input.title)
+    }
+
+    @Test
+    fun `suggested keywords keep the first words without numbers`() {
+        assertEquals("JMP S.A. BIEDRONKA", suggestKeyword("JMP S.A. BIEDRONKA 730 RADOM"))
+        assertEquals("ŻABKA", suggestKeyword("Żabka Z1234 K.1"))
+        assertEquals("REVOLUT", suggestKeyword("Revolut**9475*"))
+        assertEquals("", suggestKeyword(""))
+    }
+
+    private fun preview(
+        rows: List<StatementRow>,
+        importedKeys: Set<String> = emptySet(),
+        rules: List<PayeeRule> = emptyList(),
+        transactions: List<Transaction> = emptyList(),
+        transfers: List<Transfer> = emptyList(),
+        sourceId: Long = bank,
+    ) = buildImportPreview(sourceId, rows, importedKeys, rules, categories, transactions, transfers)
+
+    private fun row(
+        key: String,
+        amountMinor: Long,
+        payee: String = "Sklep",
+        description: String = "",
+        date: LocalDate = nov10,
+        currency: String = "PLN",
+        suggestion: RowSuggestion = if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
+    ) = StatementRow(date, amountMinor, currency, payee, description, suggestion, key)
+
+    private fun transaction(
+        id: Long,
+        amountMinor: Long,
+        date: LocalDate = nov10,
+        sourceId: Long = bank,
+        importKey: String? = null,
+    ) = Transaction(
+        id = id,
+        title = "T$id",
+        type = TransactionType.EXPENSE,
+        amountMinor = amountMinor,
+        currencyCode = "PLN",
+        date = date,
+        sourceId = sourceId,
+        sourceName = "Bank",
+        categoryId = grocery.id,
+        categoryName = grocery.name,
+        groupId = null,
+        groupName = null,
+        importKey = importKey,
+    )
+
+    private fun transfer(id: Long, from: Long, to: Long, amountMinor: Long) = Transfer(
+        id = id,
+        title = null,
+        date = nov10,
+        fromSourceId = from,
+        fromSourceName = "Bank",
+        sentAmountMinor = amountMinor,
+        sentCurrencyCode = "PLN",
+        toSourceId = to,
+        toSourceName = "Revolut",
+        receivedAmountMinor = amountMinor,
+        receivedCurrencyCode = "PLN",
+    )
+}

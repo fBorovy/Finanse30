@@ -1,0 +1,300 @@
+package com.fborowy.finanse30.domain.statement
+
+import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.ExistingEntryKeys
+import com.fborowy.finanse30.domain.model.ImportBatch
+import com.fborowy.finanse30.domain.model.ImportedTransaction
+import com.fborowy.finanse30.domain.model.ImportedTransfer
+import com.fborowy.finanse30.domain.model.PayeeRule
+import com.fborowy.finanse30.domain.model.PayeeRuleTarget
+import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionInput
+import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.model.TransferInput
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+
+/** How many days apart a statement row and an entry typed by hand can be and still match. */
+const val MATCH_DAYS = 3
+
+/** What to do with one statement row. A null category or source still has to be chosen. */
+sealed interface ImportDecision {
+    data class Expense(val categoryId: Long?) : ImportDecision
+    data class Income(val categoryId: Long?) : ImportDecision
+
+    /** Money moved between the imported source and [otherSourceId]. */
+    data class Transfer(val otherSourceId: Long?) : ImportDecision
+    data object Skip : ImportDecision
+}
+
+/** An entry already in the app that a statement row most likely is. */
+sealed interface ExistingMatch {
+    val date: LocalDate
+
+    data class OfTransaction(val transaction: Transaction) : ExistingMatch {
+        override val date get() = transaction.date
+    }
+
+    /** The row is the [transfer] seen from the source it left ([isFromSide]) or reached. */
+    data class OfTransfer(val transfer: Transfer, val isFromSide: Boolean) : ExistingMatch {
+        override val date get() = transfer.date
+    }
+}
+
+/**
+ * A statement row as the preview shows it. When [match] is set and [useMatch] is true, saving
+ * attaches the row's key to that entry instead of adding it again; otherwise [decision] applies.
+ * [rule] is the keyword whose rule filled in the decision.
+ */
+data class PreviewRow(
+    val row: StatementRow,
+    val decision: ImportDecision,
+    val match: ExistingMatch? = null,
+    val useMatch: Boolean = match != null,
+    val rule: String? = null,
+)
+
+data class ImportPreview(
+    val rows: List<PreviewRow>,
+    /** Rows imported before, which aren't shown again. */
+    val alreadyImportedCount: Int,
+)
+
+/**
+ * Prepares rows read from a statement of [sourceId] for the user to check.
+ *
+ * Rows whose key is in [importedKeys] are left out. A row matching an entry typed by hand in
+ * [existingTransactions] or [existingTransfers] (same source, amount and currency, at most
+ * [MATCH_DAYS] apart, with no key yet) is linked to it; each entry is used once, by the row
+ * closest in date. Other rows get a decision from [rules] or from what the statement suggests.
+ */
+fun buildImportPreview(
+    sourceId: Long,
+    rows: List<StatementRow>,
+    importedKeys: Set<String>,
+    rules: List<PayeeRule>,
+    categories: List<Category>,
+    existingTransactions: List<Transaction>,
+    existingTransfers: List<Transfer>,
+): ImportPreview {
+    val newRows = rows.filterNot { it.importKey in importedKeys }
+    val matches = findMatches(sourceId, newRows, existingTransactions, existingTransfers)
+    val categoryTypes = categories.associate { it.id to it.type }
+
+    val previewRows = newRows.mapIndexed { index, row ->
+        val rule = rules.matching(row.payee)
+        PreviewRow(
+            row = row,
+            decision = decide(row, rule?.target, categoryTypes),
+            match = matches[index],
+            rule = rule?.keyword,
+        )
+    }
+    return ImportPreview(previewRows, alreadyImportedCount = rows.size - newRows.size)
+}
+
+/** The rule with the longest keyword found in [payee], ignoring case. */
+private fun List<PayeeRule>.matching(payee: String): PayeeRule? {
+    val upper = payee.uppercase()
+    return filter { it.keyword.isNotBlank() && upper.contains(it.keyword.uppercase()) }.maxByOrNull { it.keyword.length }
+}
+
+private fun decide(row: StatementRow, target: PayeeRuleTarget?, categoryTypes: Map<Long, TransactionType>): ImportDecision {
+    val isOut = row.amountMinor < 0
+    return when {
+        row.suggestion == RowSuggestion.SKIP -> ImportDecision.Skip
+        target is PayeeRuleTarget.OwnSource -> ImportDecision.Transfer(target.sourceId)
+        row.suggestion == RowSuggestion.TRANSFER -> ImportDecision.Transfer(null)
+        else -> {
+            val type = if (isOut) TransactionType.EXPENSE else TransactionType.INCOME
+            // A rule's category only fits rows going the same way, such as a refund from a shop.
+            val categoryId = (target as? PayeeRuleTarget.Category)?.categoryId?.takeIf { categoryTypes[it] == type }
+            if (isOut) ImportDecision.Expense(categoryId) else ImportDecision.Income(categoryId)
+        }
+    }
+}
+
+private fun findMatches(
+    sourceId: Long,
+    rows: List<StatementRow>,
+    transactions: List<Transaction>,
+    transfers: List<Transfer>,
+): Map<Int, ExistingMatch> {
+    val candidates = transactions
+        .filter { it.sourceId == sourceId && it.importKey == null }
+        .map { ExistingMatch.OfTransaction(it) } +
+        transfers.filter { it.fromSourceId == sourceId && it.fromImportKey == null }
+            .map { ExistingMatch.OfTransfer(it, isFromSide = true) } +
+        transfers.filter { it.toSourceId == sourceId && it.toImportKey == null }
+            .map { ExistingMatch.OfTransfer(it, isFromSide = false) }
+
+    // Every possible pair, closest dates first, so each row and entry is used once.
+    val pairs = rows.withIndex().flatMap { (index, row) ->
+        candidates.filter { it.fits(row) }.map { Triple(index, it, abs(ChronoUnit.DAYS.between(row.date, it.date))) }
+    }.sortedWith(compareBy({ it.third }, { it.first }))
+
+    val matches = mutableMapOf<Int, ExistingMatch>()
+    val usedEntries = mutableSetOf<Any>()
+    for ((index, match, _) in pairs) {
+        val entry = match.entryIdentity()
+        if (index in matches || entry in usedEntries) continue
+        matches[index] = match
+        usedEntries.add(entry)
+    }
+    return matches
+}
+
+private fun ExistingMatch.fits(row: StatementRow): Boolean {
+    if (abs(ChronoUnit.DAYS.between(row.date, date)) > MATCH_DAYS) return false
+    val magnitude = abs(row.amountMinor)
+    return when (this) {
+        is ExistingMatch.OfTransaction -> {
+            val expectedType = if (row.amountMinor < 0) TransactionType.EXPENSE else TransactionType.INCOME
+            transaction.type == expectedType && transaction.amountMinor == magnitude &&
+                transaction.currencyCode == row.currencyCode
+        }
+        is ExistingMatch.OfTransfer -> if (isFromSide) {
+            row.amountMinor < 0 && transfer.sentAmountMinor == magnitude && transfer.sentCurrencyCode == row.currencyCode
+        } else {
+            row.amountMinor > 0 && transfer.receivedAmountMinor == magnitude &&
+                transfer.receivedCurrencyCode == row.currencyCode
+        }
+    }
+}
+
+/** A transfer can be matched once from each side, so its side is part of its identity. */
+private fun ExistingMatch.entryIdentity(): Any = when (this) {
+    is ExistingMatch.OfTransaction -> "t" to transaction.id
+    is ExistingMatch.OfTransfer -> Triple("x", transfer.id, isFromSide)
+}
+
+/** Why a preview can't be saved yet. */
+sealed interface ImportProblem {
+    val row: StatementRow
+
+    data class MissingCategory(override val row: StatementRow) : ImportProblem
+    data class MissingOtherSource(override val row: StatementRow) : ImportProblem
+
+    /** Transferring to the source being imported would be a transfer to itself. */
+    data class SameSource(override val row: StatementRow) : ImportProblem
+    data class CurrencyNotOnList(override val row: StatementRow) : ImportProblem
+}
+
+sealed interface BatchResult {
+    data class Ready(val batch: ImportBatch) : BatchResult
+    data class Problems(val problems: List<ImportProblem>) : BatchResult
+}
+
+/**
+ * Turns the checked preview into what gets saved. Rows linked to an entry give it their key;
+ * other rows become transactions or transfers of [sourceId], unless skipped. [rules] are saved too.
+ */
+fun buildImportBatch(
+    sourceId: Long,
+    rows: List<PreviewRow>,
+    currencyCodes: Set<String>,
+    rules: List<Pair<String, PayeeRuleTarget>> = emptyList(),
+): BatchResult {
+    val problems = mutableListOf<ImportProblem>()
+    val transactions = mutableListOf<ImportedTransaction>()
+    val transfers = mutableListOf<ImportedTransfer>()
+    val transactionKeys = mutableMapOf<Long, String>()
+    val transferKeys = mutableMapOf<Long, Pair<String?, String?>>()
+
+    for (preview in rows) {
+        val row = preview.row
+        val match = preview.match
+        if (match != null && preview.useMatch) {
+            when (match) {
+                is ExistingMatch.OfTransaction -> transactionKeys[match.transaction.id] = row.importKey
+                is ExistingMatch.OfTransfer -> transferKeys[match.transfer.id] =
+                    if (match.isFromSide) row.importKey to null else null to row.importKey
+            }
+            continue
+        }
+        val decision = preview.decision
+        if (decision != ImportDecision.Skip && row.currencyCode !in currencyCodes) {
+            problems.add(ImportProblem.CurrencyNotOnList(row))
+            continue
+        }
+        val magnitude = abs(row.amountMinor)
+        when (decision) {
+            ImportDecision.Skip -> Unit
+            is ImportDecision.Expense, is ImportDecision.Income -> {
+                val categoryId = (decision as? ImportDecision.Expense)?.categoryId
+                    ?: (decision as? ImportDecision.Income)?.categoryId
+                if (categoryId == null) {
+                    problems.add(ImportProblem.MissingCategory(row))
+                } else {
+                    val input = TransactionInput(
+                        title = row.title(),
+                        amountMinor = magnitude,
+                        currencyCode = row.currencyCode,
+                        date = row.date,
+                        sourceId = sourceId,
+                        categoryId = categoryId,
+                        groupId = null,
+                    )
+                    transactions.add(ImportedTransaction(input, row.importKey))
+                }
+            }
+            is ImportDecision.Transfer -> {
+                val other = decision.otherSourceId
+                when {
+                    other == null -> problems.add(ImportProblem.MissingOtherSource(row))
+                    other == sourceId -> problems.add(ImportProblem.SameSource(row))
+                    else -> {
+                        val isOut = row.amountMinor < 0
+                        val input = TransferInput(
+                            title = null,
+                            date = row.date,
+                            fromSourceId = if (isOut) sourceId else other,
+                            sentAmountMinor = magnitude,
+                            sentCurrencyCode = row.currencyCode,
+                            toSourceId = if (isOut) other else sourceId,
+                            receivedAmountMinor = magnitude,
+                            receivedCurrencyCode = row.currencyCode,
+                        )
+                        transfers.add(
+                            ImportedTransfer(
+                                input,
+                                fromImportKey = row.importKey.takeIf { isOut },
+                                toImportKey = row.importKey.takeUnless { isOut },
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (problems.isNotEmpty()) return BatchResult.Problems(problems)
+    return BatchResult.Ready(
+        ImportBatch(
+            transactions = transactions,
+            transfers = transfers,
+            existingEntryKeys = ExistingEntryKeys(transactionKeys, transferKeys),
+            rules = rules,
+        ),
+    )
+}
+
+/** A transaction needs a title; the payee is the most recognisable one. */
+private fun StatementRow.title(): String = payee.ifBlank { description }.ifBlank { importKey.substringBefore(':') }
+
+private val DIGITS = Regex("""\d""")
+private val NON_LETTERS = Regex("""[^\p{L}]""")
+
+/**
+ * Proposes a rule keyword for [payee]: its first three words without numbers, in upper case, so
+ * "JMP S.A. BIEDRONKA 730 RADOM" gives "JMP S.A. BIEDRONKA". The user can edit it.
+ */
+fun suggestKeyword(payee: String): String {
+    val words = payee.uppercase().split(' ').filter { it.isNotBlank() }
+    val withoutNumbers = words.filterNot { DIGITS.containsMatchIn(it) }
+    if (withoutNumbers.isNotEmpty()) return withoutNumbers.take(3).joinToString(" ")
+    // Payees like "Revolut**9475*" are a single word with a number in it.
+    return words.firstOrNull()?.replace(NON_LETTERS, "").orEmpty()
+}

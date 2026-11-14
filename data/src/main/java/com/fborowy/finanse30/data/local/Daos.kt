@@ -55,7 +55,7 @@ internal interface TransactionDao {
         """
         SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
                t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName,
-               t.groupId, g.name AS groupName
+               t.groupId, g.name AS groupName, t.importKey
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
@@ -70,7 +70,7 @@ internal interface TransactionDao {
         """
         SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
                t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName,
-               t.groupId, g.name AS groupName
+               t.groupId, g.name AS groupName, t.importKey
         FROM transactions t
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
@@ -108,7 +108,8 @@ internal interface TransferDao {
         """
         SELECT t.id, t.title, t.epochDay,
                t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
-               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode
+               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
+               t.fromImportKey, t.toImportKey
         FROM transfers t
         INNER JOIN sources f ON f.id = t.fromSourceId
         INNER JOIN sources d ON d.id = t.toSourceId
@@ -122,7 +123,8 @@ internal interface TransferDao {
         """
         SELECT t.id, t.title, t.epochDay,
                t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
-               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode
+               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
+               t.fromImportKey, t.toImportKey
         FROM transfers t
         INNER JOIN sources f ON f.id = t.fromSourceId
         INNER JOIN sources d ON d.id = t.toSourceId

@@ -28,6 +28,8 @@ data class Transaction(
     val categoryName: String,
     val groupId: Long?,
     val groupName: String?,
+    /** Set when the transaction came from, or was matched to, a bank statement row. */
+    val importKey: String? = null,
 )
 
 /**
@@ -61,6 +63,9 @@ data class Transfer(
     val toSourceName: String,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
+    /** Set when the transfer came from, or was matched to, each account's statement row. */
+    val fromImportKey: String? = null,
+    val toImportKey: String? = null,
 )
 
 /** The values needed to create or update a transfer. */
