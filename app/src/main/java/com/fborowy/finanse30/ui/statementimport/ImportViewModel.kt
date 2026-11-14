@@ -2,7 +2,10 @@ package com.fborowy.finanse30.ui.statementimport
 
 import android.content.Context
 import android.net.Uri
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Category
@@ -11,19 +14,31 @@ import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.statement.BUILT_IN_PROFILES
 import com.fborowy.finanse30.domain.statement.BatchResult
+import com.fborowy.finanse30.domain.statement.CUSTOM_PROFILE_PREFIX
+import com.fborowy.finanse30.domain.statement.ColumnMapping
 import com.fborowy.finanse30.domain.statement.ImportDecision
 import com.fborowy.finanse30.domain.statement.ImportProblem
+import com.fborowy.finanse30.domain.statement.MappingCheck
 import com.fborowy.finanse30.domain.statement.PreviewRow
+import com.fborowy.finanse30.domain.statement.RawTable
 import com.fborowy.finanse30.domain.statement.StatementReadResult
 import com.fborowy.finanse30.domain.statement.StatementRow
+import com.fborowy.finanse30.domain.statement.Table
+import com.fborowy.finanse30.domain.statement.checkMapping
+import com.fborowy.finanse30.domain.statement.detectHeaderIndex
+import com.fborowy.finanse30.domain.statement.guessMapping
 import com.fborowy.finanse30.domain.statement.readStatement
+import com.fborowy.finanse30.domain.statement.readTable
 import com.fborowy.finanse30.domain.statement.suggestKeyword
 import com.fborowy.finanse30.domain.usecase.PrepareImportUseCase
 import com.fborowy.finanse30.domain.usecase.SaveImportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,7 +54,24 @@ import kotlinx.coroutines.withContext
 /** Bank exports are small; anything bigger isn't a statement and could exhaust memory. */
 private const val MAX_FILE_BYTES = 10 * 1024 * 1024
 
-enum class ImportStage { CHOOSING_FILE, READING, UNREADABLE, UNKNOWN_BANK, CHOOSING_SOURCE, PREVIEW }
+/** How many rows at the top of a file are offered as the header. */
+private const val HEADER_CHOICES = 30
+
+enum class ImportStage { CHOOSING_FILE, READING, UNREADABLE, MATCHING_COLUMNS, CHOOSING_SOURCE, PREVIEW }
+
+/**
+ * Matching the columns of a bank without a profile. [headerChoices] are rows that could be the
+ * header; [check] shows what [mapping] reads, and is null until the mapping is complete.
+ */
+data class ColumnMatchingState(
+    val source: RawTable,
+    val headerIndex: Int,
+    val headerChoices: List<Int>,
+    val table: Table,
+    val mapping: ColumnMapping,
+    val check: MappingCheck?,
+    val isSaving: Boolean = false,
+)
 
 /**
  * One row of the preview with what the user chose for it. [remember] saves a rule with the row's
@@ -64,6 +96,9 @@ data class ImportUiState(
     val currencies: Set<String> = emptySet(),
     val isSaving: Boolean = false,
     val importedCount: Int? = null,
+    val matching: ColumnMatchingState? = null,
+    /** True when a profile the user made read nothing, so its columns may be matched wrongly. */
+    val canMatchAgain: Boolean = false,
 ) {
     val problemCount: Int get() = rows.count { it.problem != null }
 }
@@ -74,6 +109,7 @@ class ImportViewModel @Inject constructor(
     private val sourceRepository: SourceRepository,
     categoryRepository: CategoryRepository,
     private val currencyRepository: CurrencyRepository,
+    private val importRepository: ImportRepository,
     private val prepareImport: PrepareImportUseCase,
     private val saveImport: SaveImportUseCase,
 ) : ViewModel() {
@@ -88,12 +124,19 @@ class ImportViewModel @Inject constructor(
         val rows: List<ImportRowState> = emptyList(),
         val isSaving: Boolean = false,
         val importedCount: Int? = null,
+        val matching: ColumnMatchingState? = null,
+        val source: RawTable? = null,
+        val canMatchAgain: Boolean = false,
     )
 
     private val session = MutableStateFlow(Session())
 
     /** Rule keywords per row, held as Compose state because the user types them. */
     val keywords = mutableStateMapOf<Int, String>()
+
+    /** The bank name typed while matching columns. */
+    var matchingBankName by mutableStateOf("")
+        private set
 
     val uiState: StateFlow<ImportUiState> = combine(
         session,
@@ -115,35 +158,110 @@ class ImportViewModel @Inject constructor(
             currencies = currencies.toSet(),
             isSaving = session.isSaving,
             importedCount = session.importedCount,
+            matching = session.matching,
+            canMatchAgain = session.canMatchAgain,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
 
     fun onFileChosen(uri: Uri) {
         session.value = Session(stage = ImportStage.READING)
         viewModelScope.launch {
+            val profiles = BUILT_IN_PROFILES + importRepository.getSavedProfiles()
             val result = withContext(Dispatchers.IO) {
                 val bytes = runCatching {
                     context.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_FILE_BYTES + 1) }
                 }.getOrNull()
-                if (bytes == null || bytes.size > MAX_FILE_BYTES) StatementReadResult.Unreadable else readStatement(bytes)
+                if (bytes == null || bytes.size > MAX_FILE_BYTES) {
+                    StatementReadResult.Unreadable
+                } else {
+                    readStatement(bytes, profiles)
+                }
             }
             when (result) {
                 StatementReadResult.Unreadable -> session.value = Session(stage = ImportStage.UNREADABLE)
-                is StatementReadResult.UnknownTable -> session.value = Session(stage = ImportStage.UNKNOWN_BANK)
-                is StatementReadResult.Read -> {
-                    session.value = Session(
-                        stage = ImportStage.CHOOSING_SOURCE,
-                        bankName = result.bankName,
-                        statementRows = result.rows,
-                        skippedCount = result.skippedCount,
-                    )
-                    // A source named like the bank, such as "ING" or "mBank osobiste", is most likely it.
-                    sourceRepository.observeSources().first()
-                        .firstOrNull { it.name.contains(result.bankName, ignoreCase = true) }
-                        ?.let(::onSourceChange)
-                }
+                is StatementReadResult.UnknownTable -> startMatching(result.source, result.headerIndex, bankName = "")
+                is StatementReadResult.Read -> showStatement(result)
             }
         }
+    }
+
+    /** Offered when a profile the user made reads nothing from a file with its header. */
+    fun matchColumnsAgain() {
+        val current = session.value
+        val source = current.source ?: return
+        startMatching(source, detectHeaderIndex(source), bankName = current.bankName)
+    }
+
+    fun onMatchingBankNameChange(name: String) {
+        matchingBankName = name
+    }
+
+    /** Uses another row as the header, and guesses the columns again from it. */
+    fun onHeaderRowChange(index: Int) {
+        val matching = session.value.matching ?: return
+        val table = matching.source.withHeaderAt(index)
+        val mapping = guessMapping(table)
+        updateMatching { it.copy(headerIndex = index, table = table, mapping = mapping, check = checkMapping(table, mapping)) }
+    }
+
+    fun onMappingChange(mapping: ColumnMapping) = updateMatching {
+        it.copy(mapping = mapping, check = checkMapping(it.table, mapping))
+    }
+
+    /** Saves the profile and goes on to the import with the file read by it. */
+    fun confirmMatching() {
+        val matching = session.value.matching ?: return
+        val bankName = matchingBankName.trim()
+        if (bankName.isEmpty() || matching.isSaving || (matching.check?.readCount ?: 0) == 0) return
+        val profile = matching.mapping.toProfile(
+            id = CUSTOM_PROFILE_PREFIX + UUID.randomUUID(),
+            bankName = bankName,
+            header = matching.table.header,
+        ) ?: return
+        updateMatching { it.copy(isSaving = true) }
+        viewModelScope.launch {
+            val saved = importRepository.saveProfile(profile)
+            showStatement(readTable(matching.table, saved).copy(source = matching.source))
+        }
+    }
+
+    private fun startMatching(source: RawTable, headerIndex: Int, bankName: String) {
+        val table = source.withHeaderAt(headerIndex)
+        val mapping = guessMapping(table)
+        matchingBankName = bankName
+        session.value = Session(
+            stage = ImportStage.MATCHING_COLUMNS,
+            matching = ColumnMatchingState(
+                source = source,
+                headerIndex = headerIndex,
+                headerChoices = source.rows.take(HEADER_CHOICES).indices.filter { index ->
+                    source.rows[index].count { it.isNotBlank() } >= 2
+                },
+                table = table,
+                mapping = mapping,
+                check = checkMapping(table, mapping),
+            ),
+        )
+    }
+
+    private suspend fun showStatement(result: StatementReadResult.Read) {
+        session.value = Session(
+            stage = ImportStage.CHOOSING_SOURCE,
+            bankName = result.bankName,
+            statementRows = result.rows,
+            skippedCount = result.skippedCount,
+            source = result.source,
+            canMatchAgain = result.rows.isEmpty() && result.source != null &&
+                result.profileId.orEmpty().startsWith(CUSTOM_PROFILE_PREFIX),
+        )
+        // A source named like the bank, such as "ING" or "mBank osobiste", is most likely it.
+        sourceRepository.observeSources().first()
+            .firstOrNull { it.name.contains(result.bankName, ignoreCase = true) }
+            ?.let(::onSourceChange)
+    }
+
+    private fun updateMatching(change: (ColumnMatchingState) -> ColumnMatchingState) = session.update { state ->
+        state.copy(matching = state.matching?.let(change))
     }
 
     /** Builds the preview for [source]; choosing another source starts the choices again. */

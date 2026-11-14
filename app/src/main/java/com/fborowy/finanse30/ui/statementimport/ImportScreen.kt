@@ -20,6 +20,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -98,7 +99,17 @@ fun ImportScreen(
             when (state.stage) {
                 ImportStage.CHOOSING_FILE, ImportStage.READING -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 ImportStage.UNREADABLE -> Message(R.string.import_unreadable) { picker.launch(arrayOf("*/*")) }
-                ImportStage.UNKNOWN_BANK -> Message(R.string.import_unknown_bank) { picker.launch(arrayOf("*/*")) }
+                ImportStage.MATCHING_COLUMNS -> state.matching?.let { matching ->
+                    ColumnMatchingContent(
+                        matching = matching,
+                        bankName = viewModel.matchingBankName,
+                        currencies = state.currencies.toList(),
+                        onBankNameChange = viewModel::onMatchingBankNameChange,
+                        onHeaderRowChange = viewModel::onHeaderRowChange,
+                        onMappingChange = viewModel::onMappingChange,
+                        onConfirm = viewModel::confirmMatching,
+                    )
+                }
                 ImportStage.CHOOSING_SOURCE, ImportStage.PREVIEW -> Preview(state, viewModel)
             }
         }
@@ -128,6 +139,12 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.import_recognised, state.bankName), style = MaterialTheme.typography.titleMedium)
                 if (state.skippedCount > 0) Text(stringResource(R.string.import_skipped, state.skippedCount))
+                if (state.canMatchAgain) {
+                    Text(stringResource(R.string.import_nothing_read), color = MaterialTheme.colorScheme.error)
+                    OutlinedButton(onClick = viewModel::matchColumnsAgain) {
+                        Text(stringResource(R.string.import_match_again))
+                    }
+                }
                 SelectionField(
                     label = stringResource(R.string.field_import_source),
                     options = state.sources,

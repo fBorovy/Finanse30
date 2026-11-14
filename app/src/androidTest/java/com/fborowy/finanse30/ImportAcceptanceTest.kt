@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
@@ -50,7 +52,7 @@ class ImportAcceptanceTest {
     @Test
     fun aStatementIsImportedOnceAndACategoryChosenOnceCoversTheSamePayee() {
         val account = "ING ${Random.nextInt(1000, 10000)}"
-        val shop = "Sklep ${Random.nextInt(1000, 10000)}"
+        val shop = uniquePayee()
         addSource(account)
         answerFilePickerWith(statementFile(shop))
 
@@ -61,10 +63,7 @@ class ImportAcceptanceTest {
         waitUntilCount(hasText(shop), 2)
 
         composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
-        waitUntilExists(hasText(GROCERY))
-        composeRule.onNodeWithText(GROCERY).performClick()
-        // The menu is a popup window; a tap while it closes can't reach the screen behind it.
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+        chooseFromMenu(GROCERY)
         composeRule.onNodeWithText(string(R.string.import_save)).performClick()
 
         // Both rows were saved with the category chosen for the first one.
@@ -76,6 +75,53 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
 
         repeat(2) { deleteTransaction(shop) }
+    }
+
+    @Test
+    fun anUnknownBanksColumnsAreMatchedOnceAndRecognisedNextTime() {
+        val bank = "Testowy ${Random.nextInt(1000, 10000)}"
+        val shop = uniquePayee()
+        addSource(bank)
+        answerFilePickerWith(unknownBankFile(shop))
+
+        openImport()
+        waitUntilExists(hasText(string(R.string.match_intro)))
+        // The columns are guessed, so the two rows are already read correctly.
+        waitUntilExists(hasText(string(R.string.match_check, 2, 0)))
+        composeRule.onNodeWithText(string(R.string.match_bank_name)).performTextInput(bank)
+        composeRule.onNodeWithText(string(R.string.match_confirm)).performScrollTo().performClick()
+
+        waitUntilExists(hasText(string(R.string.import_recognised, bank)))
+        waitUntilCount(hasText(shop), 2)
+        composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
+        chooseFromMenu(GROCERY)
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+        waitUntilCount(hasText(shop) and hasText("$GROCERY · $bank ·", substring = true), 2)
+
+        // The saved profile recognises the bank, so no matching is asked for.
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, bank)))
+        waitUntilExists(hasText(string(R.string.import_already_imported, 2)))
+        composeRule.onNodeWithText(string(R.string.match_intro)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        repeat(2) { deleteTransaction(shop) }
+    }
+
+    /**
+     * Two payments at [shop] today from a made-up bank: lines about the account first, then money
+     * in and money out in separate columns.
+     */
+    private fun unknownBankFile(shop: String): File {
+        val today = LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        val text = """
+            #Klient;JAN PRZYKŁADOWY;
+            #Za okres:;01.01.2026;31.12.2026;
+            Data operacji;Kontrahent;Tytuł;Uznania;Obciążenia;Waluta
+            $today;$shop;Zakupy;;12,50;PLN
+            $today;$shop;Zakupy;;7,25;PLN
+        """.trimIndent()
+        return File(composeRule.activity.cacheDir, "unknown-bank.csv").apply { writeText(text) }
     }
 
     /** Two card payments at [shop] today, laid out like ING's MT940 export. */
@@ -106,6 +152,20 @@ class ImportAcceptanceTest {
             .respondWith(ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(file))))
     }
 
+    /**
+     * A payee no rule from an earlier run can match. Rule keywords leave out words with numbers,
+     * so the unique part is made of letters.
+     */
+    private fun uniquePayee() = "Kawiarnia " + (1..6).map { ('A'..'Z').random() }.joinToString("")
+
+    /** Picks [item] in the open dropdown, then waits for the popup to close so later taps reach the screen. */
+    private fun chooseFromMenu(item: String) {
+        val inMenu = hasText(item) and hasAnyAncestor(isPopup())
+        waitUntilExists(inMenu)
+        composeRule.onNode(inMenu).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+    }
+
     private fun openImport() {
         composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
         composeRule.onNodeWithText(string(R.string.import_title)).performClick()
@@ -116,6 +176,8 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.sources_title)).performClick()
         composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        // A keyboard left open can cover the menus opened later.
+        Espresso.closeSoftKeyboard()
         waitUntilExists(hasText(name) and hasSetTextAction().not())
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         waitUntilExists(hasText(string(R.string.transactions_title)))

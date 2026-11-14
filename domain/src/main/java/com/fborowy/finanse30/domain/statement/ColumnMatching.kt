@@ -134,3 +134,6 @@ fun checkMapping(table: Table, mapping: ColumnMapping): MappingCheck? {
         unreadableCount = result.skippedCount,
     )
 }
+
+/** Ids of profiles the user made start with this, so they can be told from built-in ones. */
+const val CUSTOM_PROFILE_PREFIX = "custom-"

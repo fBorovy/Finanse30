@@ -41,6 +41,8 @@ sealed interface StatementReadResult {
         val skippedCount: Int,
         /** The file's table, for matching its columns again; null for MT940. */
         val source: RawTable? = null,
+        /** The profile that read a table; null for MT940. */
+        val profileId: String? = null,
     ) : StatementReadResult
 
     /**

@@ -135,7 +135,12 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
         if (row == null) skipped++
         row
     }
-    return StatementReadResult.Read(bankName = profile.bankName, rows = rows.withUniqueKeys(), skippedCount = skipped)
+    return StatementReadResult.Read(
+        bankName = profile.bankName,
+        rows = rows.withUniqueKeys(),
+        skippedCount = skipped,
+        profileId = profile.id,
+    )
 }
 
 private fun readRow(profile: TableProfile, cell: (String?) -> String): StatementRow? {
