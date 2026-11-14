@@ -119,6 +119,58 @@ class TransactionAcceptanceTest {
         deleteTransaction(title)
     }
 
+    @Test
+    fun expensesInANewGroupShowAsOneRowThatExpandsToShowThem() {
+        val group = "Grupa ${UUID.randomUUID()}"
+        val first = uniqueTitle()
+        val second = uniqueTitle()
+
+        openNewTransactionForm()
+        enterText(R.string.field_title, first)
+        enterText(R.string.field_amount, "10")
+        chooseCategory(GROCERY)
+        openGroupMenu()
+        composeRule.onNodeWithText(string(R.string.group_new)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_name)).performTextInput(group)
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        // The group is saved off the main thread; the dialog closes once it's selected.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasText(string(R.string.group_name))).fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText(group).assertExists()
+        tapSave()
+
+        openNewTransactionForm()
+        enterText(R.string.field_title, second)
+        enterText(R.string.field_amount, "20")
+        chooseCategory(GROCERY)
+        openGroupMenu()
+        waitUntilExists(hasText(group))
+        composeRule.onNodeWithText(group).performClick()
+        tapSave()
+
+        val groupRow = hasText(group) and
+            hasText(groupCount(2), substring = true) and
+            hasText(string(R.string.amount_expense, "30,00", "zł"))
+        waitUntilExists(groupRow)
+        composeRule.onNodeWithText(first).assertDoesNotExist()
+        composeRule.onNodeWithText(second).assertDoesNotExist()
+
+        composeRule.onNode(groupRow).performClick()
+        waitUntilExists(hasText(first))
+        waitUntilExists(hasText(second))
+
+        deleteTransaction(first)
+        deleteTransaction(second)
+    }
+
+    private fun openGroupMenu() {
+        composeRule.onNodeWithText(string(R.string.field_group)).performScrollTo().performClick()
+    }
+
+    private fun groupCount(count: Int): String =
+        composeRule.activity.resources.getQuantityString(R.plurals.transaction_count, count, count)
+
     private fun monthLabel(month: YearMonth): String {
         val name = composeRule.activity.resources.getStringArray(R.array.months)[month.monthValue - 1]
         return string(R.string.period_month, name, month.year)

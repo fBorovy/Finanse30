@@ -8,12 +8,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
+import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
+import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +29,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -45,6 +50,10 @@ data class TransactionFormUiState(
     val selectedSource: Source? = null,
     val categories: List<Category> = emptyList(),
     val selectedCategory: Category? = null,
+    val groups: List<TransactionGroup> = emptyList(),
+    val selectedGroup: TransactionGroup? = null,
+    val isCreatingGroup: Boolean = false,
+    val newGroupError: AddNameResult? = null,
     val error: SaveTransactionResult? = null,
     val isFinished: Boolean = false,
 )
@@ -57,7 +66,9 @@ class TransactionFormViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     currencyRepository: CurrencyRepository,
     private val transactionRepository: TransactionRepository,
+    groupRepository: GroupRepository,
     private val saveTransaction: SaveTransactionUseCase,
+    private val addGroup: AddGroupUseCase,
 ) : ViewModel() {
 
     private data class Form(
@@ -69,6 +80,8 @@ class TransactionFormViewModel @Inject constructor(
         val categoryId: Long? = null,
         // Kept so that editing a transaction doesn't take it out of its group.
         val groupId: Long? = null,
+        val isCreatingGroup: Boolean = false,
+        val newGroupError: AddNameResult? = null,
         val error: SaveTransactionResult? = null,
         val isBusy: Boolean = false,
         val isFinished: Boolean = false,
@@ -84,6 +97,11 @@ class TransactionFormViewModel @Inject constructor(
     var amount by mutableStateOf("")
         private set
 
+    var newGroupName by mutableStateOf("")
+        private set
+
+    private val groups = groupRepository.observeGroups()
+
     private val categories = form
         .map { it.type }
         .distinctUntilChanged()
@@ -94,7 +112,8 @@ class TransactionFormViewModel @Inject constructor(
         sourceRepository.observeSources(),
         categories,
         currencyRepository.observeCurrencyCodes(),
-    ) { form, sources, categories, currencies ->
+        groups,
+    ) { form, sources, categories, currencies, groups ->
         // The two type flows can briefly disagree after a switch, so keep only matching rows.
         val matchingCategories = categories.filter { it.type == form.type }
         TransactionFormUiState(
@@ -110,6 +129,10 @@ class TransactionFormViewModel @Inject constructor(
             selectedSource = sources.firstOrNull { it.id == form.sourceId } ?: sources.firstOrNull(),
             categories = matchingCategories,
             selectedCategory = matchingCategories.firstOrNull { it.id == form.categoryId },
+            groups = groups,
+            selectedGroup = groups.firstOrNull { it.id == form.groupId },
+            isCreatingGroup = form.isCreatingGroup,
+            newGroupError = form.newGroupError,
             error = form.error,
             isFinished = form.isFinished,
         )
@@ -177,6 +200,39 @@ class TransactionFormViewModel @Inject constructor(
 
     fun onCategoryChange(category: Category) {
         form.update { it.copy(categoryId = category.id, error = null) }
+    }
+
+    /** [group] is null for no group. */
+    fun onGroupChange(group: TransactionGroup?) {
+        form.update { it.copy(groupId = group?.id) }
+    }
+
+    fun startNewGroup() {
+        newGroupName = ""
+        form.update { it.copy(isCreatingGroup = true, newGroupError = null) }
+    }
+
+    fun onNewGroupNameChange(value: String) {
+        newGroupName = value
+        form.update { it.copy(newGroupError = null) }
+    }
+
+    fun cancelNewGroup() {
+        form.update { it.copy(isCreatingGroup = false, newGroupError = null) }
+    }
+
+    /** Adds the group and selects it for this transaction. */
+    fun createGroup() {
+        viewModelScope.launch {
+            val name = newGroupName.trim()
+            when (val result = addGroup(name)) {
+                AddNameResult.ADDED -> {
+                    val created = groups.first().first { it.name.equals(name, ignoreCase = true) }
+                    form.update { it.copy(groupId = created.id, isCreatingGroup = false, newGroupError = null) }
+                }
+                else -> form.update { it.copy(newGroupError = result) }
+            }
+        }
     }
 
     fun save() {

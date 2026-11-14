@@ -201,7 +201,7 @@ fun DateField(
     }
 }
 
-/** A list of names with a form for adding a new one. Used for sources and categories. */
+/** A list of names with a form for adding a new one. Used for sources, categories and groups. */
 @Composable
 fun NameListContent(
     names: List<String>,

@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.model.TransactionGroup
+import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
@@ -60,6 +62,16 @@ fun TransactionFormScreen(
                 viewModel.delete()
             },
             onDismiss = { isConfirmingDelete = false },
+        )
+    }
+
+    if (state.isCreatingGroup) {
+        NewGroupDialog(
+            name = viewModel.newGroupName,
+            error = state.newGroupError,
+            onNameChange = viewModel::onNewGroupNameChange,
+            onConfirm = viewModel::createGroup,
+            onDismiss = viewModel::cancelNewGroup,
         )
     }
 
@@ -148,6 +160,14 @@ fun TransactionFormScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            GroupField(
+                groups = state.groups,
+                selected = state.selectedGroup,
+                onSelect = viewModel::onGroupChange,
+                onNewGroup = viewModel::startNewGroup,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
             errorMessage(state.error)?.let { message ->
                 Text(
                     text = stringResource(message),
@@ -165,6 +185,81 @@ fun TransactionFormScreen(
             }
         }
     }
+}
+
+/** What the group field offers: no group, an existing group, or making a new one. */
+private sealed interface GroupChoice {
+    data object None : GroupChoice
+    data class Existing(val group: TransactionGroup) : GroupChoice
+    data object New : GroupChoice
+}
+
+@Composable
+private fun GroupField(
+    groups: List<TransactionGroup>,
+    selected: TransactionGroup?,
+    onSelect: (TransactionGroup?) -> Unit,
+    onNewGroup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val noGroup = stringResource(R.string.group_none)
+    val newGroup = stringResource(R.string.group_new)
+    SelectionField(
+        label = stringResource(R.string.field_group),
+        options = listOf(GroupChoice.None) + groups.map(GroupChoice::Existing) + GroupChoice.New,
+        selected = selected?.let(GroupChoice::Existing) ?: GroupChoice.None,
+        optionLabel = {
+            when (it) {
+                GroupChoice.None -> noGroup
+                is GroupChoice.Existing -> it.group.name
+                GroupChoice.New -> newGroup
+            }
+        },
+        onSelect = {
+            when (it) {
+                GroupChoice.None -> onSelect(null)
+                is GroupChoice.Existing -> onSelect(it.group)
+                GroupChoice.New -> onNewGroup()
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+@Composable
+private fun NewGroupDialog(
+    name: String,
+    error: AddNameResult?,
+    onNameChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val errorText = when (error) {
+        AddNameResult.BLANK_NAME -> stringResource(R.string.error_name_blank)
+        AddNameResult.ALREADY_EXISTS -> stringResource(R.string.error_name_exists)
+        AddNameResult.ADDED, null -> null
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.groups_new)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = onNameChange,
+                singleLine = true,
+                label = { Text(stringResource(R.string.group_name)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                isError = errorText != null,
+                supportingText = errorText?.let { { Text(it) } },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_add)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable

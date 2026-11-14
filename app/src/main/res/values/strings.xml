@@ -79,6 +79,7 @@
     <string name="field_date">Data</string>
     <string name="field_source">Źródło</string>
     <string name="field_category">Kategoria</string>
+    <string name="field_group">Grupa</string>
     <string name="action_save">Zapisz</string>
     <string name="action_add">Dodaj</string>
     <string name="action_back">Wstecz</string>
@@ -95,6 +96,11 @@
     <string name="currencies_title">Waluty</string>
     <string name="currencies_add">Dodaj walutę</string>
     <string name="currencies_search">Szukaj waluty</string>
+    <string name="groups_title">Grupy</string>
+    <string name="groups_new">Nowa grupa</string>
+    <string name="group_name">Nazwa grupy</string>
+    <string name="group_none">Brak</string>
+    <string name="group_new">Nowa grupa…</string>
 
     <string name="error_missing_title">Podaj tytuł</string>
     <string name="error_invalid_amount">Podaj poprawną kwotę, np. 12,50</string>
