@@ -22,8 +22,14 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
+import com.fborowy.finanse30.domain.usecase.RenameCategoryUseCase
 import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.NameDialog
+import com.fborowy.finanse30.ui.components.NameDialogs
+import com.fborowy.finanse30.ui.components.NameEditor
 import com.fborowy.finanse30.ui.components.NameListContent
+import com.fborowy.finanse30.ui.components.NamedItem
+import com.fborowy.finanse30.ui.components.NamedItemOperations
 import com.fborowy.finanse30.ui.components.TransactionTypeSelector
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -38,15 +44,17 @@ import kotlinx.coroutines.launch
 
 data class CategoriesUiState(
     val type: TransactionType = TransactionType.EXPENSE,
-    val names: List<String> = emptyList(),
+    val items: List<NamedItem> = emptyList(),
     val error: AddNameResult? = null,
+    val dialog: NameDialog? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class CategoriesViewModel @Inject constructor(
-    repository: CategoryRepository,
+    private val repository: CategoryRepository,
     private val addCategory: AddCategoryUseCase,
+    private val renameCategory: RenameCategoryUseCase,
 ) : ViewModel() {
 
     private val type = MutableStateFlow(TransactionType.EXPENSE)
@@ -55,16 +63,30 @@ class CategoriesViewModel @Inject constructor(
     var newName by mutableStateOf("")
         private set
 
+    // The dialog covers the type selector, so the type can't change while an item is edited, and
+    // the listed items are all of that type: entries only move to a category of the same type.
+    val editor = NameEditor(
+        scope = viewModelScope,
+        items = { uiState.value.items },
+        operations = object : NamedItemOperations {
+            override suspend fun rename(id: Long, name: String) = renameCategory(id, name, type.value)
+            override suspend fun countUses(id: Long) = repository.countCategoryUses(id)
+            override suspend fun delete(id: Long, replacementId: Long?) = repository.deleteCategory(id, replacementId)
+        },
+    )
+
     val uiState: StateFlow<CategoriesUiState> = combine(
         type,
         type.flatMapLatest { repository.observeCategories(it) },
         error,
-    ) { type, categories, error ->
+        editor.dialog,
+    ) { type, categories, error, dialog ->
         // The two type flows can briefly disagree after a switch, so keep only matching rows.
         CategoriesUiState(
             type = type,
-            names = categories.filter { it.type == type }.map { it.name },
+            items = categories.filter { it.type == type }.map { NamedItem(it.id, it.name) },
             error = error,
+            dialog = dialog,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesUiState())
 
@@ -95,6 +117,8 @@ fun CategoriesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    NameDialogs(state.dialog, viewModel.editor)
+
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.categories_title), onBack) },
     ) { padding ->
@@ -108,12 +132,13 @@ fun CategoriesScreen(
         ) {
             TransactionTypeSelector(selected = state.type, onSelect = viewModel::onTypeChange)
             NameListContent(
-                names = state.names,
+                items = state.items,
                 newName = viewModel.newName,
                 newNameLabel = stringResource(R.string.categories_new),
                 error = state.error,
                 onNewNameChange = viewModel::onNewNameChange,
                 onAdd = viewModel::add,
+                onItemClick = viewModel.editor::open,
                 modifier = Modifier.weight(1f),
             )
         }

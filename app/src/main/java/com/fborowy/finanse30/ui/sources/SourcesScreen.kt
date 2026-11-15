@@ -19,8 +19,14 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
+import com.fborowy.finanse30.domain.usecase.RenameSourceUseCase
 import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.NameDialog
+import com.fborowy.finanse30.ui.components.NameDialogs
+import com.fborowy.finanse30.ui.components.NameEditor
 import com.fborowy.finanse30.ui.components.NameListContent
+import com.fborowy.finanse30.ui.components.NamedItem
+import com.fborowy.finanse30.ui.components.NamedItemOperations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,14 +37,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class SourcesUiState(
-    val names: List<String> = emptyList(),
+    val items: List<NamedItem> = emptyList(),
     val error: AddNameResult? = null,
+    val dialog: NameDialog? = null,
 )
 
 @HiltViewModel
 class SourcesViewModel @Inject constructor(
-    repository: SourceRepository,
+    private val repository: SourceRepository,
     private val addSource: AddSourceUseCase,
+    private val renameSource: RenameSourceUseCase,
 ) : ViewModel() {
 
     private val error = MutableStateFlow<AddNameResult?>(null)
@@ -46,11 +54,22 @@ class SourcesViewModel @Inject constructor(
     var newName by mutableStateOf("")
         private set
 
+    val editor = NameEditor(
+        scope = viewModelScope,
+        items = { uiState.value.items },
+        operations = object : NamedItemOperations {
+            override suspend fun rename(id: Long, name: String) = renameSource(id, name)
+            override suspend fun countUses(id: Long) = repository.countSourceUses(id)
+            override suspend fun delete(id: Long, replacementId: Long?) = repository.deleteSource(id, replacementId)
+        },
+    )
+
     val uiState: StateFlow<SourcesUiState> = combine(
         repository.observeSources(),
         error,
-    ) { sources, error ->
-        SourcesUiState(names = sources.map { it.name }, error = error)
+        editor.dialog,
+    ) { sources, error, dialog ->
+        SourcesUiState(items = sources.map { NamedItem(it.id, it.name) }, error = error, dialog = dialog)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SourcesUiState())
 
     fun onNewNameChange(value: String) {
@@ -74,16 +93,19 @@ fun SourcesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    NameDialogs(state.dialog, viewModel.editor)
+
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.sources_title), onBack) },
     ) { padding ->
         NameListContent(
-            names = state.names,
+            items = state.items,
             newName = viewModel.newName,
             newNameLabel = stringResource(R.string.sources_new),
             error = state.error,
             onNewNameChange = viewModel::onNewNameChange,
             onAdd = viewModel::add,
+            onItemClick = viewModel.editor::open,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)

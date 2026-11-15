@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.ui.components
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -224,12 +226,13 @@ fun DateField(
 /** A list of names with a form for adding a new one. Used for sources, categories and groups. */
 @Composable
 fun NameListContent(
-    names: List<String>,
+    items: List<NamedItem>,
     newName: String,
     newNameLabel: String,
     error: AddNameResult?,
     onNewNameChange: (String) -> Unit,
     onAdd: () -> Unit,
+    onItemClick: (NamedItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,8 +259,17 @@ fun NameListContent(
             }
         }
         LazyColumn(modifier = Modifier.weight(1f)) {
-            items(names, key = { it }) { name ->
-                ListItem(headlineContent = { Text(name) })
+            items(items, key = { it.id }) { item ->
+                ListItem(
+                    headlineContent = { Text(item.name) },
+                    trailingContent = {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.action_edit),
+                        )
+                    },
+                    modifier = Modifier.clickable { onItemClick(item) },
+                )
             }
         }
     }

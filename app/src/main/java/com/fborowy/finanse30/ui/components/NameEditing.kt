@@ -1,0 +1,254 @@
+package com.fborowy.finanse30.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.usecase.RenameResult
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/** A source, category or group as shown on its list screen. */
+data class NamedItem(val id: Long, val name: String)
+
+/** What the list screens of sources, categories and groups do when renaming and deleting. */
+interface NamedItemOperations {
+    suspend fun rename(id: Long, name: String): RenameResult
+    suspend fun countUses(id: Long): Int
+    suspend fun delete(id: Long, replacementId: Long?)
+
+    /** Whether entries can be left without a replacement, as transactions can leave a group. */
+    val canDeleteWithoutReplacement: Boolean get() = false
+}
+
+/** The dialog open on a list screen, for the item tapped. */
+sealed interface NameDialog {
+    val item: NamedItem
+
+    data class Edit(override val item: NamedItem, val isBlankError: Boolean = false) : NameDialog
+
+    data class ConfirmMerge(override val item: NamedItem, val into: NamedItem) : NameDialog
+
+    /**
+     * [useCount] entries use the item. With none, deleting just needs confirming. Otherwise they
+     * move to one of [options], or nowhere if [selectedId] is null, which only groups allow.
+     */
+    data class ConfirmDelete(
+        override val item: NamedItem,
+        val useCount: Int,
+        val options: List<NamedItem> = emptyList(),
+        val canChooseNone: Boolean = false,
+        val selectedId: Long? = null,
+    ) : NameDialog {
+        val canConfirm: Boolean get() = useCount == 0 || selectedId != null || canChooseNone
+    }
+}
+
+/**
+ * Renaming, merging and deleting on a list screen. Owned by its ViewModel; [items] gives the
+ * items currently listed, which deleted entries can move to.
+ */
+class NameEditor(
+    private val scope: CoroutineScope,
+    private val items: () -> List<NamedItem>,
+    private val operations: NamedItemOperations,
+) {
+    private val _dialog = MutableStateFlow<NameDialog?>(null)
+    val dialog: StateFlow<NameDialog?> = _dialog.asStateFlow()
+
+    var editedName by mutableStateOf("")
+        private set
+
+    fun open(item: NamedItem) {
+        editedName = item.name
+        _dialog.value = NameDialog.Edit(item)
+    }
+
+    fun onNameChange(value: String) {
+        editedName = value
+        (_dialog.value as? NameDialog.Edit)?.let { _dialog.value = it.copy(isBlankError = false) }
+    }
+
+    fun save() {
+        val edit = _dialog.value as? NameDialog.Edit ?: return
+        scope.launch {
+            _dialog.value = when (val result = operations.rename(edit.item.id, editedName)) {
+                RenameResult.Renamed -> null
+                RenameResult.BlankName -> edit.copy(isBlankError = true)
+                is RenameResult.NameTaken ->
+                    NameDialog.ConfirmMerge(edit.item, NamedItem(result.existingId, result.existingName))
+            }
+        }
+    }
+
+    fun confirmMerge() {
+        val merge = _dialog.value as? NameDialog.ConfirmMerge ?: return
+        _dialog.value = null
+        scope.launch { operations.delete(merge.item.id, replacementId = merge.into.id) }
+    }
+
+    fun startDelete() {
+        val item = _dialog.value?.item ?: return
+        scope.launch {
+            val uses = operations.countUses(item.id)
+            val options = items().filter { it.id != item.id }
+            _dialog.value = NameDialog.ConfirmDelete(
+                item = item,
+                useCount = uses,
+                options = options,
+                canChooseNone = operations.canDeleteWithoutReplacement,
+                // Without a "none" option, the first is chosen so that one tap is enough.
+                selectedId = if (operations.canDeleteWithoutReplacement) null else options.firstOrNull()?.id,
+            )
+        }
+    }
+
+    fun selectReplacement(id: Long?) {
+        val delete = _dialog.value as? NameDialog.ConfirmDelete ?: return
+        _dialog.value = delete.copy(selectedId = id)
+    }
+
+    fun confirmDelete() {
+        val delete = _dialog.value as? NameDialog.ConfirmDelete ?: return
+        if (!delete.canConfirm) return
+        _dialog.value = null
+        val replacementId = delete.selectedId.takeIf { delete.useCount > 0 }
+        scope.launch { operations.delete(delete.item.id, replacementId) }
+    }
+
+    fun dismiss() {
+        _dialog.value = null
+    }
+}
+
+/** Shows [dialog], if any, with [editor]'s actions. */
+@Composable
+fun NameDialogs(dialog: NameDialog?, editor: NameEditor) {
+    when (dialog) {
+        null -> Unit
+        is NameDialog.Edit -> EditNameDialog(dialog, editor)
+        is NameDialog.ConfirmMerge -> AlertDialog(
+            onDismissRequest = editor::dismiss,
+            title = { Text(stringResource(R.string.merge_title)) },
+            text = { Text(stringResource(R.string.merge_message, dialog.item.name, dialog.into.name)) },
+            confirmButton = {
+                TextButton(onClick = editor::confirmMerge) { Text(stringResource(R.string.action_merge)) }
+            },
+            dismissButton = {
+                TextButton(onClick = editor::dismiss) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+        is NameDialog.ConfirmDelete -> ConfirmDeleteDialog(dialog, editor)
+    }
+}
+
+@Composable
+private fun EditNameDialog(dialog: NameDialog.Edit, editor: NameEditor) {
+    AlertDialog(
+        onDismissRequest = editor::dismiss,
+        title = { Text(stringResource(R.string.name_edit_title)) },
+        text = {
+            OutlinedTextField(
+                value = editor.editedName,
+                onValueChange = editor::onNameChange,
+                singleLine = true,
+                label = { Text(stringResource(R.string.name_label)) },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                isError = dialog.isBlankError,
+                supportingText = if (dialog.isBlankError) {
+                    { Text(stringResource(R.string.error_name_blank)) }
+                } else {
+                    null
+                },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = editor::save) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = {
+            Row {
+                TextButton(onClick = editor::startDelete) {
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = editor::dismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun ConfirmDeleteDialog(dialog: NameDialog.ConfirmDelete, editor: NameEditor) {
+    AlertDialog(
+        onDismissRequest = editor::dismiss,
+        title = { Text(stringResource(R.string.delete_named_title, dialog.item.name)) },
+        text = {
+            when {
+                dialog.useCount == 0 -> Text(stringResource(R.string.delete_unused_message))
+                dialog.options.isEmpty() && !dialog.canChooseNone ->
+                    Text(stringResource(R.string.delete_no_replacement))
+                else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(pluralStringResource(R.plurals.delete_move_entries, dialog.useCount, dialog.useCount))
+                    val choices: List<Pair<Long?, String>> =
+                        (if (dialog.canChooseNone) listOf(null to stringResource(R.string.group_move_out)) else emptyList()) +
+                            dialog.options.map { it.id to it.name }
+                    LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
+                        items(choices, key = { it.first ?: -1L }) { (id, name) ->
+                            ReplacementRow(
+                                name = name,
+                                selected = dialog.selectedId == id,
+                                onSelect = { editor.selectReplacement(id) },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = editor::confirmDelete, enabled = dialog.canConfirm) {
+                Text(stringResource(R.string.action_delete))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = editor::dismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun ReplacementRow(name: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton),
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(name)
+    }
+}

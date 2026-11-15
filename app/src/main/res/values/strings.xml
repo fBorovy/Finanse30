@@ -183,4 +183,21 @@
     </plurals>
 
     <string name="error_name_exists">Ta nazwa już istnieje</string>
+
+    <string name="name_edit_title">Edytuj</string>
+    <string name="name_label">Nazwa</string>
+    <string name="action_edit">Edytuj</string>
+    <string name="action_merge">Połącz</string>
+    <string name="merge_title">Połączyć?</string>
+    <string name="merge_message">Nazwa „%2$s” jest już na liście. Wpisy z „%1$s” przejdą do „%2$s”, a „%1$s” zniknie z listy.</string>
+    <string name="delete_named_title">Usunąć „%1$s”?</string>
+    <string name="delete_unused_message">Żaden wpis tego nie używa.</string>
+    <plurals name="delete_move_entries">
+        <item quantity="one">Przenieś %d wpis do:</item>
+        <item quantity="few">Przenieś %d wpisy do:</item>
+        <item quantity="many">Przenieś %d wpisów do:</item>
+        <item quantity="other">Przenieś %d wpisu do:</item>
+    </plurals>
+    <string name="delete_no_replacement">Wpisy trzeba przenieść, a na liście nie ma nic innego. Najpierw dodaj nową pozycję.</string>
+    <string name="group_move_out">Bez grupy</string>
 </resources>

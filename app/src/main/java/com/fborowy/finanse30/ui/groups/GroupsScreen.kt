@@ -19,8 +19,14 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
+import com.fborowy.finanse30.domain.usecase.RenameGroupUseCase
 import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.NameDialog
+import com.fborowy.finanse30.ui.components.NameDialogs
+import com.fborowy.finanse30.ui.components.NameEditor
 import com.fborowy.finanse30.ui.components.NameListContent
+import com.fborowy.finanse30.ui.components.NamedItem
+import com.fborowy.finanse30.ui.components.NamedItemOperations
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,14 +37,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class GroupsUiState(
-    val names: List<String> = emptyList(),
+    val items: List<NamedItem> = emptyList(),
     val error: AddNameResult? = null,
+    val dialog: NameDialog? = null,
 )
 
 @HiltViewModel
 class GroupsViewModel @Inject constructor(
-    repository: GroupRepository,
+    private val repository: GroupRepository,
     private val addGroup: AddGroupUseCase,
+    private val renameGroup: RenameGroupUseCase,
 ) : ViewModel() {
 
     private val error = MutableStateFlow<AddNameResult?>(null)
@@ -46,11 +54,23 @@ class GroupsViewModel @Inject constructor(
     var newName by mutableStateOf("")
         private set
 
+    val editor = NameEditor(
+        scope = viewModelScope,
+        items = { uiState.value.items },
+        operations = object : NamedItemOperations {
+            override suspend fun rename(id: Long, name: String) = renameGroup(id, name)
+            override suspend fun countUses(id: Long) = repository.countGroupUses(id)
+            override suspend fun delete(id: Long, replacementId: Long?) = repository.deleteGroup(id, replacementId)
+            override val canDeleteWithoutReplacement = true
+        },
+    )
+
     val uiState: StateFlow<GroupsUiState> = combine(
         repository.observeGroups(),
         error,
-    ) { groups, error ->
-        GroupsUiState(names = groups.map { it.name }, error = error)
+        editor.dialog,
+    ) { groups, error, dialog ->
+        GroupsUiState(items = groups.map { NamedItem(it.id, it.name) }, error = error, dialog = dialog)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GroupsUiState())
 
     fun onNewNameChange(value: String) {
@@ -74,16 +94,19 @@ fun GroupsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    NameDialogs(state.dialog, viewModel.editor)
+
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.groups_title), onBack) },
     ) { padding ->
         NameListContent(
-            names = state.names,
+            items = state.items,
             newName = viewModel.newName,
             newNameLabel = stringResource(R.string.groups_new),
             error = state.error,
             onNewNameChange = viewModel::onNewNameChange,
             onAdd = viewModel::add,
+            onItemClick = viewModel.editor::open,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
