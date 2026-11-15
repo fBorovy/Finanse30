@@ -105,7 +105,33 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.match_intro)).assertDoesNotExist()
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
 
+        // Deleting the profile asks for matching again, and the rows imported before are still known.
+        deleteProfile(bank)
+        openImport()
+        waitUntilExists(hasText(string(R.string.match_intro)))
+        waitUntilExists(hasText(string(R.string.match_check, 2, 0)))
+        composeRule.onNodeWithText(string(R.string.match_bank_name)).performTextInput(bank)
+        composeRule.onNodeWithText(string(R.string.match_confirm)).performScrollTo().performClick()
+        waitUntilExists(hasText(string(R.string.import_already_imported, 2)))
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
         repeat(2) { deleteTransaction(shop) }
+        deleteProfile(bank)
+    }
+
+    private fun deleteProfile(bankName: String) {
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        chooseFromMenu(string(R.string.profiles_title))
+        waitUntilExists(hasText(bankName))
+        composeRule.onNodeWithText(bankName).performClick()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        waitUntilExists(hasText(string(R.string.profile_delete_title, bankName)))
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasText(bankName)).fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitUntilExists(hasText(string(R.string.transactions_title)))
     }
 
     /**

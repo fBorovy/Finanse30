@@ -330,6 +330,17 @@ internal class ImportRepositoryImpl @Inject constructor(
 
     override suspend fun getSavedProfiles(): List<TableProfile> = importProfileDao.getAll().map { it.toDomain() }
 
+    override fun observeSavedProfiles(): Flow<List<TableProfile>> =
+        importProfileDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+
+    override suspend fun renameProfile(id: String, bankName: String) {
+        importProfileDao.rename(id, bankName)
+    }
+
+    override suspend fun deleteProfile(id: String) {
+        importProfileDao.deleteById(id)
+    }
+
     override suspend fun saveProfile(profile: TableProfile): TableProfile {
         val header = checkNotNull(profile.header) { "A saved profile needs the header it was made from" }
             .joinToString(HEADER_SEPARATOR.toString())

@@ -9,6 +9,7 @@ import androidx.navigation.navArgument
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
 import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
 import com.fborowy.finanse30.ui.groups.GroupsScreen
+import com.fborowy.finanse30.ui.profiles.ProfilesScreen
 import com.fborowy.finanse30.ui.statementimport.ImportScreen
 import com.fborowy.finanse30.ui.sources.SourcesScreen
 import com.fborowy.finanse30.ui.transactionform.TRANSACTION_ID_ARG
@@ -26,6 +27,7 @@ private object Routes {
     const val CURRENCIES = "currencies"
     const val GROUPS = "groups"
     const val IMPORT = "import"
+    const val PROFILES = "import-profiles"
 
     fun editTransaction(id: Long) = "edit-transaction/$id"
     fun editTransfer(id: Long) = "edit-transfer/$id"
@@ -53,6 +55,7 @@ fun FinanseNavHost() {
                 onOpenCurrencies = { open(Routes.CURRENCIES) },
                 onOpenGroups = { open(Routes.GROUPS) },
                 onOpenImport = { open(Routes.IMPORT) },
+                onOpenProfiles = { open(Routes.PROFILES) },
             )
         }
         composable(Routes.ADD_TRANSACTION) {
@@ -84,6 +87,9 @@ fun FinanseNavHost() {
         }
         composable(Routes.IMPORT) {
             ImportScreen(onBack = goBack, onFinished = goBack)
+        }
+        composable(Routes.PROFILES) {
+            ProfilesScreen(onBack = goBack)
         }
     }
 }

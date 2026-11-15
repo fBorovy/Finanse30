@@ -127,6 +127,17 @@ interface ImportRepository {
     /** Profiles the user made by matching the columns of a bank without a built-in one. */
     suspend fun getSavedProfiles(): List<TableProfile>
 
+    /** The saved profiles, sorted by bank name. */
+    fun observeSavedProfiles(): Flow<List<TableProfile>>
+
+    suspend fun renameProfile(id: String, bankName: String)
+
+    /**
+     * Rows imported with the profile keep their keys. A profile matched again from the same header
+     * gets the same id, so those rows are still recognised.
+     */
+    suspend fun deleteProfile(id: String)
+
     /**
      * Saves [profile]. One saved before for the same header is replaced and its id kept, so rows
      * imported with it are still recognised. Returns the profile as saved.

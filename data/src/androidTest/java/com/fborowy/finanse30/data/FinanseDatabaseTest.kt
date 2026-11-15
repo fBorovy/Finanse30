@@ -688,6 +688,26 @@ class FinanseDatabaseTest {
         )
     }
 
+    @Test
+    fun aSavedProfileCanBeRenamedAndDeleted() = runBlocking {
+        fun profile(id: String, bankName: String) = TableProfile(
+            id = id,
+            bankName = bankName,
+            date = "Data",
+            amount = "Kwota",
+            fixedCurrency = "PLN",
+            header = listOf("Data", "Kwota", id),
+        )
+        imports.saveProfile(profile("custom-1", "Bank A"))
+        imports.saveProfile(profile("custom-2", "Bank B"))
+
+        imports.renameProfile("custom-2", "Alior")
+        assertEquals(listOf("Alior", "Bank A"), imports.observeSavedProfiles().first().map { it.bankName })
+
+        imports.deleteProfile("custom-2")
+        assertEquals(listOf("custom-1"), imports.observeSavedProfiles().first().map { it.id })
+    }
+
     private suspend fun twoSources(): Pair<Source, Source> {
         sources.addSource("XTB")
         val (cash, broker) = sources.observeSources().first().sortedBy { it.id }

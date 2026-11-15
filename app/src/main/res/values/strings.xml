@@ -202,4 +202,10 @@
     </plurals>
     <string name="delete_no_replacement">Wpisy trzeba przenieść, a na liście nie ma nic innego. Najpierw dodaj nową pozycję.</string>
     <string name="group_move_out">Bez grupy</string>
+
+    <string name="profiles_title">Profile importu</string>
+    <string name="profiles_empty">Profil zapisuje się, gdy przy imporcie dopasujesz kolumny banku, którego aplikacja nie zna.</string>
+    <string name="profile_bank_name">Nazwa banku</string>
+    <string name="profile_delete_title">Usunąć profil „%1$s”?</string>
+    <string name="profile_delete_message">Zaimportowane wpisy zostaną. Przy następnym imporcie z tego banku trzeba będzie znowu dopasować kolumny.</string>
 </resources>

@@ -249,6 +249,15 @@ internal interface ImportProfileDao {
     @Query("SELECT * FROM import_profiles ORDER BY bankName")
     suspend fun getAll(): List<ImportProfileEntity>
 
+    @Query("SELECT * FROM import_profiles ORDER BY bankName")
+    fun observeAll(): Flow<List<ImportProfileEntity>>
+
+    @Query("UPDATE import_profiles SET bankName = :bankName WHERE id = :id")
+    suspend fun rename(id: String, bankName: String)
+
+    @Query("DELETE FROM import_profiles WHERE id = :id")
+    suspend fun deleteById(id: String)
+
     @Query("SELECT * FROM import_profiles WHERE header = :header")
     suspend fun findByHeader(header: String): ImportProfileEntity?
 

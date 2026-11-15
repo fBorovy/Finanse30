@@ -81,6 +81,7 @@ fun TransactionsScreen(
     onOpenCurrencies: () -> Unit,
     onOpenGroups: () -> Unit,
     onOpenImport: () -> Unit,
+    onOpenProfiles: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,6 +147,10 @@ fun TransactionsScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.import_title)) },
                                     onClick = { openFromMenu(onOpenImport) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.profiles_title)) },
+                                    onClick = { openFromMenu(onOpenProfiles) },
                                 )
                             }
                         }
