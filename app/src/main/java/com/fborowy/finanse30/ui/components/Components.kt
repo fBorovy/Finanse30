@@ -283,6 +283,26 @@ fun NewGroupDialog(
     onNameChange: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
+) = NewNameDialog(
+    title = stringResource(R.string.groups_new),
+    label = stringResource(R.string.group_name),
+    name = name,
+    error = error,
+    onNameChange = onNameChange,
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
+)
+
+/** Asks for the name of something to add without leaving the current screen, such as a group or a source. */
+@Composable
+fun NewNameDialog(
+    title: String,
+    label: String,
+    name: String,
+    error: AddNameResult?,
+    onNameChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
 ) {
     val errorText = when (error) {
         AddNameResult.BLANK_NAME -> stringResource(R.string.error_name_blank)
@@ -291,13 +311,13 @@ fun NewGroupDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.groups_new)) },
+        title = { Text(title) },
         text = {
             OutlinedTextField(
                 value = name,
                 onValueChange = onNameChange,
                 singleLine = true,
-                label = { Text(stringResource(R.string.group_name)) },
+                label = { Text(label) },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 isError = errorText != null,
                 supportingText = errorText?.let { { Text(it) } },

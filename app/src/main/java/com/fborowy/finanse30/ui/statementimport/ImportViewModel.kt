@@ -35,6 +35,8 @@ import com.fborowy.finanse30.domain.statement.guessMapping
 import com.fborowy.finanse30.domain.statement.readStatement
 import com.fborowy.finanse30.domain.statement.readTable
 import com.fborowy.finanse30.domain.statement.suggestKeyword
+import com.fborowy.finanse30.domain.usecase.AddNameResult
+import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
 import com.fborowy.finanse30.domain.usecase.PrepareImportUseCase
 import com.fborowy.finanse30.domain.usecase.SaveImportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -99,6 +101,8 @@ data class ImportUiState(
     val matching: ColumnMatchingState? = null,
     /** True when a profile the user made read nothing, so its columns may be matched wrongly. */
     val canMatchAgain: Boolean = false,
+    val isCreatingSource: Boolean = false,
+    val newSourceError: AddNameResult? = null,
 ) {
     val problemCount: Int get() = rows.count { it.problem != null }
 }
@@ -112,6 +116,7 @@ class ImportViewModel @Inject constructor(
     private val importRepository: ImportRepository,
     private val prepareImport: PrepareImportUseCase,
     private val saveImport: SaveImportUseCase,
+    private val addSource: AddSourceUseCase,
 ) : ViewModel() {
 
     private data class Session(
@@ -127,6 +132,8 @@ class ImportViewModel @Inject constructor(
         val matching: ColumnMatchingState? = null,
         val source: RawTable? = null,
         val canMatchAgain: Boolean = false,
+        val isCreatingSource: Boolean = false,
+        val newSourceError: AddNameResult? = null,
     )
 
     private val session = MutableStateFlow(Session())
@@ -136,6 +143,10 @@ class ImportViewModel @Inject constructor(
 
     /** The bank name typed while matching columns. */
     var matchingBankName by mutableStateOf("")
+        private set
+
+    /** The name typed for a source added from the import screen. */
+    var newSourceName by mutableStateOf("")
         private set
 
     val uiState: StateFlow<ImportUiState> = combine(
@@ -160,6 +171,8 @@ class ImportViewModel @Inject constructor(
             importedCount = session.importedCount,
             matching = session.matching,
             canMatchAgain = session.canMatchAgain,
+            isCreatingSource = session.isCreatingSource,
+            newSourceError = session.newSourceError,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
 
@@ -279,6 +292,37 @@ class ImportViewModel @Inject constructor(
                     rows = preview.rows.map { row -> ImportRowState(row) },
                     alreadyImportedCount = preview.alreadyImportedCount,
                 )
+            }
+        }
+    }
+
+    /** Starts adding a source for the statement, named after its bank to begin with. */
+    fun startNewSource() {
+        newSourceName = session.value.bankName
+        session.update { it.copy(isCreatingSource = true, newSourceError = null) }
+    }
+
+    fun onNewSourceNameChange(value: String) {
+        newSourceName = value
+        session.update { it.copy(newSourceError = null) }
+    }
+
+    fun cancelNewSource() {
+        session.update { it.copy(isCreatingSource = false, newSourceError = null) }
+    }
+
+    /** Adds the source and imports the statement into it. */
+    fun createSource() {
+        viewModelScope.launch {
+            val name = newSourceName.trim()
+            when (val result = addSource(name)) {
+                AddNameResult.ADDED -> {
+                    session.update { it.copy(isCreatingSource = false, newSourceError = null) }
+                    sourceRepository.observeSources().first()
+                        .firstOrNull { it.name.equals(name, ignoreCase = true) }
+                        ?.let(::onSourceChange)
+                }
+                else -> session.update { it.copy(newSourceError = result) }
             }
         }
     }

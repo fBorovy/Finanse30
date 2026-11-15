@@ -81,7 +81,6 @@ class ImportAcceptanceTest {
     fun anUnknownBanksColumnsAreMatchedOnceAndRecognisedNextTime() {
         val bank = "Testowy ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
-        addSource(bank)
         answerFilePickerWith(unknownBankFile(shop))
 
         openImport()
@@ -91,7 +90,12 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.match_bank_name)).performTextInput(bank)
         composeRule.onNodeWithText(string(R.string.match_confirm)).performScrollTo().performClick()
 
+        // There's no source for this bank yet, so it's added here; its name starts as the bank's.
         waitUntilExists(hasText(string(R.string.import_recognised, bank)))
+        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        chooseFromMenu(string(R.string.source_new))
+        waitUntilExists(hasSetTextAction() and hasText(bank))
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
         waitUntilCount(hasText(shop), 2)
         composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
         chooseFromMenu(GROCERY)

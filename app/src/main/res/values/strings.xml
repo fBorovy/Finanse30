@@ -120,6 +120,7 @@
     <string name="group_name">Nazwa grupy</string>
     <string name="group_none">Brak</string>
     <string name="group_new">Nowa grupa…</string>
+    <string name="source_new">Nowe źródło…</string>
 
     <string name="error_missing_title">Podaj tytuł</string>
     <string name="error_invalid_amount">Podaj poprawną kwotę, np. 12,50</string>

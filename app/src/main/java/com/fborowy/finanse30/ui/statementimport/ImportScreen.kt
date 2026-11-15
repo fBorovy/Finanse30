@@ -44,11 +44,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
+import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.statement.ExistingMatch
 import com.fborowy.finanse30.domain.statement.ImportDecision
 import com.fborowy.finanse30.domain.statement.ImportProblem
 import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.toDisplayText
@@ -87,6 +89,18 @@ fun ImportScreen(
         }
     }
 
+    if (state.isCreatingSource) {
+        NewNameDialog(
+            title = stringResource(R.string.sources_new),
+            label = stringResource(R.string.name_label),
+            name = viewModel.newSourceName,
+            error = state.newSourceError,
+            onNameChange = viewModel::onNewSourceNameChange,
+            onConfirm = viewModel::createSource,
+            onDismiss = viewModel::cancelNewSource,
+        )
+    }
+
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.import_title), onBack) },
         bottomBar = {
@@ -114,6 +128,40 @@ fun ImportScreen(
             }
         }
     }
+}
+
+private sealed interface SourceChoice {
+    data class Existing(val source: Source) : SourceChoice
+    data object New : SourceChoice
+}
+
+/** The source the statement belongs to, with a way to add one when the bank's account isn't there yet. */
+@Composable
+private fun SourceField(
+    sources: List<Source>,
+    selected: Source?,
+    onSelect: (Source) -> Unit,
+    onNewSource: () -> Unit,
+) {
+    val newSource = stringResource(R.string.source_new)
+    SelectionField(
+        label = stringResource(R.string.field_import_source),
+        options = sources.map(SourceChoice::Existing) + SourceChoice.New,
+        selected = selected?.let(SourceChoice::Existing),
+        optionLabel = {
+            when (it) {
+                is SourceChoice.Existing -> it.source.name
+                SourceChoice.New -> newSource
+            }
+        },
+        onSelect = {
+            when (it) {
+                is SourceChoice.Existing -> onSelect(it.source)
+                SourceChoice.New -> onNewSource()
+            }
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable
@@ -145,13 +193,11 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
                         Text(stringResource(R.string.import_match_again))
                     }
                 }
-                SelectionField(
-                    label = stringResource(R.string.field_import_source),
-                    options = state.sources,
+                SourceField(
+                    sources = state.sources,
                     selected = state.selectedSource,
-                    optionLabel = { it.name },
                     onSelect = viewModel::onSourceChange,
-                    modifier = Modifier.fillMaxWidth(),
+                    onNewSource = viewModel::startNewSource,
                 )
                 if (state.stage == ImportStage.PREVIEW) {
                     if (state.alreadyImportedCount > 0) {
