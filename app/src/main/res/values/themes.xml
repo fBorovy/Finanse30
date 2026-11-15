@@ -2,7 +2,7 @@
 <resources>
 
     <style name="Theme.Finanse30" parent="android:Theme.Material.Light.NoActionBar">
-        <!-- The same green as the icon's background, so the launch screen shows the icon as it is. -->
-        <item name="android:windowSplashScreenBackground">@color/logo_green</item>
+        <!-- The app's background, matching the theme in Theme.kt, so the icon's green circle stands out. -->
+        <item name="android:windowSplashScreenBackground">@color/launch_background</item>
     </style>
 </resources>

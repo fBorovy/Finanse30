@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launch_background">#FF0F1512</color>
+    <!-- A lighter shade of the logo's green, which stands out on the dark launch background. -->
+    <color name="launch_shield">#FF1F5A44</color>
+</resources>
