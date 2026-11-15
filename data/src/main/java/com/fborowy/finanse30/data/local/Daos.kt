@@ -60,6 +60,17 @@ internal interface CurrencyDao {
     /** Returns -1 if the currency is already on the list. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(currency: CurrencyEntity): Long
+
+    @Query(
+        """
+        SELECT EXISTS(SELECT 1 FROM transactions WHERE currencyCode = :code)
+            OR EXISTS(SELECT 1 FROM transfers WHERE sentCurrencyCode = :code OR receivedCurrencyCode = :code)
+        """,
+    )
+    suspend fun isUsed(code: String): Boolean
+
+    @Query("DELETE FROM currencies WHERE code = :code")
+    suspend fun delete(code: String)
 }
 
 @Dao

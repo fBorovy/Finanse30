@@ -59,6 +59,12 @@ interface CurrencyRepository {
 
     /** Returns false if this currency is already on the list. */
     suspend fun addCurrency(code: String): Boolean
+
+    /** Whether any transaction or transfer is in this currency. */
+    suspend fun isCurrencyUsed(code: String): Boolean
+
+    /** The currency must be unused. */
+    suspend fun removeCurrency(code: String)
 }
 
 interface GroupRepository {

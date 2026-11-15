@@ -396,6 +396,24 @@ class FinanseDatabaseTest {
     }
 
     @Test
+    fun aCurrencyCountsAsUsedByTransactionsAndEitherSideOfTransfers() = runBlocking {
+        val (cash, broker) = twoSources()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 15)
+        listOf("EUR", "USD", "CHF").forEach { currencies.addCurrency(it) }
+        transactions.addTransaction(TransactionInput("Muzeum", 1200, "EUR", date, cash.id, expense.id, null))
+        transfers.addTransfer(TransferInput(null, date, cash.id, 400, "PLN", broker.id, 100, "USD"))
+
+        assertEquals(
+            mapOf("PLN" to true, "EUR" to true, "USD" to true, "CHF" to false),
+            currencies.observeCurrencyCodes().first().associateWith { currencies.isCurrencyUsed(it) },
+        )
+
+        currencies.removeCurrency("CHF")
+        assertEquals(listOf("PLN", "EUR", "USD"), currencies.observeCurrencyCodes().first())
+    }
+
+    @Test
     fun deletingACategoryIntoAnotherMovesItsTransactionsAndRules() = runBlocking {
         addThree()
         val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()

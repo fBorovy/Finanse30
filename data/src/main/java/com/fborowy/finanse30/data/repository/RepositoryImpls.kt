@@ -121,6 +121,12 @@ internal class CurrencyRepositoryImpl @Inject constructor(
 
     override suspend fun addCurrency(code: String): Boolean =
         dao.insert(CurrencyEntity(code)) != INSERT_IGNORED
+
+    override suspend fun isCurrencyUsed(code: String): Boolean = dao.isUsed(code)
+
+    override suspend fun removeCurrency(code: String) {
+        dao.delete(code)
+    }
 }
 
 internal class GroupRepositoryImpl @Inject constructor(

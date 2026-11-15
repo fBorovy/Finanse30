@@ -10,9 +10,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -35,12 +37,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.AVAILABLE_CURRENCY_CODES
+import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.usecase.RemoveCurrencyResult
+import com.fborowy.finanse30.domain.usecase.RemoveCurrencyUseCase
 import com.fborowy.finanse30.ui.components.BackTopBar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Currency
 import java.util.Locale
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -54,12 +60,17 @@ data class CurrencyOption(val code: String, val name: String)
 data class CurrenciesUiState(
     val currencies: List<CurrencyOption> = emptyList(),
     val available: List<CurrencyOption> = emptyList(),
+    /** A currency that couldn't be removed because entries use it. */
+    val inUseCode: String? = null,
 )
 
 @HiltViewModel
 class CurrenciesViewModel @Inject constructor(
     private val repository: CurrencyRepository,
+    private val removeCurrency: RemoveCurrencyUseCase,
 ) : ViewModel() {
+
+    private val inUseCode = MutableStateFlow<String?>(null)
 
     private val allOptions = AVAILABLE_CURRENCY_CODES.map { code ->
         CurrencyOption(code, Currency.getInstance(code).getDisplayName(POLISH))
@@ -71,7 +82,8 @@ class CurrenciesViewModel @Inject constructor(
     val uiState: StateFlow<CurrenciesUiState> = combine(
         repository.observeCurrencyCodes(),
         snapshotFlow { searchQuery },
-    ) { codes, query ->
+        inUseCode,
+    ) { codes, query, inUseCode ->
         val search = query.trim()
         CurrenciesUiState(
             currencies = codes.mapNotNull { code -> allOptions.firstOrNull { it.code == code } },
@@ -80,8 +92,20 @@ class CurrenciesViewModel @Inject constructor(
                     (option.code.contains(search, ignoreCase = true) ||
                         option.name.contains(search, ignoreCase = true))
             },
+            inUseCode = inUseCode,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CurrenciesUiState())
+
+    /** Removing is easy to undo by adding the currency again, so it isn't confirmed. */
+    fun remove(code: String) {
+        viewModelScope.launch {
+            if (removeCurrency(code) == RemoveCurrencyResult.IN_USE) inUseCode.value = code
+        }
+    }
+
+    fun dismissInUse() {
+        inUseCode.value = null
+    }
 
     fun onSearchChange(value: String) {
         searchQuery = value
@@ -133,9 +157,31 @@ fun CurrenciesScreen(
                 ListItem(
                     headlineContent = { Text(currency.code) },
                     supportingContent = { Text(currency.name) },
+                    trailingContent = if (currency.code == DEFAULT_CURRENCY_CODE) {
+                        null
+                    } else {
+                        {
+                            IconButton(onClick = { viewModel.remove(currency.code) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.currencies_remove, currency.code),
+                                )
+                            }
+                        }
+                    },
                 )
             }
         }
+    }
+
+    state.inUseCode?.let { code ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissInUse,
+            text = { Text(stringResource(R.string.currencies_in_use, code)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::dismissInUse) { Text(stringResource(R.string.action_ok)) }
+            },
+        )
     }
 }
 

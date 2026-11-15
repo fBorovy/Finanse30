@@ -113,6 +113,8 @@
     <string name="currencies_title">Waluty</string>
     <string name="currencies_add">Dodaj walutę</string>
     <string name="currencies_search">Szukaj waluty</string>
+    <string name="currencies_remove">Usuń %1$s</string>
+    <string name="currencies_in_use">Nie można usunąć %1$s, bo są zapisane wpisy w tej walucie.</string>
     <string name="groups_title">Grupy</string>
     <string name="groups_new">Nowa grupa</string>
     <string name="group_name">Nazwa grupy</string>

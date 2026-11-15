@@ -3,6 +3,7 @@ package com.fborowy.finanse30
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -61,6 +62,23 @@ class NameEditingAcceptanceTest {
         waitUntilExists(hasText("$GROCERY · $CASH ·", substring = true) and hasText(title))
 
         deleteTransaction(title)
+    }
+
+    @Test
+    fun anAddedCurrencyCanBeRemovedButTheDefaultOneCannot() {
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.currencies_title)).performClick()
+        waitUntilExists(hasText("PLN"))
+        composeRule.onNodeWithContentDescription(string(R.string.currencies_add)).performClick()
+        composeRule.onNodeWithText(string(R.string.currencies_search)).performTextInput("ISK")
+        waitUntilExists(hasText("ISK") and hasClickAction() and hasSetTextAction().not())
+        composeRule.onNode(hasText("ISK") and hasClickAction() and hasSetTextAction().not()).performClick()
+
+        waitUntilExists(hasContentDescription(string(R.string.currencies_remove, "ISK")))
+        composeRule.onNodeWithContentDescription(string(R.string.currencies_remove, "PLN")).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.currencies_remove, "ISK")).performClick()
+
+        waitUntilGone(hasText("ISK"))
     }
 
     private fun openCategories() {
