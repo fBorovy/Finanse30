@@ -1,5 +1,7 @@
 package com.fborowy.finanse30.domain.statement
 
+import java.security.MessageDigest
+
 /** How many rows at the top of a file are searched for the header. */
 private const val HEADER_SEARCH_ROWS = 30
 
@@ -137,3 +139,14 @@ fun checkMapping(table: Table, mapping: ColumnMapping): MappingCheck? {
 
 /** Ids of profiles the user made start with this, so they can be told from built-in ones. */
 const val CUSTOM_PROFILE_PREFIX = "custom-"
+
+/**
+ * The id of a profile the user makes for files with [header]. It depends only on the header, so
+ * matching the same bank again, even after its profile was deleted, gives the same id, and rows
+ * imported before keep being recognised.
+ */
+fun customProfileId(header: List<String>): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest(header.joinToString("\u001F").toByteArray(Charsets.UTF_8))
+    return CUSTOM_PROFILE_PREFIX + digest.take(16).joinToString("") { "%02x".format(it) }
+}

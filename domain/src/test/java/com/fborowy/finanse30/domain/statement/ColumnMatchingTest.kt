@@ -2,6 +2,7 @@ package com.fborowy.finanse30.domain.statement
 
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -144,5 +145,17 @@ class ColumnMatchingTest {
     fun `an incomplete mapping makes no profile`() {
         assertNull(ColumnMapping(date = "Data").toProfile("custom-1", "Bank", listOf("Data")))
         assertNull(ColumnMapping(date = "Data", amount = "Kwota").toProfile("custom-1", "Bank", listOf("Data", "Kwota")))
+    }
+
+    @Test
+    fun `a custom profile id depends only on the header`() {
+        val header = listOf("Data operacji", "Kontrahent", "Kwota")
+        val id = customProfileId(header)
+
+        assertTrue(id.startsWith(CUSTOM_PROFILE_PREFIX))
+        assertEquals(id, customProfileId(header.toList()))
+        assertNotEquals(id, customProfileId(listOf("Data operacji", "Kontrahent", "Kwota PLN")))
+        // Cells are kept apart, so moving text between them changes the id.
+        assertNotEquals(customProfileId(listOf("A", "BC")), customProfileId(listOf("AB", "C")))
     }
 }

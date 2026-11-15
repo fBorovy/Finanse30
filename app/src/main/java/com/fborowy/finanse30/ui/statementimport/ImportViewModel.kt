@@ -19,6 +19,7 @@ import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.statement.BUILT_IN_PROFILES
 import com.fborowy.finanse30.domain.statement.BatchResult
 import com.fborowy.finanse30.domain.statement.CUSTOM_PROFILE_PREFIX
+import com.fborowy.finanse30.domain.statement.customProfileId
 import com.fborowy.finanse30.domain.statement.ColumnMapping
 import com.fborowy.finanse30.domain.statement.ImportDecision
 import com.fborowy.finanse30.domain.statement.ImportProblem
@@ -38,7 +39,6 @@ import com.fborowy.finanse30.domain.usecase.PrepareImportUseCase
 import com.fborowy.finanse30.domain.usecase.SaveImportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -214,7 +214,7 @@ class ImportViewModel @Inject constructor(
         val bankName = matchingBankName.trim()
         if (bankName.isEmpty() || matching.isSaving || (matching.check?.readCount ?: 0) == 0) return
         val profile = matching.mapping.toProfile(
-            id = CUSTOM_PROFILE_PREFIX + UUID.randomUUID(),
+            id = customProfileId(matching.table.header),
             bankName = bankName,
             header = matching.table.header,
         ) ?: return
