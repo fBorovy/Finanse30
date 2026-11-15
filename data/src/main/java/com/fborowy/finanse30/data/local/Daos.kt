@@ -16,6 +16,20 @@ internal interface SourceDao {
     /** Returns -1 if the name already exists. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(source: SourceEntity): Long
+
+    @Query("UPDATE sources SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query(
+        """
+        SELECT (SELECT COUNT(*) FROM transactions WHERE sourceId = :id)
+             + (SELECT COUNT(*) FROM transfers WHERE fromSourceId = :id OR toSourceId = :id)
+        """,
+    )
+    suspend fun countUses(id: Long): Int
+
+    @Query("DELETE FROM sources WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }
 
 @Dao
@@ -26,6 +40,15 @@ internal interface CategoryDao {
     /** Returns -1 if the name already exists for this type. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(category: CategoryEntity): Long
+
+    @Query("UPDATE categories SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE categoryId = :id")
+    suspend fun countUses(id: Long): Int
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }
 
 @Dao
@@ -47,6 +70,16 @@ internal interface GroupDao {
     /** Returns -1 if the name already exists. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(group: TransactionGroupEntity): Long
+
+    @Query("UPDATE transaction_groups SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE groupId = :id")
+    suspend fun countUses(id: Long): Int
+
+    /** Its transactions leave the group, through the foreign key. */
+    @Query("DELETE FROM transaction_groups WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }
 
 @Dao
@@ -100,6 +133,15 @@ internal interface TransactionDao {
 
     @Query("UPDATE transactions SET importKey = :key WHERE id = :id")
     suspend fun setImportKey(id: Long, key: String)
+
+    @Query("UPDATE transactions SET sourceId = :toId WHERE sourceId = :fromId")
+    suspend fun moveSource(fromId: Long, toId: Long)
+
+    @Query("UPDATE transactions SET categoryId = :toId WHERE categoryId = :fromId")
+    suspend fun moveCategory(fromId: Long, toId: Long)
+
+    @Query("UPDATE transactions SET groupId = :toId WHERE groupId = :fromId")
+    suspend fun moveGroup(fromId: Long, toId: Long?)
 }
 
 @Dao
@@ -162,6 +204,17 @@ internal interface TransferDao {
         """,
     )
     suspend fun setImportKeys(id: Long, fromKey: String?, toKey: String?)
+
+    /** A transfer between the two sources ends up going from [toId] to itself. */
+    @Query(
+        """
+        UPDATE transfers
+        SET fromSourceId = CASE WHEN fromSourceId = :fromId THEN :toId ELSE fromSourceId END,
+            toSourceId = CASE WHEN toSourceId = :fromId THEN :toId ELSE toSourceId END
+        WHERE fromSourceId = :fromId OR toSourceId = :fromId
+        """,
+    )
+    suspend fun moveSource(fromId: Long, toId: Long)
 }
 
 @Dao
@@ -172,6 +225,12 @@ internal interface PayeeRuleDao {
     /** A rule whose keyword already exists, ignoring case, is replaced. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(rule: PayeeRuleEntity)
+
+    @Query("UPDATE payee_rules SET transferSourceId = :toId WHERE transferSourceId = :fromId")
+    suspend fun moveSource(fromId: Long, toId: Long)
+
+    @Query("UPDATE payee_rules SET categoryId = :toId WHERE categoryId = :fromId")
+    suspend fun moveCategory(fromId: Long, toId: Long)
 }
 
 @Dao

@@ -29,6 +29,9 @@ class AddUseCasesTest {
         }
         override suspend fun addSource(name: String): Boolean =
             if (name in names) false else names.add(name)
+        override suspend fun renameSource(id: Long, name: String) = Unit
+        override suspend fun countSourceUses(id: Long): Int = 0
+        override suspend fun deleteSource(id: Long, replacementId: Long?) = Unit
     }
 
     private class FakeCategories : CategoryRepository {
@@ -38,6 +41,9 @@ class AddUseCasesTest {
         }
         override suspend fun addCategory(name: String, type: TransactionType): Boolean =
             if (name to type in added) false else added.add(name to type)
+        override suspend fun renameCategory(id: Long, name: String) = Unit
+        override suspend fun countCategoryUses(id: Long): Int = 0
+        override suspend fun deleteCategory(id: Long, replacementId: Long?) = Unit
     }
 
     private class FakeGroups : GroupRepository {
@@ -48,6 +54,9 @@ class AddUseCasesTest {
         override suspend fun addGroup(name: String): Boolean =
             if (name in names) false else names.add(name)
         override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) = Unit
+        override suspend fun renameGroup(id: Long, name: String) = Unit
+        override suspend fun countGroupUses(id: Long): Int = 0
+        override suspend fun deleteGroup(id: Long, replacementId: Long?) = Unit
     }
 
     private class FakeTransactions : TransactionRepository {

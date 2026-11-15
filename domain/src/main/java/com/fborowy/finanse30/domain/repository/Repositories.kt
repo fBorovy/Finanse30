@@ -19,6 +19,18 @@ interface SourceRepository {
 
     /** Returns false if a source with this name already exists. */
     suspend fun addSource(name: String): Boolean
+
+    /** The name must not be used by another source. */
+    suspend fun renameSource(id: Long, name: String)
+
+    /** How many transactions and transfers use the source. */
+    suspend fun countSourceUses(id: Long): Int
+
+    /**
+     * Deletes the source after moving its transactions, transfers and payee rules to the source
+     * with [replacementId]. Without a replacement the source must be unused; its rules are deleted.
+     */
+    suspend fun deleteSource(id: Long, replacementId: Long?)
 }
 
 interface CategoryRepository {
@@ -26,6 +38,19 @@ interface CategoryRepository {
 
     /** Returns false if a category with this name already exists for [type]. */
     suspend fun addCategory(name: String, type: TransactionType): Boolean
+
+    /** The name must not be used by another category of the same type. */
+    suspend fun renameCategory(id: Long, name: String)
+
+    /** How many transactions use the category. */
+    suspend fun countCategoryUses(id: Long): Int
+
+    /**
+     * Deletes the category after moving its transactions and payee rules to the category with
+     * [replacementId], which must have the same type. Without a replacement the category must be
+     * unused; its rules are deleted.
+     */
+    suspend fun deleteCategory(id: Long, replacementId: Long?)
 }
 
 interface CurrencyRepository {
@@ -45,6 +70,15 @@ interface GroupRepository {
 
     /** Moves the transactions with [transactionIds] into the group with [groupId], or out of any group if null. */
     suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?)
+
+    /** The name must not be used by another group. */
+    suspend fun renameGroup(id: Long, name: String)
+
+    /** How many transactions are in the group. */
+    suspend fun countGroupUses(id: Long): Int
+
+    /** Deletes the group after moving its transactions into the group with [replacementId], or out of any group if null. */
+    suspend fun deleteGroup(id: Long, replacementId: Long?)
 }
 
 interface TransactionRepository {

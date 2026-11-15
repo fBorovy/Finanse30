@@ -51,7 +51,11 @@ import kotlinx.coroutines.flow.map
 private const val INSERT_IGNORED = -1L
 
 internal class SourceRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
     private val dao: SourceDao,
+    private val transactionDao: TransactionDao,
+    private val transferDao: TransferDao,
+    private val payeeRuleDao: PayeeRuleDao,
 ) : SourceRepository {
 
     override fun observeSources(): Flow<List<Source>> =
@@ -59,10 +63,30 @@ internal class SourceRepositoryImpl @Inject constructor(
 
     override suspend fun addSource(name: String): Boolean =
         dao.insert(SourceEntity(name = name)) != INSERT_IGNORED
+
+    override suspend fun renameSource(id: Long, name: String) {
+        dao.rename(id, name)
+    }
+
+    override suspend fun countSourceUses(id: Long): Int = dao.countUses(id)
+
+    override suspend fun deleteSource(id: Long, replacementId: Long?) {
+        database.withTransaction {
+            if (replacementId != null) {
+                transactionDao.moveSource(id, replacementId)
+                transferDao.moveSource(id, replacementId)
+                payeeRuleDao.moveSource(id, replacementId)
+            }
+            dao.deleteById(id)
+        }
+    }
 }
 
 internal class CategoryRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
     private val dao: CategoryDao,
+    private val transactionDao: TransactionDao,
+    private val payeeRuleDao: PayeeRuleDao,
 ) : CategoryRepository {
 
     override fun observeCategories(type: TransactionType): Flow<List<Category>> =
@@ -70,6 +94,22 @@ internal class CategoryRepositoryImpl @Inject constructor(
 
     override suspend fun addCategory(name: String, type: TransactionType): Boolean =
         dao.insert(CategoryEntity(name = name, type = type)) != INSERT_IGNORED
+
+    override suspend fun renameCategory(id: Long, name: String) {
+        dao.rename(id, name)
+    }
+
+    override suspend fun countCategoryUses(id: Long): Int = dao.countUses(id)
+
+    override suspend fun deleteCategory(id: Long, replacementId: Long?) {
+        database.withTransaction {
+            if (replacementId != null) {
+                transactionDao.moveCategory(id, replacementId)
+                payeeRuleDao.moveCategory(id, replacementId)
+            }
+            dao.deleteById(id)
+        }
+    }
 }
 
 internal class CurrencyRepositoryImpl @Inject constructor(
@@ -84,6 +124,7 @@ internal class CurrencyRepositoryImpl @Inject constructor(
 }
 
 internal class GroupRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
     private val groupDao: GroupDao,
     private val transactionDao: TransactionDao,
 ) : GroupRepository {
@@ -96,6 +137,19 @@ internal class GroupRepositoryImpl @Inject constructor(
 
     override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) {
         transactionDao.setGroup(transactionIds, groupId)
+    }
+
+    override suspend fun renameGroup(id: Long, name: String) {
+        groupDao.rename(id, name)
+    }
+
+    override suspend fun countGroupUses(id: Long): Int = groupDao.countUses(id)
+
+    override suspend fun deleteGroup(id: Long, replacementId: Long?) {
+        database.withTransaction {
+            transactionDao.moveGroup(id, replacementId)
+            groupDao.deleteById(id)
+        }
     }
 }
 

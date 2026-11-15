@@ -56,11 +56,22 @@ class FinanseDatabaseTest {
         database = Room.inMemoryDatabaseBuilder(context, FinanseDatabase::class.java)
             .addCallback(SeedCallback(context))
             .build()
-        sources = SourceRepositoryImpl(database.sourceDao())
-        categories = CategoryRepositoryImpl(database.categoryDao())
+        sources = SourceRepositoryImpl(
+            database,
+            database.sourceDao(),
+            database.transactionDao(),
+            database.transferDao(),
+            database.payeeRuleDao(),
+        )
+        categories = CategoryRepositoryImpl(
+            database,
+            database.categoryDao(),
+            database.transactionDao(),
+            database.payeeRuleDao(),
+        )
         currencies = CurrencyRepositoryImpl(database.currencyDao())
         transactions = TransactionRepositoryImpl(database.transactionDao())
-        groups = GroupRepositoryImpl(database.groupDao(), database.transactionDao())
+        groups = GroupRepositoryImpl(database, database.groupDao(), database.transactionDao())
         transfers = TransferRepositoryImpl(database.transferDao())
         imports = ImportRepositoryImpl(
             database,
@@ -280,13 +291,124 @@ class FinanseDatabaseTest {
         groups.addGroup("Wyjazd")
         val trip = groups.observeGroups().first().single()
         groups.assignToGroup(allTransactions().map { it.id }, trip.id)
+        assertEquals(3, groups.countGroupUses(trip.id))
 
-        // There's no way to delete a group in the app yet; this checks the database keeps the data.
-        database.openHelper.writableDatabase.execSQL("DELETE FROM transaction_groups")
+        groups.deleteGroup(trip.id, replacementId = null)
 
         val remaining = allTransactions()
         assertEquals(3, remaining.size)
         assertTrue(remaining.all { it.groupId == null && it.groupName == null })
+        assertTrue(groups.observeGroups().first().isEmpty())
+    }
+
+    @Test
+    fun deletingAGroupIntoAnotherMovesItsTransactionsThere() = runBlocking {
+        addThree()
+        groups.addGroup("Wyjazd")
+        groups.addGroup("Wakacje")
+        val (trip, holiday) = groups.observeGroups().first().sortedBy { it.id }
+        val (a, b, _) = allTransactions().sortedBy { it.title }
+        groups.assignToGroup(listOf(a.id), trip.id)
+        groups.assignToGroup(listOf(b.id), holiday.id)
+
+        groups.deleteGroup(trip.id, replacementId = holiday.id)
+
+        assertEquals(
+            mapOf("A" to "Wakacje", "B" to "Wakacje", "C" to null),
+            allTransactions().associate { it.title to it.groupName },
+        )
+        assertEquals(listOf("Wakacje"), groups.observeGroups().first().map { it.name })
+    }
+
+    @Test
+    fun renamedSourcesCategoriesAndGroupsShowTheirNewNamesOnTransactions() = runBlocking {
+        addThree()
+        groups.addGroup("Wyjazd")
+        val group = groups.observeGroups().first().single()
+        val first = allTransactions().first()
+        groups.assignToGroup(listOf(first.id), group.id)
+
+        sources.renameSource(first.sourceId, "Portfel")
+        categories.renameCategory(first.categoryId, "Jedzenie")
+        groups.renameGroup(group.id, "Wakacje")
+
+        val renamed = transactions.getTransaction(first.id)!!
+        assertEquals(listOf("Portfel", "Jedzenie", "Wakacje"), listOf(renamed.sourceName, renamed.categoryName, renamed.groupName))
+    }
+
+    @Test
+    fun aSourceCountsItsTransactionsAndBothSidesOfItsTransfers() = runBlocking {
+        val (cash, broker) = twoSources()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 15)
+        transactions.addTransaction(TransactionInput("Kawa", 1500, "PLN", date, cash.id, expense.id, null))
+        transfers.addTransfer(TransferInput(null, date, cash.id, 100, "PLN", broker.id, 100, "PLN"))
+        transfers.addTransfer(TransferInput(null, date, broker.id, 50, "PLN", cash.id, 50, "PLN"))
+
+        assertEquals(3, sources.countSourceUses(cash.id))
+        assertEquals(2, sources.countSourceUses(broker.id))
+    }
+
+    @Test
+    fun deletingASourceIntoAnotherMovesItsEntriesAndRules() = runBlocking {
+        val (cash, broker) = twoSources()
+        sources.addSource("Revolut")
+        val revolut = sources.observeSources().first().single { it.name == "Revolut" }
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val date = LocalDate.of(2026, 11, 15)
+        transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", date, revolut.id, expense.id, null))
+        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 100, "PLN", revolut.id, 100, "PLN"))
+        transfers.addTransfer(TransferInput("Inwestycja", date, revolut.id, 200, "PLN", broker.id, 200, "PLN"))
+        imports.saveImport(ImportBatch(rules = listOf("REVOLUT" to PayeeRuleTarget.OwnSource(revolut.id))))
+
+        sources.deleteSource(revolut.id, replacementId = cash.id)
+
+        assertEquals(listOf("Gotówka", "XTB"), sources.observeSources().first().map { it.name })
+        assertEquals(cash.id, allTransactions().single().sourceId)
+        assertEquals(
+            mapOf("Doładowanie" to (cash.id to cash.id), "Inwestycja" to (cash.id to broker.id)),
+            allTransfers().associate { it.title to (it.fromSourceId to it.toSourceId) },
+        )
+        assertEquals(PayeeRuleTarget.OwnSource(cash.id), imports.getPayeeRules().single().target)
+    }
+
+    @Test
+    fun aUsedSourceCannotBeDeletedWithoutAReplacement() = runBlocking {
+        addThree()
+        val cash = sources.observeSources().first().single()
+
+        val result = runCatching { sources.deleteSource(cash.id, replacementId = null) }
+
+        assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
+        assertEquals(listOf(cash), sources.observeSources().first())
+        assertEquals(3, allTransactions().size)
+    }
+
+    @Test
+    fun deletingAnUnusedSourceDeletesItsRules() = runBlocking {
+        val (_, broker) = twoSources()
+        imports.saveImport(ImportBatch(rules = listOf("XTB" to PayeeRuleTarget.OwnSource(broker.id))))
+
+        sources.deleteSource(broker.id, replacementId = null)
+
+        assertEquals(listOf("Gotówka"), sources.observeSources().first().map { it.name })
+        assertTrue(imports.getPayeeRules().isEmpty())
+    }
+
+    @Test
+    fun deletingACategoryIntoAnotherMovesItsTransactionsAndRules() = runBlocking {
+        addThree()
+        val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()
+        val used = allTransactions().first().categoryId
+        val other = if (used == entertainment.id) grocery else entertainment
+        imports.saveImport(ImportBatch(rules = listOf("KINO" to PayeeRuleTarget.Category(used))))
+        assertEquals(3, categories.countCategoryUses(used))
+
+        categories.deleteCategory(used, replacementId = other.id)
+
+        assertEquals(listOf(other), categories.observeCategories(TransactionType.EXPENSE).first())
+        assertTrue(allTransactions().all { it.categoryId == other.id })
+        assertEquals(PayeeRuleTarget.Category(other.id), imports.getPayeeRules().single().target)
     }
 
     @Test
