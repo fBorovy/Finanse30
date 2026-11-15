@@ -3,6 +3,7 @@ package com.fborowy.finanse30.ui.statementimport
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,7 +54,6 @@ import com.fborowy.finanse30.domain.statement.ImportDecision
 import com.fborowy.finanse30.domain.statement.ImportProblem
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.NewNameDialog
-import com.fborowy.finanse30.ui.components.SegmentedSelector
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.toDisplayText
 import kotlin.math.abs
@@ -288,16 +290,26 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
     val preview = rowState.preview
     val decision = preview.decision
 
-    SegmentedSelector(
-        options = listOf(
+    // Chips take the width of their labels, which four equal segments can't fit on a narrow phone.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+    ) {
+        listOf(
             DecisionKind.EXPENSE to R.string.type_expense,
             DecisionKind.INCOME to R.string.type_income,
             DecisionKind.TRANSFER to R.string.type_transfer,
             DecisionKind.SKIP to R.string.import_skip,
-        ),
-        selected = decision.kind,
-        onSelect = { viewModel.onDecisionKindChange(index, it) },
-    )
+        ).forEach { (kind, label) ->
+            FilterChip(
+                selected = decision.kind == kind,
+                onClick = { viewModel.onDecisionKindChange(index, kind) },
+                label = { Text(stringResource(label), maxLines = 1) },
+            )
+        }
+    }
 
     val hasTarget = when (decision) {
         is ImportDecision.Expense -> {
