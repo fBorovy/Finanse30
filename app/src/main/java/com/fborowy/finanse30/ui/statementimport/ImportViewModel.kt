@@ -454,10 +454,32 @@ class ImportViewModel @Inject constructor(
         it.title ?: if (it.decision is ImportDecision.Transfer) "" else it.row.suggestedTitle()
     }.orEmpty()
 
+    /**
+     * Sets the row's title. A row filled in by a rule becomes one the user decided on, so it can
+     * update the rule. A row to be remembered passes the title on to the rows it filled in.
+     */
     fun onTitleChange(index: Int, title: String) {
         titles[index] = title
-        markEdited()
-        if (session.value.rows.getOrNull(index)?.problem is ImportProblem.MissingTitle) updateRow(index) { it }
+        val row = session.value.rows.getOrNull(index) ?: return
+        if (row.preview.rule != null) {
+            updateRow(index) { it.copy(preview = it.preview.copy(rule = null)) }
+            return
+        }
+        val keyword = keywords[index]?.trim()?.uppercase().orEmpty()
+        val passedOn = title.takeIf { it.isNotBlank() }
+        session.update { state ->
+            state.copy(
+                isEdited = true,
+                rows = state.rows.mapIndexed { i, other ->
+                    when {
+                        i == index -> other.copy(problem = other.problem.takeUnless { it is ImportProblem.MissingTitle })
+                        row.remember && keyword.isNotEmpty() && other.preview.rule == keyword && titles[i] == null ->
+                            other.copy(preview = other.preview.copy(title = passedOn))
+                        else -> other
+                    }
+                },
+            )
+        }
     }
 
     fun addCurrency(code: String) {
@@ -512,7 +534,10 @@ class ImportViewModel @Inject constructor(
                 is ImportDecision.Transfer -> decision.otherSourceId?.let { PayeeRuleTarget.OwnSource(it) }
                 ImportDecision.Skip -> null
             }
-            target?.let { NewPayeeRule(keyword.uppercase(), it) }
+            // Only a title that differs from the bank's text is worth remembering.
+            val title = (titles[index] ?: preview.title)?.trim()
+                ?.takeIf { it.isNotEmpty() && it != preview.row.suggestedTitle() }
+            target?.let { NewPayeeRule(keyword.uppercase(), it, title) }
         }.distinctBy { it.keyword }
 
     private fun applyToSimilar(index: Int, decision: ImportDecision, isOpen: (ImportDecision) -> Boolean) {
@@ -529,8 +554,16 @@ class ImportViewModel @Inject constructor(
                         chosen.remember && keyword.isNotEmpty() && isOpen(preview.decision) &&
                             !(preview.match != null && preview.useMatch) &&
                             preview.row.payee.uppercase().contains(keyword) ->
-                            // Marked with the keyword, so only the chosen row saves the rule.
-                            row.copy(preview = preview.copy(decision = decision, rule = keyword), problem = null)
+                            // Marked with the keyword, so only the chosen row saves the rule. A title typed
+                            // on the chosen row is passed on as well.
+                            row.copy(
+                                preview = preview.copy(
+                                    decision = decision,
+                                    rule = keyword,
+                                    title = titles[index]?.takeIf { it.isNotBlank() } ?: preview.title,
+                                ),
+                                problem = null,
+                            )
                         else -> row
                     }
                 },

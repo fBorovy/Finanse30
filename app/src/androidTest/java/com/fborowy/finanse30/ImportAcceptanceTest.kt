@@ -139,6 +139,42 @@ class ImportAcceptanceTest {
     }
 
     @Test
+    fun aTitleTypedOnARememberedRowIsUsedForTheSamePayeeNowAndInLaterImports() {
+        val account = "Rachunek ${Random.nextInt(1000, 10000)}"
+        val title = "Kawiarnia na rogu ${Random.nextInt(1000, 10000)}"
+        val shop = uniquePayee()
+        answerFilePickerWith(statementFile(shop))
+
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        chooseFromMenu(string(R.string.source_new))
+        addInDialog(account)
+        waitUntilCount(hasText(shop), 2)
+
+        // The category and the title chosen on the first row cover the second, which has the same payee.
+        composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
+        chooseFromMenu(GROCERY)
+        composeRule.onAllNodes(hasSetTextAction() and hasText(shop)).onFirst().performTextReplacement(title)
+        Espresso.closeSoftKeyboard()
+        waitUntilCount(hasSetTextAction() and hasText(title), 2)
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+        waitUntilCount(hasText(title) and hasText("$GROCERY · $account ·", substring = true), 2)
+
+        // The saved rule gives new payments at the same payee its title.
+        answerFilePickerWith(statementFile(shop, firstReference = 3, amounts = "3,10" to "4,20"))
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        chooseFromMenu(account)
+        waitUntilExists(hasText(string(R.string.import_rule, shop.uppercase())))
+        waitUntilCount(hasSetTextAction() and hasText(title), 2)
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        repeat(2) { deleteTransaction(title) }
+    }
+
+    @Test
     fun switchingTheAccountAfterChangingRowsAsksFirstBecauseTheChangesAreLost() {
         val first = "Rachunek ${Random.nextInt(1000, 10000)}"
         val second = "Rachunek ${Random.nextInt(1000, 10000)}"
@@ -253,8 +289,16 @@ class ImportAcceptanceTest {
         return File(composeRule.activity.cacheDir, "unknown-bank.csv").apply { writeText(text) }
     }
 
-    /** Two card payments at [shop] today, laid out like ING's MT940 export. */
-    private fun statementFile(shop: String): File {
+    /**
+     * Two card payments at [shop] today, laid out like ING's MT940 export. Another
+     * [firstReference] and [amounts] make rows that are neither imported before nor matched to
+     * entries saved from the default statement.
+     */
+    private fun statementFile(
+        shop: String,
+        firstReference: Int = 1,
+        amounts: Pair<String, String> = "12,50" to "7,25",
+    ): File {
         val today = LocalDate.now()
         val yymmdd = today.format(DateTimeFormatter.ofPattern("yyMMdd"))
         val mmdd = today.format(DateTimeFormatter.ofPattern("MMdd"))
@@ -263,11 +307,11 @@ class ImportAcceptanceTest {
             :25:/PL61105000000000000000000001
             :28C:00001
             :60F:C${yymmdd}PLN100,00
-            :61:$yymmdd${mmdd}D12,50S04100000000001
+            :61:$yymmdd${mmdd}D${amounts.first}S041${"%011d".format(firstReference)}
             :86:041~00IK07
             ~20Platnosc BLIK
             ~32$shop
-            :61:$yymmdd${mmdd}D7,25S04100000000002
+            :61:$yymmdd${mmdd}D${amounts.second}S041${"%011d".format(firstReference + 1)}
             :86:041~00IK07
             ~20Platnosc BLIK
             ~32$shop
