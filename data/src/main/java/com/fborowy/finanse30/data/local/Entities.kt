@@ -101,6 +101,40 @@ internal data class TransactionRow(
     val importKey: String?,
 )
 
+/**
+ * A source's balance in one currency at the end of a day, as the user entered it. There is at
+ * most one per source, currency and day. Deleting the source deletes its entries.
+ */
+@Entity(
+    tableName = "balance_entries",
+    foreignKeys = [
+        ForeignKey(
+            entity = SourceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sourceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["code"],
+            childColumns = ["currencyCode"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [
+        Index(value = ["sourceId", "currencyCode", "epochDay"], unique = true),
+        Index("currencyCode"),
+    ],
+)
+internal data class BalanceEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sourceId: Long,
+    val epochDay: Long,
+    /** Negative for a debt, such as a credit card. */
+    val amountMinor: Long,
+    val currencyCode: String,
+)
+
 /** Money moved between two of the user's sources. Both sources and currencies must exist. */
 @Entity(
     tableName = "transfers",

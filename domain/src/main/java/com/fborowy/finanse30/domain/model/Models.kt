@@ -72,6 +72,26 @@ data class Transfer(
     val toImportKey: String? = null,
 )
 
+/**
+ * A source's balance in one currency at the end of [date], as the user entered it. Entries made
+ * on that day are already included. [amountMinor] is negative for a debt, such as a credit card.
+ */
+data class BalanceEntry(
+    val id: Long,
+    val sourceId: Long,
+    val date: LocalDate,
+    val amountMinor: Long,
+    val currencyCode: String,
+)
+
+/** The values needed to create or update a balance entry. */
+data class BalanceEntryInput(
+    val sourceId: Long,
+    val date: LocalDate,
+    val amountMinor: Long,
+    val currencyCode: String,
+)
+
 /** The values needed to create or update a transfer. */
 data class TransferInput(
     val title: String?,

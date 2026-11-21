@@ -12,6 +12,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_4_5
 import com.fborowy.finanse30.data.local.MIGRATION_5_6
 import com.fborowy.finanse30.data.local.MIGRATION_6_7
 import com.fborowy.finanse30.data.local.MIGRATION_7_8
+import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -357,15 +358,50 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To8KeepsTransactions() {
+    fun migrating8To9KeepsDataAndAddsNoBalanceEntries() {
+        helper.createDatabase(DB_NAME, 8).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO sources (id, name, isInvestment) VALUES (2, 'XTB', 1)")
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId, importKey)
+                VALUES (10, 'Kino', 1999, 'PLN', 20000, 1, 1, NULL, NULL)
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 9 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 9, true, MIGRATION_8_9).use { db ->
+            db.query("SELECT name, isInvestment FROM sources WHERE id = 2").use { cursor ->
+                cursor.moveToNext()
+                assertEquals("XTB", cursor.getString(0))
+                assertEquals(1, cursor.getInt(1))
+            }
+            db.query("SELECT title, amountMinor FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Kino", cursor.getString(0))
+                assertEquals(1999L, cursor.getLong(1))
+            }
+            db.query("SELECT COUNT(*) FROM balance_entries").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(0, cursor.getInt(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To9KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 8, true,
+            DB_NAME, 9, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
+            MIGRATION_8_9,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

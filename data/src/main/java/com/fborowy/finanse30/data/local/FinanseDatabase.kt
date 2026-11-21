@@ -19,8 +19,9 @@ import com.fborowy.finanse30.domain.model.TransactionType
         TransferEntity::class,
         PayeeRuleEntity::class,
         ImportProfileEntity::class,
+        BalanceEntryEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -32,6 +33,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun transferDao(): TransferDao
     abstract fun payeeRuleDao(): PayeeRuleDao
     abstract fun importProfileDao(): ImportProfileDao
+    abstract fun balanceEntryDao(): BalanceEntryDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -197,6 +199,32 @@ internal val MIGRATION_6_7 = object : Migration(6, 7) {
 internal val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `sources` ADD COLUMN `isInvestment` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** Adds balance entries for sources. No existing data changes. */
+internal val MIGRATION_8_9 = object : Migration(8, 9) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `balance_entries` (
+                `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                `sourceId` INTEGER NOT NULL,
+                `epochDay` INTEGER NOT NULL,
+                `amountMinor` INTEGER NOT NULL,
+                `currencyCode` TEXT NOT NULL,
+                FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`currencyCode`) REFERENCES `currencies`(`code`) ON UPDATE NO ACTION ON DELETE RESTRICT
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_balance_entries_sourceId_currencyCode_epochDay` " +
+                "ON `balance_entries` (`sourceId`, `currencyCode`, `epochDay`)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS `index_balance_entries_currencyCode` ON `balance_entries` (`currencyCode`)",
+        )
     }
 }
 

@@ -1,6 +1,8 @@
 package com.fborowy.finanse30.data.repository
 
 import androidx.room.withTransaction
+import com.fborowy.finanse30.data.local.BalanceEntryDao
+import com.fborowy.finanse30.data.local.BalanceEntryEntity
 import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CategoryEntity
 import com.fborowy.finanse30.data.local.CurrencyDao
@@ -23,6 +25,8 @@ import com.fborowy.finanse30.data.local.TransferDao
 import com.fborowy.finanse30.data.local.TransferEntity
 import com.fborowy.finanse30.data.local.TransferRow
 import com.fborowy.finanse30.data.local.TransferUpdate
+import com.fborowy.finanse30.domain.model.BalanceEntry
+import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.ImportBatch
@@ -35,6 +39,7 @@ import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
+import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
@@ -294,6 +299,43 @@ private fun TransferRow.toDomain() = Transfer(
 
 /** SQLite limits the values in one query, so long key lists are looked up in chunks. */
 private const val KEYS_PER_QUERY = 500
+
+internal class BalanceRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
+    private val dao: BalanceEntryDao,
+) : BalanceRepository {
+
+    override fun observeBalanceEntries(): Flow<List<BalanceEntry>> =
+        dao.observeAll().map { rows -> rows.map(BalanceEntryEntity::toDomain) }
+
+    override suspend fun getBalanceEntry(id: Long): BalanceEntry? = dao.getById(id)?.toDomain()
+
+    override suspend fun saveBalanceEntry(id: Long?, input: BalanceEntryInput) {
+        val entity = BalanceEntryEntity(
+            id = id ?: 0,
+            sourceId = input.sourceId,
+            epochDay = input.date.toEpochDay(),
+            amountMinor = input.amountMinor,
+            currencyCode = input.currencyCode,
+        )
+        database.withTransaction {
+            dao.deleteOthersOnDay(entity.sourceId, entity.currencyCode, entity.epochDay, exceptId = entity.id)
+            if (id == null) dao.insert(entity) else dao.update(entity)
+        }
+    }
+
+    override suspend fun deleteBalanceEntry(id: Long) {
+        dao.deleteById(id)
+    }
+}
+
+private fun BalanceEntryEntity.toDomain() = BalanceEntry(
+    id = id,
+    sourceId = sourceId,
+    date = LocalDate.ofEpochDay(epochDay),
+    amountMinor = amountMinor,
+    currencyCode = currencyCode,
+)
 
 internal class ImportRepositoryImpl @Inject constructor(
     private val database: FinanseDatabase,

@@ -2,6 +2,7 @@ package com.fborowy.finanse30.data.di
 
 import android.content.Context
 import androidx.room.Room
+import com.fborowy.finanse30.data.local.BalanceEntryDao
 import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.FinanseDatabase
@@ -14,11 +15,13 @@ import com.fborowy.finanse30.data.local.MIGRATION_4_5
 import com.fborowy.finanse30.data.local.MIGRATION_5_6
 import com.fborowy.finanse30.data.local.MIGRATION_6_7
 import com.fborowy.finanse30.data.local.MIGRATION_7_8
+import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransferDao
+import com.fborowy.finanse30.data.repository.BalanceRepositoryImpl
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
@@ -26,6 +29,7 @@ import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
+import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
@@ -58,6 +62,7 @@ internal object DatabaseModule {
                 MIGRATION_5_6,
                 MIGRATION_6_7,
                 MIGRATION_7_8,
+                MIGRATION_8_9,
             )
             .build()
 
@@ -84,6 +89,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideImportProfileDao(database: FinanseDatabase): ImportProfileDao = database.importProfileDao()
+
+    @Provides
+    fun provideBalanceEntryDao(database: FinanseDatabase): BalanceEntryDao = database.balanceEntryDao()
 }
 
 @Module
@@ -110,4 +118,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindImportRepository(impl: ImportRepositoryImpl): ImportRepository
+
+    @Binds
+    abstract fun bindBalanceRepository(impl: BalanceRepositoryImpl): BalanceRepository
 }

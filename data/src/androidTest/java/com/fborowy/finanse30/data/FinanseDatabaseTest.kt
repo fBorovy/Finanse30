@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.SeedCallback
+import com.fborowy.finanse30.data.repository.BalanceRepositoryImpl
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
@@ -14,6 +15,8 @@ import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
+import com.fborowy.finanse30.domain.model.BalanceEntry
+import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportBatch
@@ -49,6 +52,7 @@ class FinanseDatabaseTest {
     private lateinit var groups: GroupRepositoryImpl
     private lateinit var transfers: TransferRepositoryImpl
     private lateinit var imports: ImportRepositoryImpl
+    private lateinit var balances: BalanceRepositoryImpl
 
     @Before
     fun setUp() {
@@ -73,6 +77,7 @@ class FinanseDatabaseTest {
         transactions = TransactionRepositoryImpl(database.transactionDao())
         groups = GroupRepositoryImpl(database, database.groupDao(), database.transactionDao())
         transfers = TransferRepositoryImpl(database.transferDao())
+        balances = BalanceRepositoryImpl(database, database.balanceEntryDao())
         imports = ImportRepositoryImpl(
             database,
             database.transactionDao(),
@@ -370,6 +375,76 @@ class FinanseDatabaseTest {
             allTransfers().associate { it.title to (it.fromSourceId to it.toSourceId) },
         )
         assertEquals(PayeeRuleTarget.OwnSource(cash.id), imports.getPayeeRules().single().target)
+    }
+
+    @Test
+    fun balanceEntriesAreReturnedNewestFirstAndCanBeUpdatedAndDeleted() = runBlocking {
+        val (cash, broker) = twoSources()
+        currencies.addCurrency("EUR")
+        val first = LocalDate.of(2026, 11, 1)
+        val second = LocalDate.of(2026, 11, 20)
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, first, 30000, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(broker.id, second, -1250, "EUR"))
+
+        val saved = balances.observeBalanceEntries().first()
+        assertEquals(
+            listOf(
+                BalanceEntry(saved[0].id, broker.id, second, -1250, "EUR"),
+                BalanceEntry(saved[1].id, cash.id, first, 30000, "PLN"),
+            ),
+            saved,
+        )
+
+        balances.saveBalanceEntry(saved[1].id, BalanceEntryInput(cash.id, first, 31000, "PLN"))
+        assertEquals(31000L, balances.getBalanceEntry(saved[1].id)?.amountMinor)
+
+        balances.deleteBalanceEntry(saved[0].id)
+        assertEquals(listOf(saved[1].id), balances.observeBalanceEntries().first().map { it.id })
+        assertNull(balances.getBalanceEntry(saved[0].id))
+    }
+
+    @Test
+    fun aDayHasOneBalancePerSourceAndCurrency() = runBlocking {
+        val (cash, broker) = twoSources()
+        currencies.addCurrency("EUR")
+        val day = LocalDate.of(2026, 11, 21)
+        val otherDay = LocalDate.of(2026, 11, 22)
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, day, 10000, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, day, 5000, "EUR"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(broker.id, day, 70000, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, otherDay, 9000, "PLN"))
+
+        // A second entry for the same source, currency and day replaces the first.
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, day, 12000, "PLN"))
+        // Moving an entry onto a day that already has one replaces that one too.
+        val moved = balances.observeBalanceEntries().first().single { it.date == otherDay }
+        balances.saveBalanceEntry(moved.id, BalanceEntryInput(cash.id, day, 9500, "PLN"))
+
+        val entries = balances.observeBalanceEntries().first()
+        assertEquals(
+            setOf(
+                Triple(cash.id, "PLN", 9500L),
+                Triple(cash.id, "EUR", 5000L),
+                Triple(broker.id, "PLN", 70000L),
+            ),
+            entries.map { Triple(it.sourceId, it.currencyCode, it.amountMinor) }.toSet(),
+        )
+        assertEquals(3, entries.size)
+        assertTrue(entries.all { it.date == day })
+    }
+
+    @Test
+    fun deletingAnUnusedSourceDeletesItsBalanceEntriesAndTheirCurrencyCountsAsUsed() = runBlocking {
+        val (_, broker) = twoSources()
+        currencies.addCurrency("USD")
+        balances.saveBalanceEntry(null, BalanceEntryInput(broker.id, LocalDate.of(2026, 11, 21), 100, "USD"))
+
+        assertTrue(currencies.isCurrencyUsed("USD"))
+
+        sources.deleteSource(broker.id, replacementId = null)
+
+        assertTrue(balances.observeBalanceEntries().first().isEmpty())
+        assertFalse(currencies.isCurrencyUsed("USD"))
     }
 
     @Test

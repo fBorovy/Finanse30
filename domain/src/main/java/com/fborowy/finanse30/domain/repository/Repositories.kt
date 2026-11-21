@@ -1,5 +1,7 @@
 package com.fborowy.finanse30.domain.repository
 
+import com.fborowy.finanse30.domain.model.BalanceEntry
+import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.ImportBatch
@@ -63,7 +65,7 @@ interface CurrencyRepository {
     /** Returns false if this currency is already on the list. */
     suspend fun addCurrency(code: String): Boolean
 
-    /** Whether any transaction or transfer is in this currency. */
+    /** Whether any transaction, transfer or balance entry is in this currency. */
     suspend fun isCurrencyUsed(code: String): Boolean
 
     /** The currency must be unused. */
@@ -119,6 +121,22 @@ interface TransferRepository {
     suspend fun updateTransfer(id: Long, input: TransferInput)
 
     suspend fun deleteTransfer(id: Long)
+}
+
+interface BalanceRepository {
+    /** Every balance entry, newest first. */
+    fun observeBalanceEntries(): Flow<List<BalanceEntry>>
+
+    /** Returns null if the entry no longer exists. */
+    suspend fun getBalanceEntry(id: Long): BalanceEntry?
+
+    /**
+     * Adds an entry, or updates the one with [id]. Another entry for the same source, currency
+     * and day is replaced, because a day has one balance.
+     */
+    suspend fun saveBalanceEntry(id: Long?, input: BalanceEntryInput)
+
+    suspend fun deleteBalanceEntry(id: Long)
 }
 
 interface ImportRepository {

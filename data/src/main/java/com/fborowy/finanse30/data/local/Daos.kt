@@ -68,6 +68,7 @@ internal interface CurrencyDao {
         """
         SELECT EXISTS(SELECT 1 FROM transactions WHERE currencyCode = :code)
             OR EXISTS(SELECT 1 FROM transfers WHERE sentCurrencyCode = :code OR receivedCurrencyCode = :code)
+            OR EXISTS(SELECT 1 FROM balance_entries WHERE currencyCode = :code)
         """,
     )
     suspend fun isUsed(code: String): Boolean
@@ -281,4 +282,31 @@ internal interface ImportProfileDao {
     /** A profile with the same id or header is replaced. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(profile: ImportProfileEntity)
+}
+
+@Dao
+internal interface BalanceEntryDao {
+    @Query("SELECT * FROM balance_entries ORDER BY epochDay DESC, id DESC")
+    fun observeAll(): Flow<List<BalanceEntryEntity>>
+
+    @Query("SELECT * FROM balance_entries WHERE id = :id")
+    suspend fun getById(id: Long): BalanceEntryEntity?
+
+    /** Clears the day for an entry, so that saving it can't break the one-per-day rule. */
+    @Query(
+        """
+        DELETE FROM balance_entries
+        WHERE sourceId = :sourceId AND currencyCode = :currencyCode AND epochDay = :epochDay AND id != :exceptId
+        """,
+    )
+    suspend fun deleteOthersOnDay(sourceId: Long, currencyCode: String, epochDay: Long, exceptId: Long)
+
+    @Insert
+    suspend fun insert(entry: BalanceEntryEntity)
+
+    @Update
+    suspend fun update(entry: BalanceEntryEntity)
+
+    @Query("DELETE FROM balance_entries WHERE id = :id")
+    suspend fun deleteById(id: Long)
 }
