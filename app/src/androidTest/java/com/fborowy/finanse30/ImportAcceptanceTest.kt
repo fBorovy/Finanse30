@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
@@ -86,6 +88,52 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
 
         repeat(2) { deleteTransaction(shop) }
+    }
+
+    @Test
+    fun anAccountAndACategoryMissingMidImportAreAddedWithoutLeavingIt() {
+        // Not named like the bank, so the other test's "ING" account recognition isn't affected.
+        val account = "Rachunek ${Random.nextInt(1000, 10000)}"
+        val savings = "Oszczędności ${Random.nextInt(1000, 10000)}"
+        val category = "Kawa ${Random.nextInt(1000, 10000)}"
+        val shop = uniquePayee()
+        answerFilePickerWith(statementFile(shop))
+
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        chooseFromMenu(string(R.string.source_new))
+        addInDialog(account)
+        waitUntilExists(hasText(account))
+        waitUntilCount(hasText(shop), 2)
+
+        // The first row is a transfer to an account that doesn't exist yet.
+        composeRule.onAllNodesWithText(string(R.string.type_transfer)).onFirst().performClick()
+        composeRule.onNodeWithText(string(R.string.field_other_source)).performClick()
+        chooseFromMenu(string(R.string.source_new))
+        addInDialog(savings)
+        waitUntilExists(hasText(savings))
+
+        // The second row needs a category that doesn't exist yet.
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(string(R.string.field_category)))
+        composeRule.onNodeWithText(string(R.string.field_category)).performClick()
+        chooseFromMenu(string(R.string.category_new))
+        addInDialog(category)
+        waitUntilExists(hasText(category))
+
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+
+        waitUntilExists(hasText(shop) and hasText("$category · $account ·", substring = true))
+        val transfer = hasText(string(R.string.transfer_route, account, savings))
+        waitUntilExists(transfer)
+
+        deleteTransaction(shop)
+        composeRule.onNode(transfer).performScrollTo().performClick()
+        waitUntilExists(hasText(string(R.string.edit_transfer_title)))
+        waitUntilExists(hasText(savings))
+        composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(transfer).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
@@ -205,6 +253,15 @@ class ImportAcceptanceTest {
         waitUntilExists(inMenu)
         composeRule.onNode(inMenu).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** Types [name] into the open new-name dialog, replacing any suggestion, and waits for it to close. */
+    private fun addInDialog(name: String) {
+        val field = hasSetTextAction() and hasAnyAncestor(isDialog())
+        waitUntilExists(field)
+        composeRule.onNode(field).performTextReplacement(name)
+        composeRule.onNode(hasText(string(R.string.action_add)) and hasAnyAncestor(isDialog())).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
     }
 
     private fun openImport() {

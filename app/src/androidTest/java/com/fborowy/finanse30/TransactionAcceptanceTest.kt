@@ -5,9 +5,11 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -56,6 +58,31 @@ class TransactionAcceptanceTest {
         waitUntilExists(row)
         composeRule.onNode(row).assertIsDisplayed()
 
+        deleteTransaction(title)
+    }
+
+    @Test
+    fun aCategoryAndAnAccountAddedFromTheFormAreChosenForTheExpense() {
+        val title = named("Lody")
+        val category = named("Słodycze")
+        val account = named("Portfel")
+
+        openNewTransactionForm()
+        enterText(R.string.field_title, title)
+        enterText(R.string.field_amount, "8")
+
+        openCategoryMenu()
+        composeRule.onNodeWithText(string(R.string.category_new)).performClick()
+        addInDialog(category)
+        waitUntilExists(hasText(category))
+
+        composeRule.onNodeWithText(string(R.string.field_source)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.source_new)).performClick()
+        addInDialog(account)
+        waitUntilExists(hasText(account))
+        tapSave()
+
+        waitUntilExists(hasText(title) and hasText("$category · $account ·", substring = true))
         deleteTransaction(title)
     }
 
@@ -388,6 +415,16 @@ class TransactionAcceptanceTest {
         openCategoryMenu()
         waitUntilExists(hasText(name))
         composeRule.onNodeWithText(name).performClick()
+    }
+
+    /** Types [name] into the open new-name dialog and waits for it to close. */
+    private fun addInDialog(name: String) {
+        val field = hasSetTextAction() and hasAnyAncestor(isDialog())
+        waitUntilExists(field)
+        composeRule.onNode(field).performTextInput(name)
+        composeRule.onNode(hasText(string(R.string.action_add)) and hasAnyAncestor(isDialog())).performClick()
+        // The item is saved off the main thread; the dialog closes once it's chosen.
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
     }
 
     private fun tapSave() {
