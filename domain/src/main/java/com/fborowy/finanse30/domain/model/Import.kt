@@ -8,8 +8,14 @@ sealed interface PayeeRuleTarget {
     data class OwnSource(val sourceId: Long) : PayeeRuleTarget
 }
 
-/** [keyword] is matched against payees ignoring case, so "BIEDRONKA" covers every Biedronka shop. */
-data class PayeeRule(val id: Long, val keyword: String, val target: PayeeRuleTarget)
+/**
+ * [keyword] is matched against payees ignoring case, so "BIEDRONKA" covers every Biedronka shop.
+ * [title], when set, is the title of the entries the rule fills in instead of the bank's text.
+ */
+data class PayeeRule(val id: Long, val keyword: String, val target: PayeeRuleTarget, val title: String?)
+
+/** A rule an import saves, replacing any rule with the same keyword, ignoring case. */
+data class NewPayeeRule(val keyword: String, val target: PayeeRuleTarget, val title: String? = null)
 
 /** A transaction created by an import, with the key of the statement row it came from. */
 data class ImportedTransaction(val input: TransactionInput, val importKey: String)
@@ -33,7 +39,7 @@ data class ImportBatch(
     val transfers: List<ImportedTransfer> = emptyList(),
     val existingEntryKeys: ExistingEntryKeys = ExistingEntryKeys(),
     /** New or changed rules; a rule with the same keyword, ignoring case, is replaced. */
-    val rules: List<Pair<String, PayeeRuleTarget>> = emptyList(),
+    val rules: List<NewPayeeRule> = emptyList(),
     /** Balances the statement states; each replaces any entry for the same source, currency and day. */
     val balances: List<BalanceEntryInput> = emptyList(),
 )

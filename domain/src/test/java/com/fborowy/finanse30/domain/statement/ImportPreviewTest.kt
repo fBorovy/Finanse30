@@ -41,8 +41,8 @@ class ImportPreviewTest {
     @Test
     fun `a rule fills in the category, matching part of the payee and preferring the longest keyword`() {
         val rules = listOf(
-            PayeeRule(1, "BIEDRONKA", PayeeRuleTarget.Category(grocery.id)),
-            PayeeRule(2, "JMP S.A. BIEDRONKA KINO", PayeeRuleTarget.Category(fun_.id)),
+            PayeeRule(1, "BIEDRONKA", PayeeRuleTarget.Category(grocery.id), null),
+            PayeeRule(2, "JMP S.A. BIEDRONKA KINO", PayeeRuleTarget.Category(fun_.id), null),
         )
         val rows = listOf(
             row("a", -100, payee = "JMP S.A. Biedronka 730 Radom"),
@@ -60,8 +60,26 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `a rule's title becomes the title of the rows it fills in`() {
+        val rules = listOf(
+            PayeeRule(1, "JMP S.A. BIEDRONKA", PayeeRuleTarget.Category(grocery.id), "Biedronka"),
+            PayeeRule(2, "ŻABKA", PayeeRuleTarget.Category(grocery.id), null),
+        )
+        val rows = listOf(
+            row("a", -100, payee = "JMP S.A. BIEDRONKA 730 RADOM"),
+            row("b", -100, payee = "Żabka Z1234"),
+        )
+
+        val preview = preview(rows, rules = rules)
+        val batch = (buildImportBatch(bank, preview.rows, setOf("PLN")) as BatchResult.Ready).batch
+
+        assertEquals(listOf("Biedronka", null), preview.rows.map { it.title })
+        assertEquals(listOf("Biedronka", "Żabka Z1234"), batch.transactions.map { it.input.title })
+    }
+
+    @Test
     fun `an expense category from a rule isn't used for money coming in`() {
-        val rules = listOf(PayeeRule(1, "BIEDRONKA", PayeeRuleTarget.Category(grocery.id)))
+        val rules = listOf(PayeeRule(1, "BIEDRONKA", PayeeRuleTarget.Category(grocery.id), null))
 
         val preview = preview(listOf(row("a", 500, payee = "Biedronka zwrot")), rules = rules)
 
@@ -70,7 +88,7 @@ class ImportPreviewTest {
 
     @Test
     fun `transfers come from own-source rules or the statement, and skipped rows stay skipped`() {
-        val rules = listOf(PayeeRule(1, "REVOLUT", PayeeRuleTarget.OwnSource(revolut)))
+        val rules = listOf(PayeeRule(1, "REVOLUT", PayeeRuleTarget.OwnSource(revolut), null))
         val rows = listOf(
             row("a", -50000, payee = "Revolut**9475*"),
             row("b", -20000, payee = "Bankomat", suggestion = RowSuggestion.TRANSFER),

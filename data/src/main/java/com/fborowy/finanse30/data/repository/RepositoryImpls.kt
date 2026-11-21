@@ -397,7 +397,7 @@ internal class ImportRepositoryImpl @Inject constructor(
     override suspend fun getPayeeRules(): List<PayeeRule> = payeeRuleDao.getAll().map { rule ->
         val target = rule.categoryId?.let { PayeeRuleTarget.Category(it) }
             ?: PayeeRuleTarget.OwnSource(checkNotNull(rule.transferSourceId) { "Rule ${rule.id} has no target" })
-        PayeeRule(rule.id, rule.keyword, target)
+        PayeeRule(rule.id, rule.keyword, target, rule.title)
     }
 
     override suspend fun saveImport(batch: ImportBatch) {
@@ -408,13 +408,14 @@ internal class ImportRepositoryImpl @Inject constructor(
             batch.existingEntryKeys.transferKeys.forEach { (id, keys) ->
                 transferDao.setImportKeys(id, fromKey = keys.first, toKey = keys.second)
             }
-            batch.rules.forEach { (keyword, target) ->
+            batch.rules.forEach { (keyword, target, title) ->
                 payeeRuleDao.upsert(
                     PayeeRuleEntity(
                         // Upper case, because SQLite's NOCASE doesn't fold Polish letters.
                         keyword = keyword.trim().uppercase(),
                         categoryId = (target as? PayeeRuleTarget.Category)?.categoryId,
                         transferSourceId = (target as? PayeeRuleTarget.OwnSource)?.sourceId,
+                        title = title?.trim()?.takeIf { it.isNotEmpty() },
                     ),
                 )
             }

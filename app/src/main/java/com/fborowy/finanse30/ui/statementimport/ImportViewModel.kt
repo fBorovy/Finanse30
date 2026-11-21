@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionType
@@ -446,11 +447,11 @@ class ImportViewModel @Inject constructor(
     }
 
     /**
-     * The row's title as typed, or until then the bank's payee or description. A transfer starts
-     * untitled, so the list shows its route.
+     * The row's title as typed, or until then its rule's title, or else the bank's payee or
+     * description. A transfer without a rule title starts untitled, so the list shows its route.
      */
     fun titleOf(index: Int): String = titles[index] ?: session.value.rows.getOrNull(index)?.preview?.let {
-        if (it.decision is ImportDecision.Transfer) "" else it.row.suggestedTitle()
+        it.title ?: if (it.decision is ImportDecision.Transfer) "" else it.row.suggestedTitle()
     }.orEmpty()
 
     fun onTitleChange(index: Int, title: String) {
@@ -475,7 +476,7 @@ class ImportViewModel @Inject constructor(
         viewModelScope.launch {
             val result = saveImport(
                 sourceId,
-                current.rows.mapIndexed { index, row -> row.preview.copy(title = titles[index]) },
+                current.rows.mapIndexed { index, row -> row.preview.copy(title = titles[index] ?: row.preview.title) },
                 rulesToSave(current.rows),
                 current.balances,
             )
@@ -498,7 +499,7 @@ class ImportViewModel @Inject constructor(
     }
 
     /** New rules from rows the user decided on and asked to remember, one per keyword. */
-    private fun rulesToSave(rows: List<ImportRowState>): List<Pair<String, PayeeRuleTarget>> =
+    private fun rulesToSave(rows: List<ImportRowState>): List<NewPayeeRule> =
         rows.withIndex().mapNotNull { (index, row) ->
             val keyword = keywords[index]?.trim().orEmpty()
             val preview = row.preview
@@ -511,8 +512,8 @@ class ImportViewModel @Inject constructor(
                 is ImportDecision.Transfer -> decision.otherSourceId?.let { PayeeRuleTarget.OwnSource(it) }
                 ImportDecision.Skip -> null
             }
-            target?.let { keyword.uppercase() to it }
-        }.distinctBy { it.first }
+            target?.let { NewPayeeRule(keyword.uppercase(), it) }
+        }.distinctBy { it.keyword }
 
     private fun applyToSimilar(index: Int, decision: ImportDecision, isOpen: (ImportDecision) -> Boolean) {
         val rows = session.value.rows

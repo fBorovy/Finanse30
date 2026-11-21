@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
@@ -55,7 +56,7 @@ class SaveImportUseCase @Inject constructor(
     suspend operator fun invoke(
         sourceId: Long,
         rows: List<PreviewRow>,
-        rules: List<Pair<String, PayeeRuleTarget>>,
+        rules: List<NewPayeeRule>,
         balances: List<StatementBalance> = emptyList(),
     ): BatchResult {
         val currencies = currencyRepository.observeCurrencyCodes().first().toSet()

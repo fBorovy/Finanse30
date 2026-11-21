@@ -22,6 +22,7 @@ import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.ImportedTransaction
 import com.fborowy.finanse30.domain.model.ImportedTransfer
+import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -366,7 +367,7 @@ class FinanseDatabaseTest {
         transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", date, revolut.id, expense.id, null))
         transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 100, "PLN", revolut.id, 100, "PLN"))
         transfers.addTransfer(TransferInput("Inwestycja", date, revolut.id, 200, "PLN", broker.id, 200, "PLN"))
-        imports.saveImport(ImportBatch(rules = listOf("REVOLUT" to PayeeRuleTarget.OwnSource(revolut.id))))
+        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("REVOLUT", PayeeRuleTarget.OwnSource(revolut.id)))))
 
         sources.deleteSource(revolut.id, replacementId = cash.id)
 
@@ -545,7 +546,7 @@ class FinanseDatabaseTest {
     @Test
     fun deletingAnUnusedSourceDeletesItsRules() = runBlocking {
         val (_, broker) = twoSources()
-        imports.saveImport(ImportBatch(rules = listOf("XTB" to PayeeRuleTarget.OwnSource(broker.id))))
+        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("XTB", PayeeRuleTarget.OwnSource(broker.id)))))
 
         sources.deleteSource(broker.id, replacementId = null)
 
@@ -577,7 +578,7 @@ class FinanseDatabaseTest {
         val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()
         val used = allTransactions().first().categoryId
         val other = if (used == entertainment.id) grocery else entertainment
-        imports.saveImport(ImportBatch(rules = listOf("KINO" to PayeeRuleTarget.Category(used))))
+        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("KINO", PayeeRuleTarget.Category(used)))))
         assertEquals(3, categories.countCategoryUses(used))
 
         categories.deleteCategory(used, replacementId = other.id)
@@ -742,7 +743,7 @@ class FinanseDatabaseTest {
             imports.saveImport(
                 ImportBatch(
                     transactions = listOf(ImportedTransaction(input, "ing:1"), ImportedTransaction(input, "ing:1")),
-                    rules = listOf("KAWIARNIA" to PayeeRuleTarget.Category(expense.id)),
+                    rules = listOf(NewPayeeRule("KAWIARNIA", PayeeRuleTarget.Category(expense.id))),
                 ),
             )
         }
@@ -753,25 +754,27 @@ class FinanseDatabaseTest {
     }
 
     @Test
-    fun payeeRulesAreStoredInUpperCaseAndReplacedByTheSameKeyword() = runBlocking {
+    fun payeeRulesAreStoredInUpperCaseWithTheirTitleAndReplacedByTheSameKeyword() = runBlocking {
         val (_, broker) = twoSources()
         val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()
 
         imports.saveImport(
             ImportBatch(
                 rules = listOf(
-                    "żabka" to PayeeRuleTarget.Category(entertainment.id),
-                    "Revolut**" to PayeeRuleTarget.OwnSource(broker.id),
+                    NewPayeeRule("żabka", PayeeRuleTarget.Category(entertainment.id), title = "Przekąski"),
+                    NewPayeeRule("Revolut**", PayeeRuleTarget.OwnSource(broker.id)),
                 ),
             ),
         )
-        imports.saveImport(ImportBatch(rules = listOf(" ŻABKA " to PayeeRuleTarget.Category(grocery.id))))
+        imports.saveImport(
+            ImportBatch(rules = listOf(NewPayeeRule(" ŻABKA ", PayeeRuleTarget.Category(grocery.id), title = " Żabka "))),
+        )
 
-        val rules = imports.getPayeeRules().associate { it.keyword to it.target }
+        val rules = imports.getPayeeRules().associate { it.keyword to (it.target to it.title) }
         assertEquals(
             mapOf(
-                "REVOLUT**" to PayeeRuleTarget.OwnSource(broker.id),
-                "ŻABKA" to PayeeRuleTarget.Category(grocery.id),
+                "REVOLUT**" to (PayeeRuleTarget.OwnSource(broker.id) to null),
+                "ŻABKA" to (PayeeRuleTarget.Category(grocery.id) to "Żabka"),
             ),
             rules,
         )

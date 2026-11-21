@@ -7,6 +7,7 @@ import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.ImportedTransaction
 import com.fborowy.finanse30.domain.model.ImportedTransfer
 import com.fborowy.finanse30.domain.model.PayeeRule
+import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -94,6 +95,7 @@ fun buildImportPreview(
             decision = decide(row, rule?.target, categoryTypes),
             match = matches[index],
             rule = rule?.keyword,
+            title = rule?.title,
         )
     }
     return ImportPreview(previewRows, alreadyImportedCount = rows.size - newRows.size)
@@ -203,7 +205,7 @@ fun buildImportBatch(
     sourceId: Long,
     rows: List<PreviewRow>,
     currencyCodes: Set<String>,
-    rules: List<Pair<String, PayeeRuleTarget>> = emptyList(),
+    rules: List<NewPayeeRule> = emptyList(),
     balances: List<StatementBalance> = emptyList(),
 ): BatchResult {
     val problems = mutableListOf<ImportProblem>()
