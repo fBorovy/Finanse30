@@ -47,7 +47,8 @@ sealed interface ExistingMatch {
 /**
  * A statement row as the preview shows it. When [match] is set and [useMatch] is true, saving
  * attaches the row's key to that entry instead of adding it again; otherwise [decision] applies.
- * [rule] is the keyword whose rule filled in the decision.
+ * [rule] is the keyword whose rule filled in the decision. [title] is the title the user typed;
+ * when it is null or blank, a transaction is titled by [suggestedTitle] and a transfer has none.
  */
 data class PreviewRow(
     val row: StatementRow,
@@ -55,6 +56,7 @@ data class PreviewRow(
     val match: ExistingMatch? = null,
     val useMatch: Boolean = match != null,
     val rule: String? = null,
+    val title: String? = null,
 )
 
 data class ImportPreview(
@@ -232,7 +234,7 @@ fun buildImportBatch(
                     problems.add(ImportProblem.MissingCategory(row))
                 } else {
                     val input = TransactionInput(
-                        title = row.title(),
+                        title = preview.typedTitle() ?: row.suggestedTitle(),
                         amountMinor = magnitude,
                         currencyCode = row.currencyCode,
                         date = row.date,
@@ -251,7 +253,7 @@ fun buildImportBatch(
                     else -> {
                         val isOut = row.amountMinor < 0
                         val input = TransferInput(
-                            title = null,
+                            title = preview.typedTitle(),
                             date = row.date,
                             fromSourceId = if (isOut) sourceId else other,
                             sentAmountMinor = magnitude,
@@ -289,7 +291,10 @@ fun buildImportBatch(
 }
 
 /** A transaction needs a title; the payee is the most recognisable one. */
-private fun StatementRow.title(): String = payee.ifBlank { description }.ifBlank { importKey.substringBefore(':') }
+/** The title an imported transaction gets unless the user types another: its payee, else its description. */
+fun StatementRow.suggestedTitle(): String = payee.ifBlank { description }.ifBlank { importKey.substringBefore(':') }
+
+private fun PreviewRow.typedTitle(): String? = title?.trim()?.takeIf { it.isNotEmpty() }
 
 private val DIGITS = Regex("""\d""")
 private val NON_LETTERS = Regex("""[^\p{L}]""")

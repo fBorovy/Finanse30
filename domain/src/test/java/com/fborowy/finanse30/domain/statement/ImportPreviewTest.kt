@@ -231,6 +231,21 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `a typed title replaces the bank's, and a blank one keeps it for a transaction and none for a transfer`() {
+        val rows = listOf(
+            PreviewRow(row("typed", -100, payee = "JMP S.A. BIEDRONKA 730"), ImportDecision.Expense(grocery.id), title = " Biedronka "),
+            PreviewRow(row("blank", -100, payee = "Żabka"), ImportDecision.Expense(grocery.id), title = "  "),
+            PreviewRow(row("to-xtb", -50000, payee = "XTB"), ImportDecision.Transfer(revolut), title = "Wpłata na XTB"),
+            PreviewRow(row("to-revolut", -100, payee = "Revolut**"), ImportDecision.Transfer(revolut), title = ""),
+        )
+
+        val batch = (buildImportBatch(bank, rows, setOf("PLN")) as BatchResult.Ready).batch
+
+        assertEquals(listOf("Biedronka", "Żabka"), batch.transactions.map { it.input.title })
+        assertEquals(listOf("Wpłata na XTB", null), batch.transfers.map { it.input.title })
+    }
+
+    @Test
     fun `suggested keywords keep the first words without numbers`() {
         assertEquals("JMP S.A. BIEDRONKA", suggestKeyword("JMP S.A. BIEDRONKA 730 RADOM"))
         assertEquals("ŻABKA", suggestKeyword("Żabka Z1234 K.1"))
