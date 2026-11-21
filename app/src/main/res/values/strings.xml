@@ -229,6 +229,19 @@
     <string name="investments_empty">Nie masz jeszcze kont inwestycyjnych. Wybierz je spośród źródeł, np. XTB albo konto maklerskie. Wpłaty zapisuj jako przelewy na te konta.</string>
     <string name="investments_total">Wpłacono łącznie (netto)</string>
     <string name="investments_total_note">Bez przelewów między kontami inwestycyjnymi</string>
+    <string name="investments_total_value">Wartość łącznie</string>
+    <string name="investments_value">Wartość</string>
+    <string name="investments_value_date">Stan z %1$s</string>
+    <string name="investments_gain">Zysk</string>
+    <string name="gain_with_percent">%1$s (%2$s)</string>
+    <string name="percent_positive">+%1$s%%</string>
+    <string name="percent_negative">−%1$s%%</string>
+    <plurals name="investments_without_value">
+        <item quantity="one">%d konto nie ma jeszcze wartości, więc nie jest w sumie</item>
+        <item quantity="few">%d konta nie mają jeszcze wartości, więc nie są w sumie</item>
+        <item quantity="many">%d kont nie ma jeszcze wartości, więc nie są w sumie</item>
+        <item quantity="other">%d konta nie ma jeszcze wartości, więc nie są w sumie</item>
+    </plurals>
     <string name="investments_paid_in">Wpłacono</string>
     <string name="investments_withdrawn">Wypłacono</string>
     <string name="investments_net">Netto</string>

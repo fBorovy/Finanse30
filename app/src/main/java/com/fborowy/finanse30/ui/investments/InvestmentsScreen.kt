@@ -29,6 +29,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -39,12 +41,21 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.CurrencyGain
 import com.fborowy.finanse30.domain.money.InvestmentAccount
+import com.fborowy.finanse30.domain.money.InvestmentSummary
+import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.amountsText
+import com.fborowy.finanse30.ui.components.differenceText
+import com.fborowy.finanse30.ui.components.toDisplayText
+import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun InvestmentsScreen(viewModel: InvestmentsViewModel = hiltViewModel()) {
+fun InvestmentsScreen(
+    onOpenAccount: (Long) -> Unit,
+    viewModel: InvestmentsViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (state.isChoosingAccounts) {
@@ -92,16 +103,18 @@ fun InvestmentsScreen(viewModel: InvestmentsViewModel = hiltViewModel()) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (accounts.isNotEmpty()) {
-                    item(key = "total") { TotalCard(state.summary.totalNet) }
+                    item(key = "total") { TotalCard(state.summary) }
                 }
-                items(accounts, key = { it.source.id }) { AccountCard(it) }
+                items(accounts, key = { it.source.id }) { account ->
+                    AccountCard(account, onClick = { onOpenAccount(account.source.id) })
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TotalCard(totalNet: List<CurrencyAmount>) {
+private fun TotalCard(summary: InvestmentSummary) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
@@ -110,40 +123,104 @@ private fun TotalCard(totalNet: List<CurrencyAmount>) {
             modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(stringResource(R.string.investments_total), style = MaterialTheme.typography.titleMedium)
-            Text(amountsText(totalNet), style = MaterialTheme.typography.headlineSmall)
+            if (summary.totalValue.isNotEmpty()) {
+                Text(stringResource(R.string.investments_total_value), style = MaterialTheme.typography.titleMedium)
+                Text(amountsText(summary.totalValue), style = MaterialTheme.typography.headlineSmall)
+                GainLine(stringResource(R.string.investments_gain), summary.totalGain)
+            }
+            AmountLine(stringResource(R.string.investments_total), summary.totalNet)
             Text(
                 stringResource(R.string.investments_total_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (summary.accountsWithoutValue > 0) {
+                Text(
+                    pluralStringResource(
+                        R.plurals.investments_without_value,
+                        summary.accountsWithoutValue,
+                        summary.accountsWithoutValue,
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun AccountCard(account: InvestmentAccount) {
-    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+private fun AccountCard(account: InvestmentAccount, onClick: () -> Unit) {
+    // A clickable card already reads out its contents as one item.
+    OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
-            modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(account.source.name, style = MaterialTheme.typography.titleMedium)
+            if (account.value.isEmpty()) {
+                TextLine(stringResource(R.string.investments_value), stringResource(R.string.balance_missing))
+            } else {
+                AmountLine(stringResource(R.string.investments_value), account.value, isEmphasised = true)
+                account.valueDate?.let {
+                    Text(
+                        stringResource(R.string.investments_value_date, it.toDisplayText()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                GainLine(stringResource(R.string.investments_gain), account.gain)
+            }
             AmountLine(stringResource(R.string.investments_paid_in), account.paidIn)
             AmountLine(stringResource(R.string.investments_withdrawn), account.withdrawn)
-            AmountLine(stringResource(R.string.investments_net), account.net, isEmphasised = true)
+            AmountLine(stringResource(R.string.investments_net), account.net)
         }
     }
 }
 
 @Composable
 private fun AmountLine(label: String, amounts: List<CurrencyAmount>, isEmphasised: Boolean = false) {
+    TextLine(label, amountsText(amounts), isEmphasised = isEmphasised)
+}
+
+/** Each currency's gain, such as "+120,00 zł (+15,00%)", green when all gained and red when all lost. */
+@Composable
+private fun GainLine(label: String, gains: List<CurrencyGain>) {
+    val color = when {
+        gains.all { it.amountMinor >= 0 } -> MaterialTheme.colorScheme.primary
+        gains.all { it.amountMinor < 0 } -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurface
+    }
+    val text = gains.map { gainText(it) }.joinToString(stringResource(R.string.amounts_separator))
+    TextLine(label, text, isEmphasised = true, color = color)
+}
+
+@Composable
+private fun gainText(gain: CurrencyGain): String {
+    val amount = differenceText(gain.amountMinor, gain.currencyCode)
+    val basisPoints = gain.basisPoints ?: return amount
+    val percent = stringResource(
+        if (basisPoints < 0) R.string.percent_negative else R.string.percent_positive,
+        // Basis points are hundredths of a percent, so they format like grosze.
+        formatAmount(basisPoints.absoluteValue),
+    )
+    return stringResource(R.string.gain_with_percent, amount, percent)
+}
+
+@Composable
+private fun TextLine(
+    label: String,
+    value: String,
+    isEmphasised: Boolean = false,
+    color: Color = Color.Unspecified,
+) {
     val style = if (isEmphasised) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
     Row {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
         Text(
-            text = amountsText(amounts),
+            text = value,
             style = style,
+            color = color,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(),
         )

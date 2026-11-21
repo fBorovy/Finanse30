@@ -267,7 +267,7 @@ class TransactionAcceptanceTest {
     }
 
     @Test
-    fun aTransferToAnInvestmentAccountShowsAsPaidInOnTheInvestmentsTab() {
+    fun aTransferToAnInvestmentAccountShowsAsPaidInAndItsValueGivesTheGain() {
         val broker = named("XTB")
         val title = named("Wpłata na XTB")
         addSource(broker)
@@ -296,6 +296,23 @@ class TransactionAcceptanceTest {
         val paidAccount = hasText(broker) and hasText(string(R.string.amount_plain, "250,00", "zł"))
         waitUntilExists(paidAccount)
         composeRule.onNode(paidAccount).performScrollTo().assertIsDisplayed()
+
+        // The account is worth 300 zł after 250 zł went in: a gain of 50 zł, which is 20%.
+        composeRule.onNode(paidAccount).performClick()
+        waitUntilExists(hasText(string(R.string.balance_history_empty)))
+        composeRule.onNodeWithContentDescription(string(R.string.balance_add)).performClick()
+        composeRule.onNodeWithText(string(R.string.field_balance)).performTextInput("300")
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+        waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, "300,00", "zł")))
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        val gain = string(
+            R.string.gain_with_percent,
+            string(R.string.amount_income, "50,00", "zł"),
+            string(R.string.percent_positive, "20,00"),
+        )
+        val valuedAccount = hasText(broker) and hasText(gain)
+        waitUntilExists(valuedAccount)
+        composeRule.onNode(valuedAccount).performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
         waitUntilExists(hasText(title))

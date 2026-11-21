@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.money.InvestmentSummary
-import com.fborowy.finanse30.domain.money.SourceBalances
 import com.fborowy.finanse30.domain.money.summarizeInvestments
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
+import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -30,6 +30,7 @@ data class InvestmentsUiState(
 class InvestmentsViewModel @Inject constructor(
     private val sourceRepository: SourceRepository,
     transferRepository: TransferRepository,
+    observeBalances: ObserveSourceBalancesUseCase,
 ) : ViewModel() {
 
     private val isChoosingAccounts = MutableStateFlow(false)
@@ -37,17 +38,12 @@ class InvestmentsViewModel @Inject constructor(
     val uiState: StateFlow<InvestmentsUiState> = combine(
         sourceRepository.observeSources(),
         transferRepository.observeAllTransfers(),
+        observeBalances(),
         isChoosingAccounts,
-    ) { sources, transfers, isChoosing ->
+    ) { sources, transfers, balances, isChoosing ->
         InvestmentsUiState(
             isLoading = false,
-            // Balance entries are shown here once the Konta tab can add them.
-            summary = summarizeInvestments(
-                sources,
-                transfers,
-                SourceBalances(emptyList(), emptyList()),
-                LocalDate.now(),
-            ),
+            summary = summarizeInvestments(sources, transfers, balances, LocalDate.now()),
             sources = sources,
             isChoosingAccounts = isChoosing,
         )
