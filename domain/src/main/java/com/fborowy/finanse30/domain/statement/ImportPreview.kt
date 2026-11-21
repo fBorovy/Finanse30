@@ -48,7 +48,8 @@ sealed interface ExistingMatch {
  * A statement row as the preview shows it. When [match] is set and [useMatch] is true, saving
  * attaches the row's key to that entry instead of adding it again; otherwise [decision] applies.
  * [rule] is the keyword whose rule filled in the decision. [title] is the title the user typed;
- * when it is null or blank, a transaction is titled by [suggestedTitle] and a transfer has none.
+ * when it is null, a transaction is titled by [suggestedTitle]. A blank one is a problem for a
+ * transaction, and leaves a transfer untitled.
  */
 data class PreviewRow(
     val row: StatementRow,
@@ -180,6 +181,9 @@ sealed interface ImportProblem {
     data class MissingCategory(override val row: StatementRow) : ImportProblem
     data class MissingOtherSource(override val row: StatementRow) : ImportProblem
 
+    /** The user cleared a transaction's title, so they most likely meant to type another. */
+    data class MissingTitle(override val row: StatementRow) : ImportProblem
+
     /** Transferring to the source being imported would be a transfer to itself. */
     data class SameSource(override val row: StatementRow) : ImportProblem
     data class CurrencyNotOnList(override val row: StatementRow) : ImportProblem
@@ -232,6 +236,8 @@ fun buildImportBatch(
                     ?: (decision as? ImportDecision.Income)?.categoryId
                 if (categoryId == null) {
                     problems.add(ImportProblem.MissingCategory(row))
+                } else if (preview.title != null && preview.title.isBlank()) {
+                    problems.add(ImportProblem.MissingTitle(row))
                 } else {
                     val input = TransactionInput(
                         title = preview.typedTitle() ?: row.suggestedTitle(),

@@ -284,6 +284,7 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
                     text = when (problem) {
                         is ImportProblem.MissingCategory -> stringResource(R.string.error_missing_category)
                         is ImportProblem.MissingOtherSource -> stringResource(R.string.import_error_other_source)
+                        is ImportProblem.MissingTitle -> stringResource(R.string.error_missing_title)
                         is ImportProblem.SameSource -> stringResource(R.string.import_error_same_source)
                         is ImportProblem.CurrencyNotOnList -> stringResource(R.string.import_currency_missing, row.currencyCode)
                     },
@@ -327,6 +328,7 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             onValueChange = { viewModel.onTitleChange(index, it) },
             singleLine = true,
             label = { Text(stringResource(if (isTransfer) R.string.field_title_optional else R.string.field_title)) },
+            isError = rowState.problem is ImportProblem.MissingTitle,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )

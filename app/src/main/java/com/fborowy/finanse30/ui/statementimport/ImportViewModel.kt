@@ -413,6 +413,7 @@ class ImportViewModel @Inject constructor(
 
     fun onTitleChange(index: Int, title: String) {
         titles[index] = title
+        if (session.value.rows.getOrNull(index)?.problem is ImportProblem.MissingTitle) updateRow(index) { it }
     }
 
     fun addCurrency(code: String) {

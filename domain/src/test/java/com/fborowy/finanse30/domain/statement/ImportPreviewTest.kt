@@ -231,10 +231,10 @@ class ImportPreviewTest {
     }
 
     @Test
-    fun `a typed title replaces the bank's, and a blank one keeps it for a transaction and none for a transfer`() {
+    fun `a typed title replaces the bank's, and a cleared one leaves a transfer untitled`() {
         val rows = listOf(
             PreviewRow(row("typed", -100, payee = "JMP S.A. BIEDRONKA 730"), ImportDecision.Expense(grocery.id), title = " Biedronka "),
-            PreviewRow(row("blank", -100, payee = "Żabka"), ImportDecision.Expense(grocery.id), title = "  "),
+            PreviewRow(row("untouched", -100, payee = "Żabka"), ImportDecision.Expense(grocery.id)),
             PreviewRow(row("to-xtb", -50000, payee = "XTB"), ImportDecision.Transfer(revolut), title = "Wpłata na XTB"),
             PreviewRow(row("to-revolut", -100, payee = "Revolut**"), ImportDecision.Transfer(revolut), title = ""),
         )
@@ -243,6 +243,15 @@ class ImportPreviewTest {
 
         assertEquals(listOf("Biedronka", "Żabka"), batch.transactions.map { it.input.title })
         assertEquals(listOf("Wpłata na XTB", null), batch.transfers.map { it.input.title })
+    }
+
+    @Test
+    fun `a transaction whose title was cleared is a problem`() {
+        val rows = listOf(PreviewRow(row("blank", -100, payee = "Żabka"), ImportDecision.Expense(grocery.id), title = "  "))
+
+        val problems = (buildImportBatch(bank, rows, setOf("PLN")) as BatchResult.Problems).problems
+
+        assertEquals(listOf(ImportProblem.MissingTitle(rows[0].row)), problems)
     }
 
     @Test
