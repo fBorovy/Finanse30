@@ -225,7 +225,8 @@ fun DateField(
 
 /**
  * A list of names with a form for adding a new one. Used for sources, categories and groups.
- * [trailing] shows on the right of each item, a pencil unless given.
+ * [hint] shows under the name field while there's no error. [trailing] shows on the right of
+ * each item, a pencil unless given.
  */
 @Composable
 fun NameListContent(
@@ -233,6 +234,7 @@ fun NameListContent(
     newName: String,
     newNameLabel: String,
     error: AddNameResult?,
+    hint: String? = null,
     onNewNameChange: (String) -> Unit,
     onAdd: () -> Unit,
     onItemClick: (NamedItem) -> Unit,
@@ -257,7 +259,7 @@ fun NameListContent(
                 singleLine = true,
                 label = { Text(newNameLabel) },
                 isError = errorText != null,
-                supportingText = errorText?.let { { Text(it) } },
+                supportingText = (errorText ?: hint)?.let { { Text(it) } },
                 modifier = Modifier.weight(1f),
             )
             Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {

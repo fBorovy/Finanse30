@@ -102,6 +102,7 @@ fun AccountsScreen(
             newName = viewModel.newName,
             newNameLabel = stringResource(R.string.sources_new),
             error = state.error,
+            hint = stringResource(R.string.accounts_hint),
             onNewNameChange = viewModel::onNewNameChange,
             onAdd = viewModel::add,
             onItemClick = { onOpenAccount(it.id) },
