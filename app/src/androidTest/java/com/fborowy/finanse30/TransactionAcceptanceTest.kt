@@ -242,6 +242,42 @@ class TransactionAcceptanceTest {
         deleteTransaction(title)
     }
 
+    @Test
+    fun aTransferToAnInvestmentAccountShowsAsPaidInOnTheInvestmentsTab() {
+        val broker = named("XTB")
+        val title = named("Wpłata na XTB")
+        addSource(broker)
+
+        composeRule.onNodeWithText(string(R.string.investments_title)).performClick()
+        waitUntilExists(hasText(string(R.string.investments_choose_accounts)))
+        composeRule.onNodeWithText(string(R.string.investments_choose_accounts)).performClick()
+        waitUntilExists(hasText(broker))
+        composeRule.onNodeWithText(broker).performClick()
+        composeRule.onNodeWithText(string(R.string.action_ok)).performClick()
+        val emptyAccount = hasText(broker) and hasText(string(R.string.amount_plain, "0,00", "zł"))
+        waitUntilExists(emptyAccount)
+
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
+        enterText(R.string.field_title_optional, title)
+        enterText(R.string.field_amount, "250")
+        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        waitUntilExists(hasText(broker))
+        composeRule.onNodeWithText(broker).performClick()
+        tapSave()
+        waitUntilExists(hasText(title))
+
+        composeRule.onNodeWithText(string(R.string.investments_title)).performClick()
+        val paidAccount = hasText(broker) and hasText(string(R.string.amount_plain, "250,00", "zł"))
+        waitUntilExists(paidAccount)
+        composeRule.onNode(paidAccount).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+        waitUntilExists(hasText(title))
+        deleteTransaction(title)
+    }
+
     private fun addSource(name: String) {
         composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
         composeRule.onNodeWithText(string(R.string.sources_title)).performClick()
