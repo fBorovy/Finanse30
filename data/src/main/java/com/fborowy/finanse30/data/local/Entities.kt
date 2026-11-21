@@ -237,6 +237,8 @@ internal data class PayeeRuleEntity(
     @ColumnInfo(collate = ColumnInfo.NOCASE) val keyword: String,
     val categoryId: Long?,
     val transferSourceId: Long?,
+    /** The title given to entries the rule fills in; null keeps the bank's text. */
+    val title: String? = null,
 )
 
 /** A transaction's editable values, so editing it in the form leaves its import key alone. */

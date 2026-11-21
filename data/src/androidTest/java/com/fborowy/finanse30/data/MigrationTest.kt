@@ -13,6 +13,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_5_6
 import com.fborowy.finanse30.data.local.MIGRATION_6_7
 import com.fborowy.finanse30.data.local.MIGRATION_7_8
 import com.fborowy.finanse30.data.local.MIGRATION_8_9
+import com.fborowy.finanse30.data.local.MIGRATION_9_10
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -392,16 +393,35 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To9KeepsTransactions() {
+    fun migrating9To10KeepsRulesWithoutATitle() {
+        helper.createDatabase(DB_NAME, 9).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO payee_rules (keyword, categoryId, transferSourceId) VALUES ('BIEDRONKA', 1, NULL)")
+        }
+
+        // Also checks that the migrated structure matches the version 10 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 10, true, MIGRATION_9_10).use { db ->
+            db.query("SELECT keyword, categoryId, title FROM payee_rules").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("BIEDRONKA", cursor.getString(0))
+                assertEquals(1L, cursor.getLong(1))
+                assertTrue(cursor.isNull(2))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To10KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 9, true,
+            DB_NAME, 10, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9,
+            MIGRATION_8_9, MIGRATION_9_10,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

@@ -21,7 +21,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
         ImportProfileEntity::class,
         BalanceEntryEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -247,5 +247,12 @@ internal class SeedCallback(private val context: Context) : RoomDatabase.Callbac
                 arrayOf(context.getString(name), type.name),
             )
         }
+    }
+}
+
+/** Payee rules can also remember a title. Existing rules get none, so they keep the bank's text. */
+internal val MIGRATION_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE payee_rules ADD COLUMN title TEXT")
     }
 }
