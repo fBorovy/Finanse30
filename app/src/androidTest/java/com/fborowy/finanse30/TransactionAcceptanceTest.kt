@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -14,8 +15,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fborowy.finanse30.ui.transactions.TOTALS_TAG
 import java.time.YearMonth
@@ -244,7 +247,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun aBalanceEnteredOnAnAccountShowsOnItsScreenAndOnTheKontaTab() {
-        val account = named("ING")
+        val account = named("Konto")
         val balance = string(R.string.amount_plain, "500,00", "zł")
         addSource(account)
         val totalsBefore = totalsText()
@@ -332,6 +335,11 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        // An open keyboard shrinks the list, and a row below it isn't drawn, so it can't be found.
+        Espresso.closeSoftKeyboard()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(name)) }.isSuccess
+        }
         waitUntilExists(hasText(name) and hasSetTextAction().not())
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
         waitUntilExists(hasText(string(R.string.transactions_title)))
