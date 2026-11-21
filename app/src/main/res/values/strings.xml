@@ -91,7 +91,7 @@
     <string name="field_amount">Kwota</string>
     <string name="field_currency">Waluta</string>
     <string name="field_date">Data</string>
-    <string name="field_source">Źródło</string>
+    <string name="field_source">Konto</string>
     <string name="field_from">Z</string>
     <string name="field_to">Do</string>
     <string name="field_received_currency">Waluta docelowa</string>
@@ -107,7 +107,7 @@
     <string name="action_choose_date">Wybierz datę</string>
     <string name="action_more_options">Więcej opcji</string>
 
-    <string name="sources_new">Nowe źródło</string>
+    <string name="sources_new">Nowe konto</string>
     <string name="categories_title">Kategorie</string>
     <string name="categories_new">Nowa kategoria</string>
     <string name="currencies_title">Waluty</string>
@@ -120,16 +120,16 @@
     <string name="group_name">Nazwa grupy</string>
     <string name="group_none">Brak</string>
     <string name="group_new">Nowa grupa…</string>
-    <string name="source_new">Nowe źródło…</string>
+    <string name="source_new">Nowe konto…</string>
 
     <string name="error_missing_title">Podaj tytuł</string>
     <string name="error_invalid_amount">Podaj poprawną kwotę, np. 12,50</string>
     <string name="error_missing_currency">Wybierz walutę</string>
-    <string name="error_missing_source">Wybierz źródło</string>
+    <string name="error_missing_source">Wybierz konto</string>
     <string name="error_missing_category">Wybierz kategorię</string>
     <string name="error_missing_from_source">Wybierz, skąd idą pieniądze</string>
     <string name="error_missing_to_source">Wybierz, dokąd idą pieniądze</string>
-    <string name="error_same_source">Wybierz dwa różne źródła</string>
+    <string name="error_same_source">Wybierz dwa różne konta</string>
     <string name="error_invalid_received_amount">Podaj otrzymaną kwotę, np. 925,40</string>
     <string name="error_name_blank">Podaj nazwę</string>
     <string name="import_title">Importuj wyciąg</string>
@@ -232,7 +232,7 @@
 
     <string name="investments_title">Inwestycje</string>
     <string name="investments_choose_accounts">Wybierz konta</string>
-    <string name="investments_empty">Nie masz jeszcze kont inwestycyjnych. Wybierz je spośród źródeł, np. XTB albo konto maklerskie. Wpłaty zapisuj jako przelewy na te konta.</string>
+    <string name="investments_empty">Nie masz jeszcze kont inwestycyjnych. Wybierz je spośród swoich kont, np. XTB albo konto maklerskie. Wpłaty zapisuj jako przelewy na te konta.</string>
     <string name="investments_total">Wpłacono łącznie (netto)</string>
     <string name="investments_total_note">Bez przelewów między kontami inwestycyjnymi</string>
     <string name="investments_total_value">Wartość łącznie</string>
@@ -252,7 +252,7 @@
     <string name="investments_withdrawn">Wypłacono</string>
     <string name="investments_net">Netto</string>
     <string name="investments_picker_title">Konta inwestycyjne</string>
-    <string name="investments_picker_hint">Nowe konto dodasz w Źródłach.</string>
+    <string name="investments_picker_hint">Nowe konto dodasz w zakładce Konta.</string>
 
     <string name="profile_delete_message">Zaimportowane wpisy zostaną. Przy następnym imporcie z tego banku trzeba będzie znowu dopasować kolumny.</string>
 </resources>

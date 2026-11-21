@@ -7,7 +7,7 @@ Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 ## Product
 
 - The app tracks expenses and incomes. Each has a required title, which is its main label in the list.
-- Each expense or income comes from a source, such as cash or a bank account. Users can add their own sources, including several bank accounts. The app starts with one source: Gotówka (cash).
+- Each expense or income comes from a source, such as cash or a bank account. Users can add their own sources, including several bank accounts. The app starts with one source: Gotówka (cash). The UI calls every source "Konto" (plural "Konta", the tab's name), cash included; never "źródło".
 - Each expense or income has a category. Users can add their own categories.
 - Expenses and incomes have separate category lists. Initial categories, shown in Polish in the app:
   - Expenses: Grocery (Zakupy spożywcze), Entertainment (Rozrywka)
