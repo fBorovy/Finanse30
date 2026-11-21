@@ -20,6 +20,9 @@ internal interface SourceDao {
     @Query("UPDATE sources SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
 
+    @Query("UPDATE sources SET isInvestment = :isInvestment WHERE id = :id")
+    suspend fun setInvestment(id: Long, isInvestment: Boolean)
+
     @Query(
         """
         SELECT (SELECT COUNT(*) FROM transactions WHERE sourceId = :id)
@@ -171,6 +174,20 @@ internal interface TransferDao {
         """,
     )
     fun observeBetween(fromEpochDay: Long, toEpochDay: Long): Flow<List<TransferRow>>
+
+    @Query(
+        """
+        SELECT t.id, t.title, t.epochDay,
+               t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
+               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
+               t.fromImportKey, t.toImportKey
+        FROM transfers t
+        INNER JOIN sources f ON f.id = t.fromSourceId
+        INNER JOIN sources d ON d.id = t.toSourceId
+        ORDER BY t.epochDay DESC, t.id DESC
+        """,
+    )
+    fun observeAll(): Flow<List<TransferRow>>
 
     @Query(
         """

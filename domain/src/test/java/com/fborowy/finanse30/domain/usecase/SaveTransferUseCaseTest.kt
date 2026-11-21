@@ -19,6 +19,7 @@ class SaveTransferUseCaseTest {
         val added = mutableListOf<TransferInput>()
         val updated = mutableListOf<Pair<Long, TransferInput>>()
         override fun observeTransfers(range: DateRange): Flow<List<Transfer>> = emptyFlow()
+        override fun observeAllTransfers(): Flow<List<Transfer>> = emptyFlow()
         override suspend fun getTransfer(id: Long): Transfer? = null
         override suspend fun addTransfer(input: TransferInput) {
             added.add(input)
@@ -29,8 +30,8 @@ class SaveTransferUseCaseTest {
         override suspend fun deleteTransfer(id: Long) = Unit
     }
 
-    private val bank = Source(id = 1, name = "mBank")
-    private val broker = Source(id = 2, name = "XTB")
+    private val bank = Source(id = 1, name = "mBank", isInvestment = false)
+    private val broker = Source(id = 2, name = "XTB", isInvestment = true)
     private val date = LocalDate.of(2026, 11, 14)
     private val repository = FakeTransfers()
     private val save = SaveTransferUseCase(repository)

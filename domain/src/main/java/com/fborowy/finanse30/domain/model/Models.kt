@@ -4,7 +4,11 @@ import java.time.LocalDate
 
 enum class TransactionType { EXPENSE, INCOME }
 
-data class Source(val id: Long, val name: String)
+/**
+ * Where money is kept, such as cash or a bank account. An investment account ([isInvestment]),
+ * such as a broker account, is shown in the investments tab.
+ */
+data class Source(val id: Long, val name: String, val isInvestment: Boolean)
 
 data class Category(val id: Long, val name: String, val type: TransactionType)
 

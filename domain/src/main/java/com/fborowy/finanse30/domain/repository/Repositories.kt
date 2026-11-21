@@ -23,6 +23,9 @@ interface SourceRepository {
     /** The name must not be used by another source. */
     suspend fun renameSource(id: Long, name: String)
 
+    /** Marks the source as an investment account, or back as an ordinary one. */
+    suspend fun setInvestment(id: Long, isInvestment: Boolean)
+
     /** How many transactions and transfers use the source. */
     suspend fun countSourceUses(id: Long): Int
 
@@ -104,6 +107,9 @@ interface TransactionRepository {
 interface TransferRepository {
     /** The transfers dated within [range], newest first. */
     fun observeTransfers(range: DateRange): Flow<List<Transfer>>
+
+    /** Every transfer, newest first. */
+    fun observeAllTransfers(): Flow<List<Transfer>>
 
     /** Returns null if the transfer no longer exists. */
     suspend fun getTransfer(id: Long): Transfer?

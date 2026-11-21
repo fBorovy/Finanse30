@@ -11,6 +11,8 @@ import com.fborowy.finanse30.domain.model.TransactionType
 internal data class SourceEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+    /** True for broker accounts, whose transfers in and out count as contributions. */
+    @ColumnInfo(defaultValue = "0") val isInvestment: Boolean = false,
 )
 
 @Entity(tableName = "categories", indices = [Index(value = ["name", "type"], unique = true)])

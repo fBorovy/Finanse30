@@ -18,12 +18,13 @@ class RenameUseCasesTest {
     private class FakeSources(vararg names: Pair<Long, String>) : SourceRepository {
         val names = mutableMapOf(*names)
         override fun observeSources(): Flow<List<Source>> = flow {
-            emit(names.map { (id, name) -> Source(id, name) })
+            emit(names.map { (id, name) -> Source(id, name, isInvestment = false) })
         }
         override suspend fun addSource(name: String): Boolean = false
         override suspend fun renameSource(id: Long, name: String) {
             names[id] = name
         }
+        override suspend fun setInvestment(id: Long, isInvestment: Boolean) = Unit
         override suspend fun countSourceUses(id: Long): Int = 0
         override suspend fun deleteSource(id: Long, replacementId: Long?) = Unit
     }

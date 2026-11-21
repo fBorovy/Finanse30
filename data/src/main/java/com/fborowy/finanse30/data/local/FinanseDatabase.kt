@@ -20,7 +20,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
         PayeeRuleEntity::class,
         ImportProfileEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -190,6 +190,13 @@ internal val MIGRATION_6_7 = object : Migration(6, 7) {
             """.trimIndent(),
         )
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_import_profiles_header` ON `import_profiles` (`header`)")
+    }
+}
+
+/** Adds the investment account flag to sources. Existing sources stay ordinary accounts. */
+internal val MIGRATION_7_8 = object : Migration(7, 8) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `sources` ADD COLUMN `isInvestment` INTEGER NOT NULL DEFAULT 0")
     }
 }
 

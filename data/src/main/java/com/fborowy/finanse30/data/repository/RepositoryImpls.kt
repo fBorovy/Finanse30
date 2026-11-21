@@ -59,13 +59,17 @@ internal class SourceRepositoryImpl @Inject constructor(
 ) : SourceRepository {
 
     override fun observeSources(): Flow<List<Source>> =
-        dao.observeAll().map { rows -> rows.map { Source(it.id, it.name) } }
+        dao.observeAll().map { rows -> rows.map { Source(it.id, it.name, it.isInvestment) } }
 
     override suspend fun addSource(name: String): Boolean =
         dao.insert(SourceEntity(name = name)) != INSERT_IGNORED
 
     override suspend fun renameSource(id: Long, name: String) {
         dao.rename(id, name)
+    }
+
+    override suspend fun setInvestment(id: Long, isInvestment: Boolean) {
+        dao.setInvestment(id, isInvestment)
     }
 
     override suspend fun countSourceUses(id: Long): Int = dao.countUses(id)
@@ -228,6 +232,9 @@ internal class TransferRepositoryImpl @Inject constructor(
     override fun observeTransfers(range: DateRange): Flow<List<Transfer>> =
         dao.observeBetween(range.from.toEpochDay(), range.to.toEpochDay())
             .map { rows -> rows.map(TransferRow::toDomain) }
+
+    override fun observeAllTransfers(): Flow<List<Transfer>> =
+        dao.observeAll().map { rows -> rows.map(TransferRow::toDomain) }
 
     override suspend fun getTransfer(id: Long): Transfer? = dao.getById(id)?.toDomain()
 

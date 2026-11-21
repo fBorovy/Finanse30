@@ -25,11 +25,12 @@ class AddUseCasesTest {
     private class FakeSources : SourceRepository {
         val names = mutableListOf<String>()
         override fun observeSources(): Flow<List<Source>> = flow {
-            emit(names.map { Source(id = 0, name = it) })
+            emit(names.map { Source(id = 0, name = it, isInvestment = false) })
         }
         override suspend fun addSource(name: String): Boolean =
             if (name in names) false else names.add(name)
         override suspend fun renameSource(id: Long, name: String) = Unit
+        override suspend fun setInvestment(id: Long, isInvestment: Boolean) = Unit
         override suspend fun countSourceUses(id: Long): Int = 0
         override suspend fun deleteSource(id: Long, replacementId: Long?) = Unit
     }
@@ -73,7 +74,7 @@ class AddUseCasesTest {
         override suspend fun deleteTransaction(id: Long) = Unit
     }
 
-    private val source = Source(id = 1, name = "Gotówka")
+    private val source = Source(id = 1, name = "Gotówka", isInvestment = false)
     private val category = Category(id = 2, name = "Rozrywka", type = TransactionType.EXPENSE)
     private val date = LocalDate.of(2026, 11, 5)
 
