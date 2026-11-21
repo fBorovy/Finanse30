@@ -107,6 +107,8 @@ data class ImportUiState(
     /** What a name is being asked for, while the new-item dialog is open. */
     val creating: ImportNewItem? = null,
     val newItemError: AddNameResult? = null,
+    /** Set while asking whether to drop the changes made to the rows by switching to another source. */
+    val pendingSourceSwitch: SourceSwitch? = null,
     /** Balances the statement states, saved as the source's balance entries. */
     val balances: List<StatementBalance> = emptyList(),
 ) {
@@ -145,6 +147,9 @@ class ImportViewModel @Inject constructor(
         val canMatchAgain: Boolean = false,
         val creating: ImportNewItem? = null,
         val newItemError: AddNameResult? = null,
+        // Whether the user changed anything in the rows, which switching the source would lose.
+        val isEdited: Boolean = false,
+        val pendingSourceSwitch: SourceSwitch? = null,
     )
 
     private val session = MutableStateFlow(Session())
@@ -187,6 +192,7 @@ class ImportViewModel @Inject constructor(
             canMatchAgain = session.canMatchAgain,
             creating = session.creating,
             newItemError = session.newItemError,
+            pendingSourceSwitch = session.pendingSourceSwitch,
             balances = session.balances,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
@@ -293,10 +299,45 @@ class ImportViewModel @Inject constructor(
         state.copy(matching = state.matching?.let(change))
     }
 
+    /**
+     * Imports into [source], first asking whether to drop the changes made to the rows, because
+     * the rows are prepared again for the new source.
+     */
+    fun chooseSource(source: Source) {
+        val current = session.value
+        when {
+            source.id == current.sourceId -> Unit
+            current.isEdited -> session.update { it.copy(pendingSourceSwitch = SourceSwitch.To(source)) }
+            else -> onSourceChange(source)
+        }
+    }
+
+    /** Adds a source to import into, asking first like [chooseSource]. */
+    fun chooseNewSource() {
+        if (session.value.isEdited) {
+            session.update { it.copy(pendingSourceSwitch = SourceSwitch.ToNew) }
+        } else {
+            startNewItem(ImportNewItem.StatementSource)
+        }
+    }
+
+    fun confirmSourceSwitch() {
+        val switch = session.value.pendingSourceSwitch ?: return
+        session.update { it.copy(pendingSourceSwitch = null) }
+        when (switch) {
+            is SourceSwitch.To -> onSourceChange(switch.source)
+            SourceSwitch.ToNew -> startNewItem(ImportNewItem.StatementSource)
+        }
+    }
+
+    fun cancelSourceSwitch() {
+        session.update { it.copy(pendingSourceSwitch = null) }
+    }
+
     /** Builds the preview for [source]; choosing another source starts the choices again. */
-    fun onSourceChange(source: Source) {
+    private fun onSourceChange(source: Source) {
         val rows = session.value.statementRows
-        session.update { it.copy(sourceId = source.id) }
+        session.update { it.copy(sourceId = source.id, isEdited = false) }
         viewModelScope.launch {
             val preview = prepareImport(source.id, rows)
             keywords.clear()
@@ -401,6 +442,7 @@ class ImportViewModel @Inject constructor(
 
     fun onKeywordChange(index: Int, keyword: String) {
         keywords[index] = keyword
+        markEdited()
     }
 
     /**
@@ -413,6 +455,7 @@ class ImportViewModel @Inject constructor(
 
     fun onTitleChange(index: Int, title: String) {
         titles[index] = title
+        markEdited()
         if (session.value.rows.getOrNull(index)?.problem is ImportProblem.MissingTitle) updateRow(index) { it }
     }
 
@@ -477,6 +520,7 @@ class ImportViewModel @Inject constructor(
         val keyword = keywords[index]?.trim()?.uppercase().orEmpty()
         session.update { state ->
             state.copy(
+                isEdited = true,
                 rows = state.rows.mapIndexed { i, row ->
                     val preview = row.preview
                     when {
@@ -493,12 +537,22 @@ class ImportViewModel @Inject constructor(
         }
     }
 
+    private fun markEdited() {
+        if (!session.value.isEdited) session.update { it.copy(isEdited = true) }
+    }
+
     private fun updateRow(index: Int, change: (ImportRowState) -> ImportRowState) = session.update { state ->
-        state.copy(rows = state.rows.mapIndexed { i, row -> if (i == index) change(row).copy(problem = null) else row })
+        state.copy(isEdited = true, rows = state.rows.mapIndexed { i, row -> if (i == index) change(row).copy(problem = null) else row })
     }
 }
 
 enum class DecisionKind { EXPENSE, INCOME, TRANSFER, SKIP }
+
+/** A switch of the source the statement is imported into, waiting for the user to confirm it. */
+sealed interface SourceSwitch {
+    data class To(val source: Source) : SourceSwitch
+    data object ToNew : SourceSwitch
+}
 
 /** Something added from the import screen without leaving it. */
 sealed interface ImportNewItem {

@@ -139,6 +139,9 @@
     <string name="import_recognised">Rozpoznano: %1$s</string>
     <string name="import_skipped">Pominięte (oczekujące lub cofnięte): %1$d</string>
     <string name="field_import_source">Konto, którego dotyczy wyciąg</string>
+    <string name="import_switch_source_title">Zmienić konto?</string>
+    <string name="import_switch_source_message">Wiersze zostaną przygotowane od nowa dla innego konta, więc zmiany wprowadzone w tym imporcie przepadną.</string>
+    <string name="import_switch_source_confirm">Zmień konto</string>
     <string name="import_already_imported">Już zaimportowane wcześniej: %1$d</string>
     <string name="import_nothing_new">Wszystko z tego wyciągu jest już w aplikacji.</string>
     <string name="import_existing">Już jest w aplikacji: %1$s, %2$s</string>

@@ -139,6 +139,44 @@ class ImportAcceptanceTest {
     }
 
     @Test
+    fun switchingTheAccountAfterChangingRowsAsksFirstBecauseTheChangesAreLost() {
+        val first = "Rachunek ${Random.nextInt(1000, 10000)}"
+        val second = "Rachunek ${Random.nextInt(1000, 10000)}"
+        val shop = uniquePayee()
+        answerFilePickerWith(statementFile(shop))
+
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        // Nothing has been changed yet, so the account is switched without asking.
+        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        chooseFromMenu(string(R.string.source_new))
+        addInDialog(first)
+        waitUntilCount(hasText(shop), 2)
+
+        composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
+        chooseFromMenu(GROCERY)
+        waitUntilExists(hasText(GROCERY))
+
+        // Cancelling keeps the account and the chosen category.
+        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        chooseFromMenu(string(R.string.source_new))
+        waitUntilExists(hasText(string(R.string.import_switch_source_title)))
+        composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
+        composeRule.onNodeWithText(first).assertExists()
+        waitUntilExists(hasText(GROCERY))
+
+        // Confirming switches, and the rows start again without the category.
+        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        chooseFromMenu(string(R.string.source_new))
+        composeRule.onNodeWithText(string(R.string.import_switch_source_confirm)).performClick()
+        addInDialog(second)
+        waitUntilExists(hasText(second))
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(GROCERY)).fetchSemanticsNodes().isEmpty() }
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+    }
+
+    @Test
     fun anUnknownBanksColumnsAreMatchedOnceAndRecognisedNextTime() {
         val bank = "Testowy ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()

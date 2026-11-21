@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -99,6 +100,22 @@ fun ImportScreen(
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             onFinished()
         }
+    }
+
+    if (state.pendingSourceSwitch != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelSourceSwitch,
+            title = { Text(stringResource(R.string.import_switch_source_title)) },
+            text = { Text(stringResource(R.string.import_switch_source_message)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmSourceSwitch) {
+                    Text(stringResource(R.string.import_switch_source_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelSourceSwitch) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 
     state.creating?.let { item ->
@@ -196,8 +213,8 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
                 SourceField(
                     sources = state.sources,
                     selected = state.selectedSource,
-                    onSelect = viewModel::onSourceChange,
-                    onNewSource = { viewModel.startNewItem(ImportNewItem.StatementSource) },
+                    onSelect = viewModel::chooseSource,
+                    onNewSource = viewModel::chooseNewSource,
                 )
                 if (state.stage == ImportStage.PREVIEW) {
                     if (state.alreadyImportedCount > 0) {
