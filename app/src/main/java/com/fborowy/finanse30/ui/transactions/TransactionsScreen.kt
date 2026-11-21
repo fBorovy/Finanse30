@@ -67,6 +67,7 @@ import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.currencyLabel
+import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
 
 const val TOTALS_TAG = "totals"
@@ -77,6 +78,7 @@ fun TransactionsScreen(
     onAddTransaction: () -> Unit,
     onOpenTransaction: (Long) -> Unit,
     onOpenTransfer: (Long) -> Unit,
+    onOpenAccount: (Long) -> Unit,
     onOpenCategories: () -> Unit,
     onOpenCurrencies: () -> Unit,
     onOpenGroups: () -> Unit,
@@ -193,6 +195,13 @@ fun TransactionsScreen(
                                 TransferRow(
                                     transfer = row.transfer,
                                     onClick = if (selection.isActive) null else ({ onOpenTransfer(row.transfer.id) }),
+                                )
+                            }
+                            is TransactionListItem.Correction -> item(key = "b${row.correction.entry.id}") {
+                                val sourceId = row.correction.entry.sourceId
+                                CorrectionRow(
+                                    row = row,
+                                    onClick = if (selection.isActive) null else ({ onOpenAccount(sourceId) }),
                                 )
                             }
                             is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
@@ -499,6 +508,36 @@ private fun TransferRow(transfer: Transfer, onClick: (() -> Unit)?) {
                     )
                 }
             }
+        },
+    )
+}
+
+/**
+ * A balance entry, shown as what it added to the calculated balance. Greyed like a transfer,
+ * because it isn't in the totals.
+ */
+@Composable
+private fun CorrectionRow(row: TransactionListItem.Correction, onClick: (() -> Unit)?) {
+    val correction = row.correction
+    val entry = correction.entry
+    ListItem(
+        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        headlineContent = {
+            Text(
+                stringResource(
+                    if (correction.isFirst) R.string.correction_opening_title else R.string.correction_title,
+                ),
+            )
+        },
+        supportingContent = {
+            Text(stringResource(R.string.correction_details, row.sourceName, entry.date.toDisplayText()))
+        },
+        trailingContent = {
+            Text(
+                text = differenceText(correction.differenceMinor, entry.currencyCode),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         },
     )
 }

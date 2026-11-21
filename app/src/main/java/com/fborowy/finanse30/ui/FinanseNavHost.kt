@@ -127,6 +127,7 @@ fun FinanseNavHost() {
                     onAddTransaction = { open(Routes.ADD_TRANSACTION) },
                     onOpenTransaction = { open(Routes.editTransaction(it)) },
                     onOpenTransfer = { open(Routes.editTransfer(it)) },
+                    onOpenAccount = { open(Routes.account(it)) },
                     onOpenCategories = { open(Routes.CATEGORIES) },
                     onOpenCurrencies = { open(Routes.CURRENCIES) },
                     onOpenGroups = { open(Routes.GROUPS) },

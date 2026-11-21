@@ -12,13 +12,16 @@ import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.summarize
 import com.fborowy.finanse30.domain.repository.GroupRepository
+import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
+import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
 import javax.inject.Inject
@@ -69,6 +72,9 @@ private data class Loaded(
     val period: ListPeriod,
     val transactions: List<Transaction>,
     val transfers: List<Transfer>,
+    /** Balance entries dated within the period, as what they added to the calculated balance. */
+    val corrections: List<BalanceCorrection>,
+    val sourceNames: Map<Long, String>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -76,6 +82,8 @@ private data class Loaded(
 class TransactionsViewModel @Inject constructor(
     transactionRepository: TransactionRepository,
     transferRepository: TransferRepository,
+    sourceRepository: SourceRepository,
+    observeBalances: ObserveSourceBalancesUseCase,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
 ) : ViewModel() {
@@ -92,7 +100,17 @@ class TransactionsViewModel @Inject constructor(
         combine(
             transactionRepository.observeTransactions(period.range),
             transferRepository.observeTransfers(period.range),
-        ) { transactions, transfers -> Loaded(period, transactions, transfers) }
+            observeBalances(),
+            sourceRepository.observeSources(),
+        ) { transactions, transfers, balances, sources ->
+            Loaded(
+                period = period,
+                transactions = transactions,
+                transfers = transfers,
+                corrections = balances.corrections().filter { it.entry.date in period.range },
+                sourceNames = sources.associate { it.id to it.name },
+            )
+        }
     }
 
     val uiState: StateFlow<TransactionsUiState> = combine(
@@ -101,12 +119,13 @@ class TransactionsViewModel @Inject constructor(
         expandedGroupIds,
         selection,
         groupRepository.observeGroups(),
-    ) { (period, transactions, transfers), sort, expanded, selection, groups ->
+    ) { loaded, sort, expanded, selection, groups ->
+        val (period, transactions, transfers, corrections, sourceNames) = loaded
         TransactionsUiState(
             period = period,
             isLoading = false,
             sort = sort,
-            items = buildListItems(transactions, transfers, sort),
+            items = buildListItems(transactions, transfers, sort, corrections, sourceNames),
             expandedGroupIds = expanded,
             totals = summarize(transactions),
             selection = selection,

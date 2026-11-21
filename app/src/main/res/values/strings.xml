@@ -221,6 +221,9 @@
     <string name="balance_entry_details">%1$s · %2$s</string>
     <string name="balance_opening">Stan początkowy: %1$s</string>
     <string name="balance_correction">Korekta: %1$s</string>
+    <string name="correction_title">Korekta salda</string>
+    <string name="correction_opening_title">Stan początkowy</string>
+    <string name="correction_details">%1$s · %2$s</string>
     <string name="field_balance">Stan konta</string>
     <string name="error_invalid_balance">Podaj kwotę, np. 1 234,50 albo -150</string>
 

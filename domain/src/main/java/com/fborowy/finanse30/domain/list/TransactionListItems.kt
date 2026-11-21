@@ -7,9 +7,11 @@ import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.keyComparator
 import com.fborowy.finanse30.domain.model.sortKey
 import com.fborowy.finanse30.domain.model.sortedBy
+import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.summarize
 import java.time.LocalDate
+import kotlin.math.absoluteValue
 import com.fborowy.finanse30.domain.model.Transfer as TransferModel
 
 /** A row of the transaction list. */
@@ -31,20 +33,28 @@ sealed interface TransactionListItem {
     }
 
     data class Transfer(val transfer: TransferModel) : TransactionListItem
+
+    /**
+     * A balance entry of [sourceName], shown as what it added to the calculated balance. It is
+     * neither an expense nor an income, so it stays out of the totals.
+     */
+    data class Correction(val correction: BalanceCorrection, val sourceName: String) : TransactionListItem
 }
 
 /**
- * Makes one row for each group, each transaction outside a group and each transfer, ordered by
- * [sort].
+ * Makes one row for each group, each transaction outside a group, each transfer and each balance
+ * correction, ordered by [sort]. [sourceNames] names the sources of [corrections].
  *
  * When sorting by date, a group sits where its first transaction in that order would. When
  * sorting by amount, it's compared by the sum of its amounts, whatever their currency and type,
- * and a transfer by the amount sent.
+ * a transfer by the amount sent, and a correction by the size of its difference.
  */
 fun buildListItems(
     transactions: List<Transaction>,
     transfers: List<TransferModel>,
     sort: TransactionSort,
+    corrections: List<BalanceCorrection> = emptyList(),
+    sourceNames: Map<Long, String> = emptyMap(),
 ): List<TransactionListItem> {
     val (grouped, ungrouped) = transactions.partition { it.groupId != null }
     val groups = grouped
@@ -57,13 +67,20 @@ fun buildListItems(
                 totals = summarize(sorted),
             )
         }
-    return (ungrouped.map(TransactionListItem::Single) + groups + transfers.map(TransactionListItem::Transfer))
-        .sortedWith(compareBy(sort.keyComparator()) { it.sortKey(sort) })
+    val correctionRows = corrections.map {
+        TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty())
+    }
+    return (
+        ungrouped.map(TransactionListItem::Single) + groups + transfers.map(TransactionListItem::Transfer) +
+            correctionRows
+        ).sortedWith(compareBy(sort.keyComparator()) { it.sortKey(sort) })
 }
 
 private fun TransactionListItem.sortKey(sort: TransactionSort): SortKey = when (this) {
     is TransactionListItem.Single -> transaction.sortKey()
     is TransactionListItem.Transfer -> SortKey(transfer.date, transfer.sentAmountMinor, transfer.id)
+    is TransactionListItem.Correction ->
+        SortKey(correction.entry.date, correction.differenceMinor.absoluteValue, correction.entry.id)
     is TransactionListItem.Group -> when (sort) {
         TransactionSort.NEWEST, TransactionSort.OLDEST -> transactions.first().sortKey()
         TransactionSort.HIGHEST, TransactionSort.LOWEST ->

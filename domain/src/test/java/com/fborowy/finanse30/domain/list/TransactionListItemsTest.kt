@@ -1,10 +1,12 @@
 package com.fborowy.finanse30.domain.list
 
+import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -86,6 +88,25 @@ class TransactionListItemsTest {
     }
 
     @Test
+    fun `balance corrections get their own rows with their source, ordered by date or by the size of the difference`() {
+        val correction = BalanceCorrection(
+            BalanceEntry(id = 9, sourceId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
+            isFirst = false,
+            differenceMinor = -2500,
+        )
+
+        fun items(sort: TransactionSort) =
+            buildListItems(transactions, emptyList(), sort, listOf(correction), mapOf(3L to "ING"))
+
+        assertEquals(listOf("group 7", "4", "correction 9", "1"), items(TransactionSort.NEWEST).labels())
+        assertEquals(listOf("correction 9", "4", "group 7", "1"), items(TransactionSort.HIGHEST).labels())
+        assertEquals(
+            TransactionListItem.Correction(correction, "ING"),
+            items(TransactionSort.NEWEST).filterIsInstance<TransactionListItem.Correction>().single(),
+        )
+    }
+
+    @Test
     fun `each group gets its own row`() {
         val holiday = TransactionGroup(8, "Wakacje")
         val ticket = transaction(id = 6, day = 6, amountMinor = 100, group = holiday)
@@ -105,6 +126,7 @@ class TransactionListItemsTest {
             is TransactionListItem.Single -> it.transaction.id.toString()
             is TransactionListItem.Group -> "group ${it.group.id}"
             is TransactionListItem.Transfer -> "transfer ${it.transfer.id}"
+            is TransactionListItem.Correction -> "correction ${it.correction.entry.id}"
         }
     }
 

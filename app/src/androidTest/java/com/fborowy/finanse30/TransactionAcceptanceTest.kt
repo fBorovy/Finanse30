@@ -247,6 +247,7 @@ class TransactionAcceptanceTest {
         val account = named("ING")
         val balance = string(R.string.amount_plain, "500,00", "zł")
         addSource(account)
+        val totalsBefore = totalsText()
 
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         waitUntilExists(hasText(account) and hasText(string(R.string.balance_missing)))
@@ -263,7 +264,15 @@ class TransactionAcceptanceTest {
 
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         waitUntilExists(hasText(account) and hasText(balance))
+
+        // The list shows the entry as the account's starting balance, without counting it as income.
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+        val row = hasText(string(R.string.correction_opening_title)) and
+            hasText("$account · ", substring = true) and
+            hasText(string(R.string.amount_income, "500,00", "zł"))
+        waitUntilExists(row)
+        composeRule.onNode(row).performScrollTo().assertIsDisplayed()
+        assertEquals(totalsBefore, totalsText())
     }
 
     @Test

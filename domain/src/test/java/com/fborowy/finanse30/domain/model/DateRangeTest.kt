@@ -17,6 +17,16 @@ class DateRangeTest {
     }
 
     @Test
+    fun `a range contains both of its end days and nothing outside`() {
+        val november = DateRange.month(YearMonth.of(2026, 11))
+
+        assertEquals(true, LocalDate.of(2026, 11, 1) in november)
+        assertEquals(true, LocalDate.of(2026, 11, 30) in november)
+        assertEquals(false, LocalDate.of(2026, 10, 31) in november)
+        assertEquals(false, LocalDate.of(2026, 12, 1) in november)
+    }
+
+    @Test
     fun `february in a leap year ends on the 29th`() {
         assertEquals(LocalDate.of(2028, 2, 29), DateRange.month(YearMonth.of(2028, 2)).to)
     }
