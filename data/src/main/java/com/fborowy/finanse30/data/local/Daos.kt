@@ -10,7 +10,8 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 internal interface SourceDao {
-    @Query("SELECT * FROM sources ORDER BY name")
+    /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
+    @Query("SELECT * FROM sources")
     fun observeAll(): Flow<List<SourceEntity>>
 
     /** Returns -1 if the name already exists. */
@@ -37,7 +38,8 @@ internal interface SourceDao {
 
 @Dao
 internal interface CategoryDao {
-    @Query("SELECT * FROM categories WHERE type = :type ORDER BY name")
+    /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
+    @Query("SELECT * FROM categories WHERE type = :type")
     fun observeByType(type: TransactionType): Flow<List<CategoryEntity>>
 
     /** Returns -1 if the name already exists for this type. */
@@ -79,7 +81,8 @@ internal interface CurrencyDao {
 
 @Dao
 internal interface GroupDao {
-    @Query("SELECT * FROM transaction_groups ORDER BY name")
+    /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
+    @Query("SELECT * FROM transaction_groups")
     fun observeAll(): Flow<List<TransactionGroupEntity>>
 
     /** Returns -1 if the name already exists. */
@@ -306,10 +309,12 @@ internal interface PayeeRuleDao {
 
 @Dao
 internal interface ImportProfileDao {
-    @Query("SELECT * FROM import_profiles ORDER BY bankName")
+    /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
+    @Query("SELECT * FROM import_profiles")
     suspend fun getAll(): List<ImportProfileEntity>
 
-    @Query("SELECT * FROM import_profiles ORDER BY bankName")
+    /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
+    @Query("SELECT * FROM import_profiles")
     fun observeAll(): Flow<List<ImportProfileEntity>>
 
     @Query("UPDATE import_profiles SET bankName = :bankName WHERE id = :id")

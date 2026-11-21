@@ -39,6 +39,7 @@ import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
+import com.fborowy.finanse30.domain.model.sortedByPolishName
 import com.fborowy.finanse30.domain.money.combinedBalanceEntries
 import com.fborowy.finanse30.domain.money.movementsOf
 import com.fborowy.finanse30.domain.repository.BalanceRepository
@@ -67,7 +68,9 @@ internal class SourceRepositoryImpl @Inject constructor(
 ) : SourceRepository {
 
     override fun observeSources(): Flow<List<Source>> =
-        dao.observeAll().map { rows -> rows.map { Source(it.id, it.name, it.isInvestment) } }
+        dao.observeAll().map { rows ->
+            rows.map { Source(it.id, it.name, it.isInvestment) }.sortedByPolishName { it.name }
+        }
 
     override suspend fun addSource(name: String): Boolean =
         dao.insert(SourceEntity(name = name)) != INSERT_IGNORED
@@ -132,7 +135,9 @@ internal class CategoryRepositoryImpl @Inject constructor(
 ) : CategoryRepository {
 
     override fun observeCategories(type: TransactionType): Flow<List<Category>> =
-        dao.observeByType(type).map { rows -> rows.map { Category(it.id, it.name, it.type) } }
+        dao.observeByType(type).map { rows ->
+            rows.map { Category(it.id, it.name, it.type) }.sortedByPolishName { it.name }
+        }
 
     override suspend fun addCategory(name: String, type: TransactionType): Boolean =
         dao.insert(CategoryEntity(name = name, type = type)) != INSERT_IGNORED
@@ -178,7 +183,9 @@ internal class GroupRepositoryImpl @Inject constructor(
 ) : GroupRepository {
 
     override fun observeGroups(): Flow<List<TransactionGroup>> =
-        groupDao.observeAll().map { rows -> rows.map { TransactionGroup(it.id, it.name) } }
+        groupDao.observeAll().map { rows ->
+            rows.map { TransactionGroup(it.id, it.name) }.sortedByPolishName { it.name }
+        }
 
     override suspend fun addGroup(name: String): Boolean =
         groupDao.insert(TransactionGroupEntity(name = name)) != INSERT_IGNORED
@@ -413,10 +420,13 @@ internal class ImportRepositoryImpl @Inject constructor(
         }
     }
 
-    override suspend fun getSavedProfiles(): List<TableProfile> = importProfileDao.getAll().map { it.toDomain() }
+    override suspend fun getSavedProfiles(): List<TableProfile> =
+        importProfileDao.getAll().map { it.toDomain() }.sortedByPolishName { it.bankName }
 
     override fun observeSavedProfiles(): Flow<List<TableProfile>> =
-        importProfileDao.observeAll().map { rows -> rows.map { it.toDomain() } }
+        importProfileDao.observeAll().map { rows ->
+            rows.map { it.toDomain() }.sortedByPolishName { it.bankName }
+        }
 
     override suspend fun renameProfile(id: String, bankName: String) {
         importProfileDao.rename(id, bankName)

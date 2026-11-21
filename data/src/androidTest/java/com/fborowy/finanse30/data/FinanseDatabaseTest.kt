@@ -379,6 +379,36 @@ class FinanseDatabaseTest {
     }
 
     @Test
+    fun namesAreSortedByPolishAlphabetIgnoringCase() = runBlocking {
+        listOf("Żabka", "zakupy", "Łódź", "lidl", "Ćma", "car", "Ania", "ąb").forEach { sources.addSource(it) }
+        listOf("Żłobek", "Zoo", "łyżwy").forEach { categories.addCategory(it, TransactionType.EXPENSE) }
+        listOf("Śląsk", "sopot", "Szczecin").forEach { groups.addGroup(it) }
+        listOf("Łucznik", "Lublin").forEach { bank ->
+            imports.saveProfile(
+                TableProfile(
+                    id = "custom-$bank",
+                    bankName = bank,
+                    date = "Data",
+                    amount = "Kwota",
+                    fixedCurrency = "PLN",
+                    header = listOf("Data", "Kwota", bank),
+                ),
+            )
+        }
+
+        assertEquals(
+            listOf("Ania", "ąb", "car", "Ćma", "Gotówka", "lidl", "Łódź", "zakupy", "Żabka"),
+            sources.observeSources().first().map { it.name },
+        )
+        assertEquals(
+            listOf("łyżwy", "Rozrywka", "Zakupy spożywcze", "Zoo", "Żłobek"),
+            categories.observeCategories(TransactionType.EXPENSE).first().map { it.name },
+        )
+        assertEquals(listOf("sopot", "Szczecin", "Śląsk"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Lublin", "Łucznik"), imports.observeSavedProfiles().first().map { it.bankName })
+    }
+
+    @Test
     fun balanceEntriesAreReturnedNewestFirstAndCanBeUpdatedAndDeleted() = runBlocking {
         val (cash, broker) = twoSources()
         currencies.addCurrency("EUR")
