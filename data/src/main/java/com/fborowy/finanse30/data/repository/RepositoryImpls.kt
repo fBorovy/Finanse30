@@ -39,6 +39,8 @@ import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
+import com.fborowy.finanse30.domain.money.combinedBalanceEntries
+import com.fborowy.finanse30.domain.money.movementsOf
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
@@ -61,6 +63,7 @@ internal class SourceRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
     private val transferDao: TransferDao,
     private val payeeRuleDao: PayeeRuleDao,
+    private val balanceEntryDao: BalanceEntryDao,
 ) : SourceRepository {
 
     override fun observeSources(): Flow<List<Source>> =
@@ -82,12 +85,42 @@ internal class SourceRepositoryImpl @Inject constructor(
     override suspend fun deleteSource(id: Long, replacementId: Long?) {
         database.withTransaction {
             if (replacementId != null) {
+                combineBalanceHistories(keptId = replacementId, removedId = id)
                 transactionDao.moveSource(id, replacementId)
                 transferDao.moveSource(id, replacementId)
                 payeeRuleDao.moveSource(id, replacementId)
             }
             dao.deleteById(id)
         }
+    }
+
+    /**
+     * Replaces both sources' balance entries with entries for [keptId] that add up both balances,
+     * because [removedId]'s money moves there with its entries. Must run before they move.
+     */
+    private suspend fun combineBalanceHistories(keptId: Long, removedId: Long) {
+        val ids = listOf(keptId, removedId)
+        val movements = movementsOf(
+            transactionDao.getBySources(ids).map(TransactionRow::toDomain),
+            transferDao.getBySources(ids).map(TransferRow::toDomain),
+        )
+        val combined = combinedBalanceEntries(
+            keptSourceId = keptId,
+            removedSourceId = removedId,
+            entries = balanceEntryDao.getBySources(ids).map(BalanceEntryEntity::toDomain),
+            movements = movements,
+        )
+        balanceEntryDao.deleteBySources(ids)
+        balanceEntryDao.insertAll(
+            combined.map {
+                BalanceEntryEntity(
+                    sourceId = it.sourceId,
+                    epochDay = it.date.toEpochDay(),
+                    amountMinor = it.amountMinor,
+                    currencyCode = it.currencyCode,
+                )
+            },
+        )
     }
 }
 

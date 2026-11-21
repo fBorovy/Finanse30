@@ -66,6 +66,7 @@ class FinanseDatabaseTest {
             database.transactionDao(),
             database.transferDao(),
             database.payeeRuleDao(),
+            database.balanceEntryDao(),
         )
         categories = CategoryRepositoryImpl(
             database,
@@ -445,6 +446,42 @@ class FinanseDatabaseTest {
 
         assertTrue(balances.observeBalanceEntries().first().isEmpty())
         assertFalse(currencies.isCurrencyUsed("USD"))
+    }
+
+    @Test
+    fun mergingASourceAddsItsBalanceHistoryToTheOneItMovesInto() = runBlocking {
+        sources.addSource("Skarbonka")
+        val (cash, jar) = sources.observeSources().first().sortedBy { it.id }
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        transactions.addTransaction(TransactionInput("Kawa", 2000, "PLN", LocalDate.of(2026, 11, 8), cash.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", LocalDate.of(2026, 11, 15), cash.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Prezent", 5000, "PLN", LocalDate.of(2026, 11, 5), jar.id, income.id, null))
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, LocalDate.of(2026, 11, 1), 30000, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(jar.id, LocalDate.of(2026, 11, 10), 20000, "PLN"))
+
+        sources.deleteSource(jar.id, replacementId = cash.id)
+
+        assertEquals(
+            listOf(
+                Triple(cash.id, LocalDate.of(2026, 11, 10), 48000L),
+                Triple(cash.id, LocalDate.of(2026, 11, 1), 45000L),
+            ),
+            balances.observeBalanceEntries().first().map { Triple(it.sourceId, it.date, it.amountMinor) },
+        )
+        assertEquals(setOf(cash.id), allTransactions().map { it.sourceId }.toSet())
+    }
+
+    @Test
+    fun aFailingMergeKeepsTheBalanceEntries() = runBlocking {
+        val (cash, broker) = twoSources()
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, LocalDate.of(2026, 11, 1), 30000, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(broker.id, LocalDate.of(2026, 11, 2), 70000, "PLN"))
+
+        val result = runCatching { sources.deleteSource(broker.id, replacementId = 999) }
+
+        assertTrue(result.isFailure)
+        assertEquals(2, balances.observeBalanceEntries().first().size)
     }
 
     @Test

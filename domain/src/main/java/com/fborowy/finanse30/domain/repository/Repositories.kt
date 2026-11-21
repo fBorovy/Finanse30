@@ -33,7 +33,9 @@ interface SourceRepository {
 
     /**
      * Deletes the source after moving its transactions, transfers and payee rules to the source
-     * with [replacementId]. Without a replacement the source must be unused; its rules are deleted.
+     * with [replacementId]. The replacement's balance becomes both balances added together, on
+     * every day. Without a replacement the source must be unused; its rules and balance entries
+     * are deleted.
      */
     suspend fun deleteSource(id: Long, replacementId: Long?)
 }

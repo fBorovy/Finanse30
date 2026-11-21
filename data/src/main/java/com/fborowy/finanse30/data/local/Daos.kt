@@ -149,6 +149,20 @@ internal interface TransactionDao {
     @Query("UPDATE transactions SET importKey = :key WHERE id = :id")
     suspend fun setImportKey(id: Long, key: String)
 
+    @Query(
+        """
+        SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
+               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName,
+               t.groupId, g.name AS groupName, t.importKey
+        FROM transactions t
+        INNER JOIN sources s ON s.id = t.sourceId
+        INNER JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
+        WHERE t.sourceId IN (:sourceIds)
+        """,
+    )
+    suspend fun getBySources(sourceIds: List<Long>): List<TransactionRow>
+
     @Query("UPDATE transactions SET sourceId = :toId WHERE sourceId = :fromId")
     suspend fun moveSource(fromId: Long, toId: Long)
 
@@ -189,6 +203,20 @@ internal interface TransferDao {
         """,
     )
     fun observeAll(): Flow<List<TransferRow>>
+
+    @Query(
+        """
+        SELECT t.id, t.title, t.epochDay,
+               t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
+               t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
+               t.fromImportKey, t.toImportKey
+        FROM transfers t
+        INNER JOIN sources f ON f.id = t.fromSourceId
+        INNER JOIN sources d ON d.id = t.toSourceId
+        WHERE t.fromSourceId IN (:sourceIds) OR t.toSourceId IN (:sourceIds)
+        """,
+    )
+    suspend fun getBySources(sourceIds: List<Long>): List<TransferRow>
 
     @Query(
         """
@@ -309,4 +337,13 @@ internal interface BalanceEntryDao {
 
     @Query("DELETE FROM balance_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    @Query("SELECT * FROM balance_entries WHERE sourceId IN (:sourceIds)")
+    suspend fun getBySources(sourceIds: List<Long>): List<BalanceEntryEntity>
+
+    @Query("DELETE FROM balance_entries WHERE sourceId IN (:sourceIds)")
+    suspend fun deleteBySources(sourceIds: List<Long>)
+
+    @Insert
+    suspend fun insertAll(entries: List<BalanceEntryEntity>)
 }

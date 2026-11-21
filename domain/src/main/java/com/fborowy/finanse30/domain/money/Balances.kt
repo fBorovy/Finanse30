@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.domain.money
 
 import com.fborowy.finanse30.domain.model.BalanceEntry
+import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
@@ -25,6 +26,40 @@ fun movementsOf(transactions: List<Transaction>, transfers: List<Transfer>): Lis
             Movement(it.toSourceId, it.date, it.receivedAmountMinor, it.receivedCurrencyCode),
         )
     }
+
+/**
+ * The balance entries [keptSourceId] should have after [removedSourceId]'s movements move to it,
+ * so that its balance is the two sources' balances added together.
+ *
+ * In each currency where both sources have entries, there is one entry on every day either of
+ * them had one, worth the sum of both balances that day. Where only one of them has entries,
+ * its entries are kept as they are, because the other's balance isn't known. [entries] and
+ * [movements] may include other sources, which are ignored.
+ */
+fun combinedBalanceEntries(
+    keptSourceId: Long,
+    removedSourceId: Long,
+    entries: List<BalanceEntry>,
+    movements: List<Movement>,
+): List<BalanceEntryInput> {
+    val ids = setOf(keptSourceId, removedSourceId)
+    val relevant = entries.filter { it.sourceId in ids }
+    val balances = SourceBalances(relevant, movements.filter { it.sourceId in ids })
+    return relevant.groupBy { it.currencyCode }.flatMap { (currencyCode, inCurrency) ->
+        val bothHaveEntries = inCurrency.map { it.sourceId }.toSet() == ids
+        inCurrency.map { it.date }.distinct().sorted().map { date ->
+            val amount = if (bothHaveEntries) {
+                Math.addExact(
+                    checkNotNull(balances.balance(keptSourceId, currencyCode, date)),
+                    checkNotNull(balances.balance(removedSourceId, currencyCode, date)),
+                )
+            } else {
+                inCurrency.single { it.date == date }.amountMinor
+            }
+            BalanceEntryInput(keptSourceId, date, amount, currencyCode)
+        }
+    }
+}
 
 /**
  * A balance entry seen against the movements recorded before it. [differenceMinor] is what the

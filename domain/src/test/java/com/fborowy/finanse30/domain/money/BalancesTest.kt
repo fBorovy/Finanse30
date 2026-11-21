@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.domain.money
 
 import com.fborowy.finanse30.domain.model.BalanceEntry
+import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
@@ -143,6 +144,74 @@ class BalancesTest {
             ),
             balances.corrections(),
         )
+    }
+
+    @Test
+    fun `merging adds the two balance histories together on every entry day`() {
+        val cash = 10L
+        val jar = 11L
+        val entries = listOf(
+            entry(LocalDate.of(2026, 11, 1), 30000, source = cash),
+            entry(LocalDate.of(2026, 11, 10), 20000, source = jar),
+            entry(LocalDate.of(2026, 11, 10), 99900, source = ING),
+        )
+        val movements = listOf(
+            Movement(cash, LocalDate.of(2026, 11, 8), -2000, "PLN"),
+            Movement(cash, LocalDate.of(2026, 11, 15), -3000, "PLN"),
+            Movement(jar, LocalDate.of(2026, 11, 5), 5000, "PLN"),
+            Movement(ING, LocalDate.of(2026, 11, 5), 7777, "PLN"),
+        )
+
+        val combined = combinedBalanceEntries(keptSourceId = cash, removedSourceId = jar, entries, movements)
+
+        // 1 Nov: 300 zł in cash and 150 zł in the jar. 10 Nov: 280 zł and 200 zł.
+        assertEquals(
+            listOf(
+                BalanceEntryInput(cash, LocalDate.of(2026, 11, 1), 45000, "PLN"),
+                BalanceEntryInput(cash, LocalDate.of(2026, 11, 10), 48000, "PLN"),
+            ),
+            combined,
+        )
+
+        // Once the jar's movements belong to cash, its balance is the sum of the two on any day.
+        val merged = SourceBalances(
+            combined.mapIndexed { i, it -> BalanceEntry(i.toLong(), it.sourceId, it.date, it.amountMinor, it.currencyCode) },
+            movements.filter { it.sourceId != ING }.map { it.copy(sourceId = cash) },
+        )
+        val before = SourceBalances(entries, movements)
+        listOf(LocalDate.of(2026, 10, 31), LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 30)).forEach { day ->
+            assertEquals(
+                Math.addExact(before.balance(cash, "PLN", day)!!, before.balance(jar, "PLN", day)!!),
+                merged.balance(cash, "PLN", day),
+            )
+        }
+    }
+
+    @Test
+    fun `when only one source has entries in a currency they are kept as they are`() {
+        val kept = 10L
+        val removed = 11L
+        val entries = listOf(
+            entry(LocalDate.of(2026, 11, 1), 30000, "PLN", source = kept),
+            entry(LocalDate.of(2026, 11, 3), 5000, "EUR", source = removed),
+            entry(LocalDate.of(2026, 11, 9), 6000, "EUR", source = removed),
+        )
+
+        val combined = combinedBalanceEntries(kept, removed, entries, listOf(Movement(kept, LocalDate.of(2026, 11, 2), 100, "EUR")))
+
+        assertEquals(
+            listOf(
+                BalanceEntryInput(kept, LocalDate.of(2026, 11, 1), 30000, "PLN"),
+                BalanceEntryInput(kept, LocalDate.of(2026, 11, 3), 5000, "EUR"),
+                BalanceEntryInput(kept, LocalDate.of(2026, 11, 9), 6000, "EUR"),
+            ),
+            combined,
+        )
+    }
+
+    @Test
+    fun `merging sources without entries gives no entries`() {
+        assertEquals(emptyList<BalanceEntryInput>(), combinedBalanceEntries(10, 11, emptyList(), emptyList()))
     }
 
     @Test
