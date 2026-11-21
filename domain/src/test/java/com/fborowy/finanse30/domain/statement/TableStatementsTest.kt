@@ -62,6 +62,31 @@ class TableStatementsTest {
     }
 
     @Test
+    fun `Revolut gives the balance after the last completed operation in each currency`() {
+        val expected = listOf(
+            // Two payments completed in the same second: the later one in the file is the last.
+            // The reverted payment after them doesn't count, and the ATM withdrawal is the last.
+            StatementBalance(LocalDate.of(2025, 10, 16), 31673L, "PLN"),
+            StatementBalance(LocalDate.of(2025, 10, 14), 2340L, "EUR"),
+        )
+
+        assertEquals(expected, (readStatement(revolutPolish.toByteArray()) as StatementReadResult.Read).balances)
+        assertEquals(expected, (readStatement(revolutEnglish.toByteArray()) as StatementReadResult.Read).balances)
+    }
+
+    @Test
+    fun `the last completed operation is found by its completion time, not by the file's order`() {
+        val lines = revolutPolish.lines()
+        // The ATM withdrawal, completed last, moved to the top of the rows.
+        val reordered = (listOf(lines[0], lines.last()) + lines.drop(1).dropLast(1)).joinToString("\n")
+
+        assertEquals(
+            StatementBalance(LocalDate.of(2025, 10, 16), 31673L, "PLN"),
+            (readStatement(reordered.toByteArray()) as StatementReadResult.Read).balances.first(),
+        )
+    }
+
+    @Test
     fun `a CSV in Windows-1250 with semicolons is read`() {
         val csv = "Data transakcji;Kwota;Waluta;Odbiorca;Nadawca;Opis;Status;Data zaksięgowania;Data odrzucenia;Typ transakcji\r\n" +
             "13.11.2026;-1 234,56;PLN;Żabka;;Zakupy;Zrealizowana;14.11.2026;;Transakcja kartą\r\n"
@@ -100,6 +125,20 @@ class TableStatementsTest {
             listOf(RowSuggestion.EXPENSE, RowSuggestion.INCOME, RowSuggestion.TRANSFER),
             result.rows.map { it.suggestion },
         )
+        // Newest first: the balance after the top booked row, on the latest booking day. The
+        // pending payment above it isn't in it.
+        assertEquals(listOf(StatementBalance(LocalDate.of(2026, 11, 13), 96918L, "PLN")), result.balances)
+    }
+
+    @Test
+    fun `a file without a balance column is read without a balance`() {
+        val csv = "Data transakcji;Kwota;Waluta;Odbiorca;Nadawca;Opis;Status;Data zaksięgowania;Data odrzucenia;Typ transakcji\n" +
+            "13.11.2026;-2,00;PLN;Kawiarnia;;Kawa;Zrealizowana;13.11.2026;;Transakcja kartą\n"
+
+        val result = readStatement(csv.toByteArray()) as StatementReadResult.Read
+
+        assertEquals(1, result.rows.size)
+        assertEquals(emptyList<StatementBalance>(), result.balances)
     }
 
     @Test

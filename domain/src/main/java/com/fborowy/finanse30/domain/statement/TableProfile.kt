@@ -39,6 +39,8 @@ data class TableProfile(
      * files with exactly this header, so a profile made by the user isn't applied to another bank.
      */
     val header: List<String>? = null,
+    /** Where the account's balance after each row is, if the bank gives it. */
+    val balance: BalanceColumns? = null,
 ) {
     init {
         require(amount != null || amountIn != null || amountOut != null) { "Profile $id has no amount column" }
@@ -48,6 +50,27 @@ data class TableProfile(
     val columns: List<String>
         get() = listOfNotNull(date, amount, amountIn, amountOut, currency, fee, status, type) +
             payeeWhenOut + payeeWhenIn + description + requiredFilled + skippedWhenFilled
+}
+
+/**
+ * The column with the balance after each row, and the column with when the row changed it, such
+ * as a booking or completion date. A bank books a payment after it's made, so only the balance
+ * after the last booked row matches the rows read, and only that one is used. These columns are
+ * optional: a file without them is still read, without a balance.
+ */
+data class BalanceColumns(
+    val balance: String,
+    val date: String,
+    /** How to find the last booked row: by the file's order, or by sorting [date] as text. */
+    val lastRow: LastRow,
+) {
+    enum class LastRow {
+        /** The file lists rows newest first, so the first one is the last booked. */
+        FIRST_IN_FILE,
+
+        /** [date] holds a full time such as "2026-09-16 15:36:09", which sorts as text. */
+        LATEST_DATE,
+    }
 }
 
 /** How header cells are compared: "#Data operacji " and "data operacji" are the same column. */
@@ -76,6 +99,7 @@ val BUILT_IN_PROFILES = listOf(
         completedStatuses = setOf("ZAKOŃCZONO", "COMPLETED"),
         type = "Rodzaj",
         suggestionsByType = REVOLUT_TYPES,
+        balance = BalanceColumns("Saldo", "Data zrealizowania", BalanceColumns.LastRow.LATEST_DATE),
     ),
     TableProfile(
         id = "revolut",
@@ -89,6 +113,7 @@ val BUILT_IN_PROFILES = listOf(
         completedStatuses = setOf("COMPLETED"),
         type = "Type",
         suggestionsByType = REVOLUT_TYPES,
+        balance = BalanceColumns("Balance", "Completed Date", BalanceColumns.LastRow.LATEST_DATE),
     ),
     TableProfile(
         id = "bnp",
@@ -105,6 +130,7 @@ val BUILT_IN_PROFILES = listOf(
         skippedWhenFilled = listOf("Data odrzucenia"),
         type = "Typ transakcji",
         suggestionsByType = mapOf("Operacja gotówkowa" to RowSuggestion.TRANSFER),
+        balance = BalanceColumns("Saldo po transakcji", "Data zaksięgowania", BalanceColumns.LastRow.FIRST_IN_FILE),
     ),
 )
 
@@ -122,6 +148,7 @@ fun List<TableProfile>.matching(header: List<String>): TableProfile? {
 fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
     val index = table.header.withIndex().associate { (i, name) -> normalizeColumn(name) to i }
     var skipped = 0
+    val booked = mutableListOf<BookedBalance>()
     val rows = table.rows.mapNotNull { cells ->
         fun cell(column: String?): String =
             column?.let { index[normalizeColumn(it)] }?.let { cells.getOrNull(it) }.orEmpty().trim()
@@ -132,7 +159,11 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
             profile.skippedWhenFilled.any { cell(it).isNotEmpty() } -> null
             else -> readRow(profile, ::cell)
         }
-        if (row == null) skipped++
+        if (row == null) {
+            skipped++
+        } else {
+            profile.balance?.let { booked += BookedBalance(row.currencyCode, cell(it.balance), cell(it.date)) }
+        }
         row
     }
     return StatementReadResult.Read(
@@ -140,8 +171,29 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
         rows = rows.withUniqueKeys(),
         skippedCount = skipped,
         profileId = profile.id,
+        balances = profile.balance?.let { lastBalances(booked, it) }.orEmpty(),
     )
 }
+
+/** A read row's balance after it and when it was booked, as written in the file. */
+private class BookedBalance(val currencyCode: String, val balance: String, val date: String)
+
+/**
+ * The balance after the last booked row in each currency, dated with the latest booking day: by
+ * then every row read was booked, and the rows not read yet weren't.
+ */
+private fun lastBalances(booked: List<BookedBalance>, columns: BalanceColumns): List<StatementBalance> =
+    booked.groupBy { it.currencyCode }.mapNotNull { (currency, inCurrency) ->
+        val last = when (columns.lastRow) {
+            BalanceColumns.LastRow.FIRST_IN_FILE -> inCurrency.first()
+            // On a tie the later row in the file wins, as files list rows booked together in order.
+            BalanceColumns.LastRow.LATEST_DATE ->
+                inCurrency.withIndex().maxWith(compareBy({ it.value.date }, { it.index })).value
+        }
+        val amount = parseSignedMinor(splitCurrency(last.balance).first) ?: return@mapNotNull null
+        val date = inCurrency.mapNotNull { parseBankDate(it.date) }.maxOrNull() ?: return@mapNotNull null
+        StatementBalance(date, amount, currency)
+    }
 
 private fun readRow(profile: TableProfile, cell: (String?) -> String): StatementRow? {
     val rawDate = cell(profile.date)

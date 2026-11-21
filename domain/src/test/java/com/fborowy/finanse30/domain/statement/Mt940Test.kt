@@ -77,6 +77,27 @@ class Mt940Test {
     }
 
     @Test
+    fun `the closing balance is read with its date and sign`() {
+        assertEquals(
+            listOf(StatementBalance(LocalDate.of(2026, 9, 20), 65859L, "PLN")),
+            readCp852().balances,
+        )
+
+        val overdrawn = statement.replace(":62F:C260920PLN658,59", ":62F:D260920PLN12,30")
+        assertEquals(
+            listOf(StatementBalance(LocalDate.of(2026, 9, 20), -1230L, "PLN")),
+            (readStatement(encodeCp852(overdrawn)) as StatementReadResult.Read).balances,
+        )
+    }
+
+    @Test
+    fun `an intermediate balance that only ends a page is not used`() {
+        val paged = statement.replace(":62F:C260920PLN658,59", ":62M:C260920PLN658,59")
+
+        assertEquals(emptyList<StatementBalance>(), (readStatement(encodeCp852(paged)) as StatementReadResult.Read).balances)
+    }
+
+    @Test
     fun `a card payment is dated by the day it was made, not the day it was booked`() {
         val rows = readCp852().rows
 

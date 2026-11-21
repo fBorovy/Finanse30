@@ -13,6 +13,7 @@ import java.time.format.DateTimeFormatter
 private val TAG = Regex("""^:(\d{2}[A-Z]?):(.*)$""")
 private val ENTRY = Regex("""^(\d{6})(\d{4})?(R?[CD])[A-Z]?(\d+,\d*)[NSF][A-Z0-9]{3}([^/]*)(?://.*)?$""")
 private val BALANCE = Regex("""^[CD]\d{6}([A-Z]{3})""")
+private val CLOSING_BALANCE = Regex("""^([CD])(\d{6})([A-Z]{3})(\d+,\d*)""")
 private val SUBFIELD_SEPARATORS = listOf('~', '^', '<')
 private val CARD_DATE = Regex("""kart\p{L}*\s+(\d{2}\.\d{2}\.\d{4})""", RegexOption.IGNORE_CASE)
 private val CASH_WITHDRAWAL = Regex("""bankomat|wypłata gotówki""", RegexOption.IGNORE_CASE)
@@ -40,6 +41,7 @@ internal fun looksLikeMt940(bytes: ByteArray): Boolean {
 internal fun readMt940(bytes: ByteArray): StatementReadResult {
     val lines = decodeMt940Text(bytes).lines()
     val rows = mutableListOf<StatementRow>()
+    val balances = mutableListOf<StatementBalance>()
     var account = ""
     var currency: String? = null
     var entry: String? = null
@@ -71,14 +73,34 @@ internal fun readMt940(bytes: ByteArray): StatementReadResult {
                 entry = content
             }
             "86" -> details.append(content)
-            else -> finishEntry()
+            else -> {
+                finishEntry()
+                // The final closing balance; an intermediate one (62M) only ends a page.
+                if (lastTag == "62F") parseClosingBalance(content)?.let(balances::add)
+            }
         }
     }
     finishEntry()
 
     if (rows.isEmpty() && account.isEmpty()) return StatementReadResult.Unreadable
     val bankName = BANKS_BY_CODE[account.drop(4).take(3)] ?: "MT940"
-    return StatementReadResult.Read(bankName = bankName, rows = rows.withUniqueKeys(), skippedCount = 0)
+    return StatementReadResult.Read(
+        bankName = bankName,
+        rows = rows.withUniqueKeys(),
+        skippedCount = 0,
+        balances = balances,
+    )
+}
+
+/** ":62F:C261107PLN1234,56" is a credit (positive) balance at the end of 7 November 2026. */
+private fun parseClosingBalance(content: String): StatementBalance? {
+    val (mark, date, currency, amountText) = CLOSING_BALANCE.find(content.trim())?.destructured ?: return null
+    val magnitude = parseSignedMinor(amountText) ?: return null
+    return StatementBalance(
+        date = LocalDate.parse(date, MT940_DATE),
+        amountMinor = if (mark == "D") -magnitude else magnitude,
+        currencyCode = currency,
+    )
 }
 
 private fun parseEntry(line: String, details: String, currency: String, account: String): StatementRow? {

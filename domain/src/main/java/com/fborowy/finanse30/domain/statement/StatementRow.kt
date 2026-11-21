@@ -30,6 +30,9 @@ data class StatementRow(
     val importKey: String,
 )
 
+/** How much was in the account in [currencyCode] at the end of [date], as the statement says. */
+data class StatementBalance(val date: LocalDate, val amountMinor: Long, val currencyCode: String)
+
 sealed interface StatementReadResult {
     /**
      * [bankName] names the format that was recognised. [skippedCount] counts pending, rejected
@@ -43,6 +46,8 @@ sealed interface StatementReadResult {
         val source: RawTable? = null,
         /** The profile that read a table; null for MT940. */
         val profileId: String? = null,
+        /** Balances the statement states, consistent with [rows]; empty when it states none. */
+        val balances: List<StatementBalance> = emptyList(),
     ) : StatementReadResult
 
     /**
