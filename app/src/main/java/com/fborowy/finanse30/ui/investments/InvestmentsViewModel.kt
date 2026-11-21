@@ -4,10 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.money.InvestmentSummary
+import com.fborowy.finanse30.domain.money.SourceBalances
 import com.fborowy.finanse30.domain.money.summarizeInvestments
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -39,7 +41,13 @@ class InvestmentsViewModel @Inject constructor(
     ) { sources, transfers, isChoosing ->
         InvestmentsUiState(
             isLoading = false,
-            summary = summarizeInvestments(sources, transfers),
+            // Balance entries are shown here once the Konta tab can add them.
+            summary = summarizeInvestments(
+                sources,
+                transfers,
+                SourceBalances(emptyList(), emptyList()),
+                LocalDate.now(),
+            ),
             sources = sources,
             isChoosingAccounts = isChoosing,
         )

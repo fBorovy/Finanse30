@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.domain.money
 
+import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transfer
 import java.time.LocalDate
@@ -17,7 +18,7 @@ class InvestmentsTest {
 
     @Test
     fun `only investment accounts are listed, in the order given, even without transfers`() {
-        val summary = summarizeInvestments(sources, emptyList())
+        val summary = summarize(emptyList())
 
         assertEquals(
             listOf(
@@ -31,8 +32,7 @@ class InvestmentsTest {
 
     @Test
     fun `transfers in are paid in and transfers out are withdrawn`() {
-        val summary = summarizeInvestments(
-            sources,
+        val summary = summarize(
             listOf(
                 transfer(bank, 100000, "PLN", xtbPln),
                 transfer(cash, 50000, "PLN", xtbPln),
@@ -49,8 +49,7 @@ class InvestmentsTest {
 
     @Test
     fun `money that changes currency counts in the currency the account received`() {
-        val summary = summarizeInvestments(
-            sources,
+        val summary = summarize(
             listOf(transfer(bank, 43000, "PLN", xtbEur, received = 10000, receivedCurrency = "EUR")),
         )
 
@@ -61,8 +60,7 @@ class InvestmentsTest {
 
     @Test
     fun `a withdrawal counts in the currency the account sent`() {
-        val summary = summarizeInvestments(
-            sources,
+        val summary = summarize(
             listOf(transfer(xtbEur, 5000, "EUR", bank, received = 21000, receivedCurrency = "PLN")),
         )
 
@@ -72,8 +70,7 @@ class InvestmentsTest {
 
     @Test
     fun `a transfer between investment accounts counts for each account but not in the total`() {
-        val summary = summarizeInvestments(
-            sources,
+        val summary = summarize(
             listOf(
                 transfer(bank, 100000, "PLN", xtbPln),
                 transfer(xtbPln, 43000, "PLN", xtbEur, received = 10000, receivedCurrency = "EUR"),
@@ -89,7 +86,7 @@ class InvestmentsTest {
 
     @Test
     fun `transfers between ordinary sources are ignored`() {
-        val summary = summarizeInvestments(sources, listOf(transfer(bank, 20000, "PLN", cash)))
+        val summary = summarize(listOf(transfer(bank, 20000, "PLN", cash)))
 
         summary.accounts.forEach { assertEquals(emptyList<CurrencyAmount>(), it.paidIn) }
         assertEquals(emptyList<CurrencyAmount>(), summary.totalNet)
@@ -97,8 +94,7 @@ class InvestmentsTest {
 
     @Test
     fun `a fully withdrawn account keeps a zero net and currencies are ordered PLN first`() {
-        val summary = summarizeInvestments(
-            sources,
+        val summary = summarize(
             listOf(
                 transfer(bank, 2000, "USD", xtbPln),
                 transfer(bank, 1000, "EUR", xtbPln),
@@ -120,8 +116,113 @@ class InvestmentsTest {
             transfer(bank, 1, "PLN", xtbPln),
         )
 
-        assertThrows(ArithmeticException::class.java) { summarizeInvestments(sources, transfers) }
+        assertThrows(ArithmeticException::class.java) { summarize(transfers) }
     }
+
+    @Test
+    fun `an account without a balance entry has no value or gain and is counted as missing`() {
+        val summary = summarize(listOf(transfer(bank, 100000, "PLN", xtbPln)))
+
+        val account = summary.accounts.single { it.source == xtbPln }
+        assertEquals(emptyList<CurrencyAmount>(), account.value)
+        assertEquals(null, account.valueDate)
+        assertEquals(emptyList<CurrencyGain>(), account.gain)
+        assertEquals(2, summary.accountsWithoutValue)
+        assertEquals(emptyList<CurrencyAmount>(), summary.totalValue)
+    }
+
+    @Test
+    fun `the gain is the value minus the net money put in, also as a percentage`() {
+        val summary = summarize(
+            listOf(transfer(bank, 100000, "PLN", xtbPln), transfer(xtbPln, 20000, "PLN", bank)),
+            entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 92000, "PLN")),
+        )
+
+        val account = summary.accounts.single { it.source == xtbPln }
+        assertEquals(listOf(CurrencyAmount("PLN", 92000)), account.value)
+        assertEquals(LocalDate.of(2026, 11, 25), account.valueDate)
+        // 920 zł against 800 zł put in: 120 zł, which is 15% of it.
+        assertEquals(listOf(CurrencyGain("PLN", 12000, 1500)), account.gain)
+    }
+
+    @Test
+    fun `money put in after the value was entered adds to the value but not to the gain`() {
+        val summary = summarize(
+            listOf(transfer(bank, 50000, "PLN", xtbPln, date = LocalDate.of(2026, 11, 28))),
+            entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 0, "PLN")),
+        )
+
+        val account = summary.accounts.single { it.source == xtbPln }
+        assertEquals(listOf(CurrencyAmount("PLN", 50000)), account.value)
+        assertEquals(listOf(CurrencyGain("PLN", 0, 0)), account.gain)
+    }
+
+    @Test
+    fun `a loss is negative`() {
+        val summary = summarize(
+            listOf(transfer(bank, 100000, "PLN", xtbPln)),
+            entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 90000, "PLN")),
+        )
+
+        assertEquals(listOf(CurrencyGain("PLN", -10000, -1000)), summary.accounts.single { it.source == xtbPln }.gain)
+    }
+
+    @Test
+    fun `there is no percentage without net money put in`() {
+        val summary = summarize(
+            listOf(transfer(bank, 10000, "PLN", xtbPln), transfer(xtbPln, 30000, "PLN", bank)),
+            entries = listOf(
+                entry(xtbPln, LocalDate.of(2026, 11, 25), 5000, "PLN"),
+                entry(xtbEur, LocalDate.of(2026, 11, 25), 0, "EUR"),
+            ),
+        )
+
+        // 50 zł left after taking out 200 zł more than was put in: still a gain of 250 zł.
+        assertEquals(listOf(CurrencyGain("PLN", 25000, null)), summary.accounts.single { it.source == xtbPln }.gain)
+        assertEquals(listOf(CurrencyGain("EUR", 0, null)), summary.accounts.single { it.source == xtbEur }.gain)
+    }
+
+    @Test
+    fun `the total gain adds up each account, so a move between them is not a gain or a loss`() {
+        val summary = summarize(
+            listOf(
+                transfer(bank, 100000, "PLN", xtbPln),
+                transfer(xtbPln, 43000, "PLN", xtbEur, received = 10000, receivedCurrency = "EUR"),
+            ),
+            entries = listOf(
+                entry(xtbPln, LocalDate.of(2026, 11, 25), 60000, "PLN"),
+                entry(xtbEur, LocalDate.of(2026, 11, 25), 11000, "EUR"),
+            ),
+        )
+
+        assertEquals(listOf(CurrencyAmount("PLN", 60000), CurrencyAmount("EUR", 11000)), summary.totalValue)
+        // PLN: 600 zł against 570 zł left in the account; EUR: 110 € against 100 € moved there.
+        assertEquals(
+            listOf(CurrencyGain("PLN", 3000, 526), CurrencyGain("EUR", 1000, 1000)),
+            summary.totalGain,
+        )
+        assertEquals(0, summary.accountsWithoutValue)
+    }
+
+    @Test
+    fun `percentages are rounded half up to hundredths of a percent`() {
+        val summary = summarize(
+            listOf(transfer(bank, 30000, "PLN", xtbPln)),
+            entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 30001, "PLN")),
+        )
+
+        // 0,01 zł on 300 zł is 0,0033%, which rounds to 0.
+        assertEquals(listOf(CurrencyGain("PLN", 1, 0)), summary.accounts.single { it.source == xtbPln }.gain)
+    }
+
+    private fun summarize(
+        transfers: List<Transfer>,
+        entries: List<BalanceEntry> = emptyList(),
+    ): InvestmentSummary =
+        summarizeInvestments(sources, transfers, SourceBalances(entries, movementsOf(emptyList(), transfers)), TODAY)
+
+    private fun entry(source: Source, date: LocalDate, amount: Long, currency: String) =
+        BalanceEntry(id = 0, sourceId = source.id, date = date, amountMinor = amount, currencyCode = currency)
 
     private fun transfer(
         from: Source,
@@ -130,10 +231,11 @@ class InvestmentsTest {
         to: Source,
         received: Long = sent,
         receivedCurrency: String = sentCurrency,
+        date: LocalDate = LocalDate.of(2026, 11, 21),
     ) = Transfer(
         id = 0,
         title = null,
-        date = LocalDate.of(2026, 11, 21),
+        date = date,
         fromSourceId = from.id,
         fromSourceName = from.name,
         sentAmountMinor = sent,
@@ -143,4 +245,8 @@ class InvestmentsTest {
         receivedAmountMinor = received,
         receivedCurrencyCode = receivedCurrency,
     )
+
+    private companion object {
+        val TODAY: LocalDate = LocalDate.of(2026, 11, 30)
+    }
 }

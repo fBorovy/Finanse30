@@ -1,0 +1,102 @@
+package com.fborowy.finanse30.domain.money
+
+import com.fborowy.finanse30.domain.model.BalanceEntry
+import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.Transfer
+import java.time.LocalDate
+
+/** Money that came into (positive) or left (negative) a source on a day. */
+data class Movement(
+    val sourceId: Long,
+    val date: LocalDate,
+    val amountMinor: Long,
+    val currencyCode: String,
+)
+
+/** Incomes, expenses and both sides of transfers as movements of their sources. */
+fun movementsOf(transactions: List<Transaction>, transfers: List<Transfer>): List<Movement> =
+    transactions.map {
+        val signed = if (it.type == TransactionType.INCOME) it.amountMinor else Math.negateExact(it.amountMinor)
+        Movement(it.sourceId, it.date, signed, it.currencyCode)
+    } + transfers.flatMap {
+        listOf(
+            Movement(it.fromSourceId, it.date, Math.negateExact(it.sentAmountMinor), it.sentCurrencyCode),
+            Movement(it.toSourceId, it.date, it.receivedAmountMinor, it.receivedCurrencyCode),
+        )
+    }
+
+/**
+ * A balance entry seen against the movements recorded before it. [differenceMinor] is what the
+ * entry adds to the calculated balance: for an account's first entry in a currency
+ * ([isFirst]) that is the money it held before its recorded movements, and for a later one it
+ * corrects what the calculation missed.
+ */
+data class BalanceCorrection(
+    val entry: BalanceEntry,
+    val isFirst: Boolean,
+    val differenceMinor: Long,
+)
+
+/**
+ * Balances of every source, calculated from the user's balance entries and movements. An entry is
+ * the balance at the end of its day, so movements on that day are already in it. The balance on
+ * another day counts forward from the latest entry before it, or back from the earliest entry if
+ * there is none, so movements added for the past don't change a balance after an entry.
+ *
+ * Throws [ArithmeticException] rather than returning a wrong balance if a sum overflows.
+ */
+class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
+
+    private val entriesByAccount: Map<Pair<Long, String>, List<BalanceEntry>> =
+        entries.groupBy { it.sourceId to it.currencyCode }.mapValues { (_, list) -> list.sortedBy { it.date } }
+
+    private val movementsByAccount: Map<Pair<Long, String>, List<Movement>> =
+        movements.groupBy { it.sourceId to it.currencyCode }
+
+    /** The balance at the end of [date], or null if the source has no entry in this currency. */
+    fun balance(sourceId: Long, currencyCode: String, date: LocalDate): Long? {
+        val key = sourceId to currencyCode
+        val entries = entriesByAccount[key] ?: return null
+        val movements = movementsByAccount[key].orEmpty()
+        val before = entries.lastOrNull { !it.date.isAfter(date) }
+        return if (before != null) {
+            Math.addExact(before.amountMinor, sumBetween(movements, after = before.date, upTo = date))
+        } else {
+            val first = entries.first()
+            Math.subtractExact(first.amountMinor, sumBetween(movements, after = date, upTo = first.date))
+        }
+    }
+
+    /** The balance in each currency the source has an entry in, default currency first. */
+    fun balances(sourceId: Long, date: LocalDate): List<CurrencyAmount> =
+        sumByCurrency(
+            entriesByAccount.keys
+                .filter { it.first == sourceId }
+                .map { (_, code) -> CurrencyAmount(code, checkNotNull(balance(sourceId, code, date))) },
+        )
+
+    /** The date of the source's newest entry in any currency, or null if it has none. */
+    fun latestEntryDate(sourceId: Long): LocalDate? =
+        entriesByAccount.filterKeys { it.first == sourceId }.values.mapNotNull { it.lastOrNull()?.date }.maxOrNull()
+
+    /** Every entry with what it adds to the calculated balance. */
+    fun corrections(): List<BalanceCorrection> =
+        entriesByAccount.flatMap { (key, entries) ->
+            val movements = movementsByAccount[key].orEmpty()
+            entries.mapIndexed { index, entry ->
+                val calculated = if (index == 0) {
+                    movements.filter { !it.date.isAfter(entry.date) }.sumOf()
+                } else {
+                    val previous = entries[index - 1]
+                    Math.addExact(previous.amountMinor, sumBetween(movements, after = previous.date, upTo = entry.date))
+                }
+                BalanceCorrection(entry, isFirst = index == 0, Math.subtractExact(entry.amountMinor, calculated))
+            }
+        }
+
+    private fun sumBetween(movements: List<Movement>, after: LocalDate, upTo: LocalDate): Long =
+        movements.filter { it.date.isAfter(after) && !it.date.isAfter(upTo) }.sumOf()
+
+    private fun List<Movement>.sumOf(): Long = fold(0L) { sum, it -> Math.addExact(sum, it.amountMinor) }
+}
