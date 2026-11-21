@@ -17,12 +17,18 @@ data class TransactionTotals(
 
 /** Throws [ArithmeticException] rather than returning a wrong total if a sum overflows. */
 fun summarize(transactions: List<Transaction>): TransactionTotals = TransactionTotals(
-    expenses = sumByCurrency(transactions.filter { it.type == TransactionType.EXPENSE }),
-    incomes = sumByCurrency(transactions.filter { it.type == TransactionType.INCOME }),
+    expenses = sumByCurrency(transactions.filter { it.type == TransactionType.EXPENSE }.map { it.amount() }),
+    incomes = sumByCurrency(transactions.filter { it.type == TransactionType.INCOME }.map { it.amount() }),
 )
 
-private fun sumByCurrency(transactions: List<Transaction>): List<CurrencyAmount> =
-    transactions
+private fun Transaction.amount() = CurrencyAmount(currencyCode, amountMinor)
+
+/**
+ * One sum per currency that appears in [amounts], even if it sums to zero, with the default
+ * currency first and then the others by code. Throws [ArithmeticException] if a sum overflows.
+ */
+internal fun sumByCurrency(amounts: List<CurrencyAmount>): List<CurrencyAmount> =
+    amounts
         .groupBy { it.currencyCode }
         .map { (code, items) ->
             CurrencyAmount(code, items.fold(0L) { sum, item -> Math.addExact(sum, item.amountMinor) })
