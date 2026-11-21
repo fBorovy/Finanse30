@@ -26,13 +26,15 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.ui.accounts.AccountScreen
+import com.fborowy.finanse30.ui.accounts.AccountsScreen
+import com.fborowy.finanse30.ui.accounts.SOURCE_ID_ARG
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
 import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
 import com.fborowy.finanse30.ui.groups.GroupsScreen
 import com.fborowy.finanse30.ui.investments.InvestmentsScreen
 import com.fborowy.finanse30.ui.profiles.ProfilesScreen
 import com.fborowy.finanse30.ui.statementimport.ImportScreen
-import com.fborowy.finanse30.ui.sources.SourcesScreen
 import com.fborowy.finanse30.ui.transactionform.TRANSACTION_ID_ARG
 import com.fborowy.finanse30.ui.transactionform.TRANSFER_ID_ARG
 import com.fborowy.finanse30.ui.transactionform.TransactionFormScreen
@@ -40,17 +42,19 @@ import com.fborowy.finanse30.ui.transactions.TransactionsScreen
 
 private object Routes {
     const val TRANSACTIONS = "transactions"
+    const val ACCOUNTS = "accounts"
     const val INVESTMENTS = "investments"
+    const val ACCOUNT = "account/{$SOURCE_ID_ARG}"
     const val ADD_TRANSACTION = "add-transaction"
     const val EDIT_TRANSACTION = "edit-transaction/{$TRANSACTION_ID_ARG}"
     const val EDIT_TRANSFER = "edit-transfer/{$TRANSFER_ID_ARG}"
-    const val SOURCES = "sources"
     const val CATEGORIES = "categories"
     const val CURRENCIES = "currencies"
     const val GROUPS = "groups"
     const val IMPORT = "import"
     const val PROFILES = "import-profiles"
 
+    fun account(sourceId: Long) = "account/$sourceId"
     fun editTransaction(id: Long) = "edit-transaction/$id"
     fun editTransfer(id: Long) = "edit-transfer/$id"
 }
@@ -63,6 +67,7 @@ private enum class Tab(
     @DrawableRes val iconRes: Int? = null,
 ) {
     TRANSACTIONS(Routes.TRANSACTIONS, R.string.transactions_title, icon = Icons.AutoMirrored.Filled.List),
+    ACCOUNTS(Routes.ACCOUNTS, R.string.accounts_title, iconRes = R.drawable.ic_accounts),
     INVESTMENTS(Routes.INVESTMENTS, R.string.investments_title, iconRes = R.drawable.ic_investments),
 }
 
@@ -122,7 +127,6 @@ fun FinanseNavHost() {
                     onAddTransaction = { open(Routes.ADD_TRANSACTION) },
                     onOpenTransaction = { open(Routes.editTransaction(it)) },
                     onOpenTransfer = { open(Routes.editTransfer(it)) },
-                    onOpenSources = { open(Routes.SOURCES) },
                     onOpenCategories = { open(Routes.CATEGORIES) },
                     onOpenCurrencies = { open(Routes.CURRENCIES) },
                     onOpenGroups = { open(Routes.GROUPS) },
@@ -130,8 +134,17 @@ fun FinanseNavHost() {
                     onOpenProfiles = { open(Routes.PROFILES) },
                 )
             }
+            composable(Routes.ACCOUNTS) {
+                AccountsScreen(onOpenAccount = { open(Routes.account(it)) })
+            }
             composable(Routes.INVESTMENTS) {
                 InvestmentsScreen()
+            }
+            composable(
+                route = Routes.ACCOUNT,
+                arguments = listOf(navArgument(SOURCE_ID_ARG) { type = NavType.LongType }),
+            ) {
+                AccountScreen(onBack = goBack)
             }
             composable(Routes.ADD_TRANSACTION) {
                 TransactionFormScreen(onBack = goBack, onFinished = goBack)
@@ -147,9 +160,6 @@ fun FinanseNavHost() {
                 arguments = listOf(navArgument(TRANSFER_ID_ARG) { type = NavType.LongType }),
             ) {
                 TransactionFormScreen(onBack = goBack, onFinished = goBack)
-            }
-            composable(Routes.SOURCES) {
-                SourcesScreen(onBack = goBack)
             }
             composable(Routes.CATEGORIES) {
                 CategoriesScreen(onBack = goBack)

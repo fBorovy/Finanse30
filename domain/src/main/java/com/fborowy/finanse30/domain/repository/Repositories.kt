@@ -98,6 +98,9 @@ interface TransactionRepository {
     /** The transactions dated within [range], newest first. */
     fun observeTransactions(range: DateRange): Flow<List<Transaction>>
 
+    /** Every transaction, newest first. */
+    fun observeAllTransactions(): Flow<List<Transaction>>
+
     /** Returns null if the transaction no longer exists. */
     suspend fun getTransaction(id: Long): Transaction?
 

@@ -202,14 +202,13 @@ class ImportAcceptanceTest {
     }
 
     private fun addSource(name: String) {
-        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
-        composeRule.onNodeWithText(string(R.string.sources_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
         // A keyboard left open can cover the menus opened later.
         Espresso.closeSoftKeyboard()
         waitUntilExists(hasText(name) and hasSetTextAction().not())
-        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
         waitUntilExists(hasText(string(R.string.transactions_title)))
     }
 

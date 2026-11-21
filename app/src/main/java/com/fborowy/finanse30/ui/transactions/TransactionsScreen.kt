@@ -77,7 +77,6 @@ fun TransactionsScreen(
     onAddTransaction: () -> Unit,
     onOpenTransaction: (Long) -> Unit,
     onOpenTransfer: (Long) -> Unit,
-    onOpenSources: () -> Unit,
     onOpenCategories: () -> Unit,
     onOpenCurrencies: () -> Unit,
     onOpenGroups: () -> Unit,
@@ -129,10 +128,6 @@ fun TransactionsScreen(
                                 )
                             }
                             DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.sources_title)) },
-                                    onClick = { openFromMenu(onOpenSources) },
-                                )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.categories_title)) },
                                     onClick = { openFromMenu(onOpenCategories) },

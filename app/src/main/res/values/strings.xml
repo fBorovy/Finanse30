@@ -107,7 +107,6 @@
     <string name="action_choose_date">Wybierz datę</string>
     <string name="action_more_options">Więcej opcji</string>
 
-    <string name="sources_title">Źródła</string>
     <string name="sources_new">Nowe źródło</string>
     <string name="categories_title">Kategorie</string>
     <string name="categories_new">Nowa kategoria</string>
@@ -209,6 +208,22 @@
     <string name="profiles_empty">Profil zapisuje się, gdy przy imporcie dopasujesz kolumny banku, którego aplikacja nie zna.</string>
     <string name="profile_bank_name">Nazwa banku</string>
     <string name="profile_delete_title">Usunąć profil „%1$s”?</string>
+    <string name="accounts_title">Konta</string>
+    <string name="account_is_investment">Konto inwestycyjne</string>
+    <string name="balance_today">Stan konta dziś</string>
+    <string name="balance_missing">Podaj stan konta</string>
+    <string name="balance_missing_hint">Wpisz stan konta, np. z aplikacji banku. Dalej aplikacja policzy go sama z wpisów.</string>
+    <string name="balance_history">Historia stanu konta</string>
+    <string name="balance_history_empty">Brak wpisanych stanów konta.</string>
+    <string name="balance_add">Dodaj stan konta</string>
+    <string name="balance_edit">Edytuj stan konta</string>
+    <string name="balance_entry_hint">Stan na koniec dnia. Wpisy z tego dnia są już w nim zawarte.</string>
+    <string name="balance_entry_details">%1$s · %2$s</string>
+    <string name="balance_opening">Stan początkowy: %1$s</string>
+    <string name="balance_correction">Korekta: %1$s</string>
+    <string name="field_balance">Stan konta</string>
+    <string name="error_invalid_balance">Podaj kwotę, np. 1 234,50 albo -150</string>
+
     <string name="investments_title">Inwestycje</string>
     <string name="investments_choose_accounts">Wybierz konta</string>
     <string name="investments_empty">Nie masz jeszcze kont inwestycyjnych. Wybierz je spośród źródeł, np. XTB albo konto maklerskie. Wpłaty zapisuj jako przelewy na te konta.</string>

@@ -223,7 +223,10 @@ fun DateField(
     }
 }
 
-/** A list of names with a form for adding a new one. Used for sources, categories and groups. */
+/**
+ * A list of names with a form for adding a new one. Used for sources, categories and groups.
+ * [trailing] shows on the right of each item, a pencil unless given.
+ */
 @Composable
 fun NameListContent(
     items: List<NamedItem>,
@@ -234,6 +237,9 @@ fun NameListContent(
     onAdd: () -> Unit,
     onItemClick: (NamedItem) -> Unit,
     modifier: Modifier = Modifier,
+    trailing: @Composable (NamedItem) -> Unit = {
+        Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(R.string.action_edit))
+    },
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val errorText = when (error) {
@@ -262,12 +268,7 @@ fun NameListContent(
             items(items, key = { it.id }) { item ->
                 ListItem(
                     headlineContent = { Text(item.name) },
-                    trailingContent = {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.action_edit),
-                        )
-                    },
+                    trailingContent = { trailing(item) },
                     modifier = Modifier.clickable { onItemClick(item) },
                 )
             }

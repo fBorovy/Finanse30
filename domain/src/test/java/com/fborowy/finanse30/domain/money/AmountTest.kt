@@ -17,6 +17,23 @@ class AmountTest {
     }
 
     @Test
+    fun `a balance may be zero or negative`() {
+        assertEquals(0L, parseSignedAmount("0"))
+        assertEquals(0L, parseSignedAmount("0,00"))
+        assertEquals(123450L, parseSignedAmount(" 1 234,50 "))
+        assertEquals(-15000L, parseSignedAmount("-150"))
+        assertEquals(-15050L, parseSignedAmount("−150,50"))
+        assertEquals(-123450L, parseSignedAmount(" - 1 234,50"))
+    }
+
+    @Test
+    fun `a balance must still be a number with at most two decimal places`() {
+        listOf("", "-", "--5", "+5", "5-", "12,345", "abc", "- ").forEach {
+            assertNull("Expected '$it' to be rejected", parseSignedAmount(it))
+        }
+    }
+
+    @Test
     fun `avoids floating point errors`() {
         assertEquals(1999L, parseAmount("19,99"))
         assertEquals(29L, parseAmount("0,29"))

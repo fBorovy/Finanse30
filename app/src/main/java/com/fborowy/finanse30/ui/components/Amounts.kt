@@ -13,6 +13,19 @@ import kotlin.math.absoluteValue
 fun currencyLabel(currencyCode: String): String =
     if (currencyCode == DEFAULT_CURRENCY_CODE) stringResource(R.string.currency_pln_symbol) else currencyCode
 
+/** A change such as "+312,40 zł" or "−50,00 EUR"; zero has no sign. */
+@Composable
+fun differenceText(amountMinor: Long, currencyCode: String): String =
+    stringResource(
+        when {
+            amountMinor > 0 -> R.string.amount_income
+            amountMinor < 0 -> R.string.amount_expense
+            else -> R.string.amount_plain
+        },
+        formatAmount(amountMinor.absoluteValue),
+        currencyLabel(currencyCode),
+    )
+
 /**
  * The amounts joined into one line, such as "1 200,00 zł · 50,00 EUR", with a minus sign before
  * negative ones. An empty list shows as zero in the default currency.

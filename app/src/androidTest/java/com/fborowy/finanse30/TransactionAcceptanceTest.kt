@@ -243,6 +243,30 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun aBalanceEnteredOnAnAccountShowsOnItsScreenAndOnTheKontaTab() {
+        val account = named("ING")
+        val balance = string(R.string.amount_plain, "500,00", "zł")
+        addSource(account)
+
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
+        waitUntilExists(hasText(account) and hasText(string(R.string.balance_missing)))
+        composeRule.onNodeWithText(account).performClick()
+        waitUntilExists(hasText(string(R.string.balance_history_empty)))
+
+        composeRule.onNodeWithContentDescription(string(R.string.balance_add)).performClick()
+        composeRule.onNodeWithText(string(R.string.field_balance)).performTextInput("500")
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+
+        waitUntilExists(hasText(string(R.string.balance_today)) and hasText(balance))
+        // With nothing recorded before it, the whole first balance is what the account started with.
+        waitUntilExists(hasText(string(R.string.balance_opening, string(R.string.amount_income, "500,00", "zł")), substring = true))
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitUntilExists(hasText(account) and hasText(balance))
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+    }
+
+    @Test
     fun aTransferToAnInvestmentAccountShowsAsPaidInOnTheInvestmentsTab() {
         val broker = named("XTB")
         val title = named("Wpłata na XTB")
@@ -279,12 +303,11 @@ class TransactionAcceptanceTest {
     }
 
     private fun addSource(name: String) {
-        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
-        composeRule.onNodeWithText(string(R.string.sources_title)).performClick()
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
         waitUntilExists(hasText(name) and hasSetTextAction().not())
-        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
         waitUntilExists(hasText(string(R.string.transactions_title)))
     }
 

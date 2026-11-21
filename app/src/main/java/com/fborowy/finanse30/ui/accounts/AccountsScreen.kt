@@ -1,33 +1,36 @@
-package com.fborowy.finanse30.ui.sources
+package com.fborowy.finanse30.ui.accounts
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
-import com.fborowy.finanse30.domain.usecase.RenameSourceUseCase
-import com.fborowy.finanse30.ui.components.BackTopBar
-import com.fborowy.finanse30.ui.components.NameDialog
-import com.fborowy.finanse30.ui.components.NameDialogs
-import com.fborowy.finanse30.ui.components.NameEditor
+import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
 import com.fborowy.finanse30.ui.components.NameListContent
 import com.fborowy.finanse30.ui.components.NamedItem
-import com.fborowy.finanse30.ui.components.NamedItemOperations
+import com.fborowy.finanse30.ui.components.amountsText
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -36,17 +39,18 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-data class SourcesUiState(
+data class AccountsUiState(
     val items: List<NamedItem> = emptyList(),
+    /** Today's balance of each source by id; a source without a balance entry has none. */
+    val balances: Map<Long, List<CurrencyAmount>> = emptyMap(),
     val error: AddNameResult? = null,
-    val dialog: NameDialog? = null,
 )
 
 @HiltViewModel
-class SourcesViewModel @Inject constructor(
-    private val repository: SourceRepository,
+class AccountsViewModel @Inject constructor(
+    repository: SourceRepository,
+    observeBalances: ObserveSourceBalancesUseCase,
     private val addSource: AddSourceUseCase,
-    private val renameSource: RenameSourceUseCase,
 ) : ViewModel() {
 
     private val error = MutableStateFlow<AddNameResult?>(null)
@@ -54,23 +58,18 @@ class SourcesViewModel @Inject constructor(
     var newName by mutableStateOf("")
         private set
 
-    val editor = NameEditor(
-        scope = viewModelScope,
-        items = { uiState.value.items },
-        operations = object : NamedItemOperations {
-            override suspend fun rename(id: Long, name: String) = renameSource(id, name)
-            override suspend fun countUses(id: Long) = repository.countSourceUses(id)
-            override suspend fun delete(id: Long, replacementId: Long?) = repository.deleteSource(id, replacementId)
-        },
-    )
-
-    val uiState: StateFlow<SourcesUiState> = combine(
+    val uiState: StateFlow<AccountsUiState> = combine(
         repository.observeSources(),
+        observeBalances(),
         error,
-        editor.dialog,
-    ) { sources, error, dialog ->
-        SourcesUiState(items = sources.map { NamedItem(it.id, it.name) }, error = error, dialog = dialog)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SourcesUiState())
+    ) { sources, balances, error ->
+        val today = LocalDate.now()
+        AccountsUiState(
+            items = sources.map { NamedItem(it.id, it.name) },
+            balances = sources.associate { it.id to balances.balances(it.id, today) },
+            error = error,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountsUiState())
 
     fun onNewNameChange(value: String) {
         newName = value
@@ -86,17 +85,17 @@ class SourcesViewModel @Inject constructor(
     }
 }
 
+/** Every source with its balance today. Tapping one opens its balance history. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SourcesScreen(
-    onBack: () -> Unit,
-    viewModel: SourcesViewModel = hiltViewModel(),
+fun AccountsScreen(
+    onOpenAccount: (Long) -> Unit,
+    viewModel: AccountsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    NameDialogs(state.dialog, viewModel.editor)
-
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.sources_title), onBack) },
+        topBar = { TopAppBar(title = { Text(stringResource(R.string.accounts_title)) }) },
     ) { padding ->
         NameListContent(
             items = state.items,
@@ -105,7 +104,19 @@ fun SourcesScreen(
             error = state.error,
             onNewNameChange = viewModel::onNewNameChange,
             onAdd = viewModel::add,
-            onItemClick = viewModel.editor::open,
+            onItemClick = { onOpenAccount(it.id) },
+            trailing = { item ->
+                val balances = state.balances[item.id].orEmpty()
+                if (balances.isEmpty()) {
+                    Text(
+                        stringResource(R.string.balance_missing),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(amountsText(balances), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)

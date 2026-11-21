@@ -64,6 +64,7 @@ class AddUseCasesTest {
         val added = mutableListOf<TransactionInput>()
         val updated = mutableListOf<Pair<Long, TransactionInput>>()
         override fun observeTransactions(range: DateRange): Flow<List<Transaction>> = emptyFlow()
+        override fun observeAllTransactions(): Flow<List<Transaction>> = emptyFlow()
         override suspend fun getTransaction(id: Long): Transaction? = null
         override suspend fun addTransaction(input: TransactionInput) {
             added.add(input)

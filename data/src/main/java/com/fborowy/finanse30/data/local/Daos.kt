@@ -123,6 +123,20 @@ internal interface TransactionDao {
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
         LEFT JOIN transaction_groups g ON g.id = t.groupId
+        ORDER BY t.epochDay DESC, t.id DESC
+        """,
+    )
+    fun observeAll(): Flow<List<TransactionRow>>
+
+    @Query(
+        """
+        SELECT t.id, t.title, t.amountMinor, t.currencyCode, t.epochDay, c.type,
+               t.sourceId, s.name AS sourceName, t.categoryId, c.name AS categoryName,
+               t.groupId, g.name AS groupName, t.importKey
+        FROM transactions t
+        INNER JOIN sources s ON s.id = t.sourceId
+        INNER JOIN categories c ON c.id = t.categoryId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
         WHERE t.id = :id
         """,
     )

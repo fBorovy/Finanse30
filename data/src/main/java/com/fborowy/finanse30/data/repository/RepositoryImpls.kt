@@ -209,6 +209,9 @@ internal class TransactionRepositoryImpl @Inject constructor(
         dao.observeBetween(range.from.toEpochDay(), range.to.toEpochDay())
             .map { rows -> rows.map(TransactionRow::toDomain) }
 
+    override fun observeAllTransactions(): Flow<List<Transaction>> =
+        dao.observeAll().map { rows -> rows.map(TransactionRow::toDomain) }
+
     override suspend fun getTransaction(id: Long): Transaction? =
         dao.getById(id)?.toDomain()
 
