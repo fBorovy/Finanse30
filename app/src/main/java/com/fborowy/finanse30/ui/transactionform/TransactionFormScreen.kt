@@ -39,7 +39,7 @@ import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransferResult
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
-import com.fborowy.finanse30.ui.components.NewGroupDialog
+import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.SegmentedSelector
 
@@ -68,13 +68,21 @@ fun TransactionFormScreen(
         )
     }
 
-    if (state.isCreatingGroup) {
-        NewGroupDialog(
-            name = viewModel.newGroupName,
-            error = state.newGroupError,
-            onNameChange = viewModel::onNewGroupNameChange,
-            onConfirm = viewModel::createGroup,
-            onDismiss = viewModel::cancelNewGroup,
+    state.creating?.let { item ->
+        NewNameDialog(
+            title = stringResource(
+                when (item) {
+                    NewItem.GROUP -> R.string.groups_new
+                    NewItem.CATEGORY -> R.string.categories_new
+                    NewItem.SOURCE, NewItem.TO_SOURCE -> R.string.sources_new
+                },
+            ),
+            label = stringResource(if (item == NewItem.GROUP) R.string.group_name else R.string.name_label),
+            name = viewModel.newItemName,
+            error = state.newItemError,
+            onNameChange = viewModel::onNewItemNameChange,
+            onConfirm = viewModel::createNewItem,
+            onDismiss = viewModel::cancelNewItem,
         )
     }
 
@@ -168,6 +176,8 @@ fun TransactionFormScreen(
                 optionLabel = { it.name },
                 onSelect = viewModel::onSourceChange,
                 modifier = Modifier.fillMaxWidth(),
+                newOptionLabel = stringResource(R.string.source_new),
+                onNewOption = { viewModel.startNewItem(NewItem.SOURCE) },
             )
 
             if (isTransfer) {
@@ -180,13 +190,15 @@ fun TransactionFormScreen(
                     optionLabel = { it.name },
                     onSelect = viewModel::onCategoryChange,
                     modifier = Modifier.fillMaxWidth(),
+                    newOptionLabel = stringResource(R.string.category_new),
+                    onNewOption = { viewModel.startNewItem(NewItem.CATEGORY) },
                 )
 
                 GroupField(
                     groups = state.groups,
                     selected = state.selectedGroup,
                     onSelect = viewModel::onGroupChange,
-                    onNewGroup = viewModel::startNewGroup,
+                    onNewGroup = { viewModel.startNewItem(NewItem.GROUP) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -221,6 +233,8 @@ private fun TransferFields(state: TransactionFormUiState, viewModel: Transaction
         optionLabel = { it.name },
         onSelect = viewModel::onToSourceChange,
         modifier = Modifier.fillMaxWidth(),
+        newOptionLabel = stringResource(R.string.source_new),
+        onNewOption = { viewModel.startNewItem(NewItem.TO_SOURCE) },
     )
 
     SelectionField(

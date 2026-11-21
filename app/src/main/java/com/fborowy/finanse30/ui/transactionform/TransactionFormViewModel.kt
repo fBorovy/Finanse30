@@ -17,8 +17,10 @@ import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
+import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
+import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionUseCase
 import com.fborowy.finanse30.domain.usecase.SaveTransferResult
@@ -53,6 +55,9 @@ enum class FormKind(val transactionType: TransactionType?) {
     TRANSFER(null),
 }
 
+/** A dropdown on the form whose last item adds a new entry to its list. */
+enum class NewItem { GROUP, CATEGORY, SOURCE, TO_SOURCE }
+
 data class TransactionFormUiState(
     val isEditing: Boolean = false,
     val isLoading: Boolean = false,
@@ -69,8 +74,9 @@ data class TransactionFormUiState(
     val selectedCategory: Category? = null,
     val groups: List<TransactionGroup> = emptyList(),
     val selectedGroup: TransactionGroup? = null,
-    val isCreatingGroup: Boolean = false,
-    val newGroupError: AddNameResult? = null,
+    /** The dropdown whose "new" item was picked, while its name is asked for. */
+    val creating: NewItem? = null,
+    val newItemError: AddNameResult? = null,
     val error: SaveTransactionResult? = null,
     val transferError: SaveTransferResult? = null,
     val isFinished: Boolean = false,
@@ -85,8 +91,8 @@ data class TransactionFormUiState(
 @HiltViewModel
 class TransactionFormViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    sourceRepository: SourceRepository,
-    categoryRepository: CategoryRepository,
+    private val sourceRepository: SourceRepository,
+    private val categoryRepository: CategoryRepository,
     currencyRepository: CurrencyRepository,
     private val transactionRepository: TransactionRepository,
     private val transferRepository: TransferRepository,
@@ -94,6 +100,8 @@ class TransactionFormViewModel @Inject constructor(
     private val saveTransaction: SaveTransactionUseCase,
     private val saveTransfer: SaveTransferUseCase,
     private val addGroup: AddGroupUseCase,
+    private val addCategory: AddCategoryUseCase,
+    private val addSource: AddSourceUseCase,
 ) : ViewModel() {
 
     private data class Form(
@@ -108,8 +116,8 @@ class TransactionFormViewModel @Inject constructor(
         val toSourceId: Long? = null,
         // Null means the same as the currency sent.
         val receivedCurrencyCode: String? = null,
-        val isCreatingGroup: Boolean = false,
-        val newGroupError: AddNameResult? = null,
+        val creating: NewItem? = null,
+        val newItemError: AddNameResult? = null,
         val error: SaveTransactionResult? = null,
         val transferError: SaveTransferResult? = null,
         val isBusy: Boolean = false,
@@ -131,7 +139,7 @@ class TransactionFormViewModel @Inject constructor(
     var receivedAmount by mutableStateOf("")
         private set
 
-    var newGroupName by mutableStateOf("")
+    var newItemName by mutableStateOf("")
         private set
 
     private val groups = groupRepository.observeGroups()
@@ -169,8 +177,8 @@ class TransactionFormViewModel @Inject constructor(
             selectedCategory = matchingCategories.firstOrNull { it.id == form.categoryId },
             groups = groups,
             selectedGroup = groups.firstOrNull { it.id == form.groupId },
-            isCreatingGroup = form.isCreatingGroup,
-            newGroupError = form.newGroupError,
+            creating = form.creating,
+            newItemError = form.newItemError,
             error = form.error,
             transferError = form.transferError,
             isFinished = form.isFinished,
@@ -283,30 +291,51 @@ class TransactionFormViewModel @Inject constructor(
         form.update { it.copy(groupId = group?.id) }
     }
 
-    fun startNewGroup() {
-        newGroupName = ""
-        form.update { it.copy(isCreatingGroup = true, newGroupError = null) }
+    /** Asks for the name of a new item for [item]'s dropdown. */
+    fun startNewItem(item: NewItem) {
+        newItemName = ""
+        form.update { it.copy(creating = item, newItemError = null) }
     }
 
-    fun onNewGroupNameChange(value: String) {
-        newGroupName = value
-        form.update { it.copy(newGroupError = null) }
+    fun onNewItemNameChange(value: String) {
+        newItemName = value
+        form.update { it.copy(newItemError = null) }
     }
 
-    fun cancelNewGroup() {
-        form.update { it.copy(isCreatingGroup = false, newGroupError = null) }
+    fun cancelNewItem() {
+        form.update { it.copy(creating = null, newItemError = null) }
     }
 
-    /** Adds the group and selects it for this transaction. */
-    fun createGroup() {
+    /** Adds the item and picks it in the dropdown it was asked for from. */
+    fun createNewItem() {
+        val item = form.value.creating ?: return
+        val type = form.value.kind.transactionType
         viewModelScope.launch {
-            val name = newGroupName.trim()
-            when (val result = addGroup(name)) {
-                AddNameResult.ADDED -> {
-                    val created = groups.first().first { it.name.equals(name, ignoreCase = true) }
-                    form.update { it.copy(groupId = created.id, isCreatingGroup = false, newGroupError = null) }
+            val name = newItemName.trim()
+            val result = when (item) {
+                NewItem.GROUP -> addGroup(name)
+                NewItem.CATEGORY -> addCategory(name, type ?: return@launch)
+                NewItem.SOURCE, NewItem.TO_SOURCE -> addSource(name)
+            }
+            if (result != AddNameResult.ADDED) {
+                form.update { it.copy(newItemError = result) }
+                return@launch
+            }
+            val id = when (item) {
+                NewItem.GROUP -> groups.first().first { it.name.equals(name, ignoreCase = true) }.id
+                NewItem.CATEGORY -> categoryRepository.observeCategories(type ?: return@launch).first()
+                    .first { it.name.equals(name, ignoreCase = true) }.id
+                NewItem.SOURCE, NewItem.TO_SOURCE -> sourceRepository.observeSources().first()
+                    .first { it.name.equals(name, ignoreCase = true) }.id
+            }
+            form.update {
+                val picked = when (item) {
+                    NewItem.GROUP -> it.copy(groupId = id)
+                    NewItem.CATEGORY -> it.copy(categoryId = id, error = null)
+                    NewItem.SOURCE -> it.copy(sourceId = id, error = null, transferError = null)
+                    NewItem.TO_SOURCE -> it.copy(toSourceId = id, transferError = null)
                 }
-                else -> form.update { it.copy(newGroupError = result) }
+                picked.copy(creating = null, newItemError = null)
             }
         }
     }

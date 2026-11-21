@@ -114,6 +114,10 @@ fun <T> SegmentedSelector(
     }
 }
 
+/**
+ * A dropdown of [options]. When [newOptionLabel] is given, the menu ends with that item, which
+ * calls [onNewOption], so a missing entry can be added without leaving the screen.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun <T> SelectionField(
@@ -123,6 +127,8 @@ fun <T> SelectionField(
     optionLabel: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    newOptionLabel: String? = null,
+    onNewOption: () -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
@@ -148,6 +154,15 @@ fun <T> SelectionField(
                     text = { Text(optionLabel(option)) },
                     onClick = {
                         onSelect(option)
+                        expanded = false
+                    },
+                )
+            }
+            if (newOptionLabel != null) {
+                DropdownMenuItem(
+                    text = { Text(newOptionLabel) },
+                    onClick = {
+                        onNewOption()
                         expanded = false
                     },
                 )
