@@ -36,6 +36,7 @@ import com.fborowy.finanse30.domain.statement.guessMapping
 import com.fborowy.finanse30.domain.statement.readStatement
 import com.fborowy.finanse30.domain.statement.readTable
 import com.fborowy.finanse30.domain.statement.suggestKeyword
+import com.fborowy.finanse30.domain.statement.suggestedTitle
 import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
@@ -150,6 +151,9 @@ class ImportViewModel @Inject constructor(
 
     /** Rule keywords per row, held as Compose state because the user types them. */
     val keywords = mutableStateMapOf<Int, String>()
+
+    /** Titles the user typed, per row. A row without one shows and saves its default title. */
+    private val titles = mutableStateMapOf<Int, String>()
 
     /** The bank name typed while matching columns. */
     var matchingBankName by mutableStateOf("")
@@ -296,6 +300,7 @@ class ImportViewModel @Inject constructor(
         viewModelScope.launch {
             val preview = prepareImport(source.id, rows)
             keywords.clear()
+            titles.clear()
             preview.rows.forEachIndexed { index, row -> keywords[index] = row.rule ?: suggestKeyword(row.row.payee) }
             session.update {
                 if (it.sourceId != source.id) return@update it
@@ -398,6 +403,18 @@ class ImportViewModel @Inject constructor(
         keywords[index] = keyword
     }
 
+    /**
+     * The row's title as typed, or until then the bank's payee or description. A transfer starts
+     * untitled, so the list shows its route.
+     */
+    fun titleOf(index: Int): String = titles[index] ?: session.value.rows.getOrNull(index)?.preview?.let {
+        if (it.decision is ImportDecision.Transfer) "" else it.row.suggestedTitle()
+    }.orEmpty()
+
+    fun onTitleChange(index: Int, title: String) {
+        titles[index] = title
+    }
+
     fun addCurrency(code: String) {
         viewModelScope.launch {
             currencyRepository.addCurrency(code)
@@ -414,7 +431,7 @@ class ImportViewModel @Inject constructor(
         viewModelScope.launch {
             val result = saveImport(
                 sourceId,
-                current.rows.map { it.preview },
+                current.rows.mapIndexed { index, row -> row.preview.copy(title = titles[index]) },
                 rulesToSave(current.rows),
                 current.balances,
             )

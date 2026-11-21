@@ -91,11 +91,13 @@ class ImportAcceptanceTest {
     }
 
     @Test
-    fun anAccountAndACategoryMissingMidImportAreAddedWithoutLeavingIt() {
+    fun missingAccountsAndCategoriesAreAddedMidImportAndRowsGetTypedTitles() {
         // Not named like the bank, so the other test's "ING" account recognition isn't affected.
         val account = "Rachunek ${Random.nextInt(1000, 10000)}"
         val savings = "Oszczędności ${Random.nextInt(1000, 10000)}"
         val category = "Kawa ${Random.nextInt(1000, 10000)}"
+        val coffee = "Kawa na mieście ${Random.nextInt(1000, 10000)}"
+        val saving = "Na wakacje ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
         answerFilePickerWith(statementFile(shop))
 
@@ -113,6 +115,9 @@ class ImportAcceptanceTest {
         chooseFromMenu(string(R.string.source_new))
         addInDialog(savings)
         waitUntilExists(hasText(savings))
+        // A transfer starts untitled; this one gets a title.
+        composeRule.onNodeWithText(string(R.string.field_title_optional)).performTextInput(saving)
+        Espresso.closeSoftKeyboard()
 
         // The second row needs a category that doesn't exist yet.
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(string(R.string.field_category)))
@@ -120,20 +125,17 @@ class ImportAcceptanceTest {
         chooseFromMenu(string(R.string.category_new))
         addInDialog(category)
         waitUntilExists(hasText(category))
+        // The expense starts titled with the payee, which is replaced.
+        composeRule.onNode(hasSetTextAction() and hasText(shop)).performScrollTo().performTextReplacement(coffee)
+        Espresso.closeSoftKeyboard()
 
         composeRule.onNodeWithText(string(R.string.import_save)).performClick()
 
-        waitUntilExists(hasText(shop) and hasText("$category · $account ·", substring = true))
-        val transfer = hasText(string(R.string.transfer_route, account, savings))
-        waitUntilExists(transfer)
+        waitUntilExists(hasText(coffee) and hasText("$category · $account ·", substring = true))
+        waitUntilExists(hasText(saving) and hasText(string(R.string.transfer_route, account, savings), substring = true))
 
-        deleteTransaction(shop)
-        composeRule.onNode(transfer).performScrollTo().performClick()
-        waitUntilExists(hasText(string(R.string.edit_transfer_title)))
-        waitUntilExists(hasText(savings))
-        composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
-        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(transfer).fetchSemanticsNodes().isEmpty() }
+        deleteTransaction(coffee)
+        deleteTransaction(saving)
     }
 
     @Test

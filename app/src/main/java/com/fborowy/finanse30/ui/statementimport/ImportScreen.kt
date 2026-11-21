@@ -40,7 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -316,6 +318,18 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                 label = { Text(stringResource(label), maxLines = 1) },
             )
         }
+    }
+
+    if (decision != ImportDecision.Skip) {
+        val isTransfer = decision is ImportDecision.Transfer
+        OutlinedTextField(
+            value = viewModel.titleOf(index),
+            onValueChange = { viewModel.onTitleChange(index, it) },
+            singleLine = true,
+            label = { Text(stringResource(if (isTransfer) R.string.field_title_optional else R.string.field_title)) },
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 
     val hasTarget = when (decision) {
