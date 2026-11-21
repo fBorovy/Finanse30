@@ -7,6 +7,7 @@
     <string name="amount_expense">−%1$s %2$s</string>
     <string name="amount_income">+%1$s %2$s</string>
     <string name="amount_plain">%1$s %2$s</string>
+    <string name="amount_negative">−%1$s %2$s</string>
     <string name="amounts_separator">" · "</string>
     <string name="currency_pln_symbol">zł</string>
 
@@ -208,5 +209,16 @@
     <string name="profiles_empty">Profil zapisuje się, gdy przy imporcie dopasujesz kolumny banku, którego aplikacja nie zna.</string>
     <string name="profile_bank_name">Nazwa banku</string>
     <string name="profile_delete_title">Usunąć profil „%1$s”?</string>
+    <string name="investments_title">Inwestycje</string>
+    <string name="investments_choose_accounts">Wybierz konta</string>
+    <string name="investments_empty">Nie masz jeszcze kont inwestycyjnych. Wybierz je spośród źródeł, np. XTB albo konto maklerskie. Wpłaty zapisuj jako przelewy na te konta.</string>
+    <string name="investments_total">Wpłacono łącznie (netto)</string>
+    <string name="investments_total_note">Bez przelewów między kontami inwestycyjnymi</string>
+    <string name="investments_paid_in">Wpłacono</string>
+    <string name="investments_withdrawn">Wypłacono</string>
+    <string name="investments_net">Netto</string>
+    <string name="investments_picker_title">Konta inwestycyjne</string>
+    <string name="investments_picker_hint">Nowe konto dodasz w Źródłach.</string>
+
     <string name="profile_delete_message">Zaimportowane wpisy zostaną. Przy następnym imporcie z tego banku trzeba będzie znowu dopasować kolumny.</string>
 </resources>

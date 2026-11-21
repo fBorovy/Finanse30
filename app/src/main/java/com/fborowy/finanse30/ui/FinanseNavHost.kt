@@ -1,14 +1,35 @@
 package com.fborowy.finanse30.ui
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fborowy.finanse30.R
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
 import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
 import com.fborowy.finanse30.ui.groups.GroupsScreen
+import com.fborowy.finanse30.ui.investments.InvestmentsScreen
 import com.fborowy.finanse30.ui.profiles.ProfilesScreen
 import com.fborowy.finanse30.ui.statementimport.ImportScreen
 import com.fborowy.finanse30.ui.sources.SourcesScreen
@@ -19,6 +40,7 @@ import com.fborowy.finanse30.ui.transactions.TransactionsScreen
 
 private object Routes {
     const val TRANSACTIONS = "transactions"
+    const val INVESTMENTS = "investments"
     const val ADD_TRANSACTION = "add-transaction"
     const val EDIT_TRANSACTION = "edit-transaction/{$TRANSACTION_ID_ARG}"
     const val EDIT_TRANSFER = "edit-transfer/{$TRANSFER_ID_ARG}"
@@ -33,9 +55,22 @@ private object Routes {
     fun editTransfer(id: Long) = "edit-transfer/$id"
 }
 
+/** A screen reached from the bottom bar. [icon] is used when [iconRes] is null. */
+private enum class Tab(
+    val route: String,
+    @StringRes val label: Int,
+    val icon: ImageVector? = null,
+    @DrawableRes val iconRes: Int? = null,
+) {
+    TRANSACTIONS(Routes.TRANSACTIONS, R.string.transactions_title, icon = Icons.AutoMirrored.Filled.List),
+    INVESTMENTS(Routes.INVESTMENTS, R.string.investments_title, iconRes = R.drawable.ic_investments),
+}
+
 @Composable
 fun FinanseNavHost() {
     val navController = rememberNavController()
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    val currentTab = Tab.entries.firstOrNull { it.route == currentRoute }
 
     // navigateUp rather than popBackStack: a double tap must not pop the start screen and leave
     // the app showing nothing.
@@ -44,52 +79,93 @@ fun FinanseNavHost() {
     // launchSingleTop stops a double tap from opening the same screen twice.
     fun open(route: String) = navController.navigate(route) { launchSingleTop = true }
 
-    NavHost(navController = navController, startDestination = Routes.TRANSACTIONS) {
-        composable(Routes.TRANSACTIONS) {
-            TransactionsScreen(
-                onAddTransaction = { open(Routes.ADD_TRANSACTION) },
-                onOpenTransaction = { open(Routes.editTransaction(it)) },
-                onOpenTransfer = { open(Routes.editTransfer(it)) },
-                onOpenSources = { open(Routes.SOURCES) },
-                onOpenCategories = { open(Routes.CATEGORIES) },
-                onOpenCurrencies = { open(Routes.CURRENCIES) },
-                onOpenGroups = { open(Routes.GROUPS) },
-                onOpenImport = { open(Routes.IMPORT) },
-                onOpenProfiles = { open(Routes.PROFILES) },
-            )
-        }
-        composable(Routes.ADD_TRANSACTION) {
-            TransactionFormScreen(onBack = goBack, onFinished = goBack)
-        }
-        composable(
-            route = Routes.EDIT_TRANSACTION,
-            arguments = listOf(navArgument(TRANSACTION_ID_ARG) { type = NavType.LongType }),
+    // Each tab keeps its own state, such as the list's scroll position, while the other is shown.
+    fun openTab(tab: Tab) = navController.navigate(tab.route) {
+        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+
+    Scaffold(
+        // The screens handle the system bars themselves; this one only adds the bottom bar.
+        contentWindowInsets = WindowInsets(0),
+        bottomBar = {
+            if (currentTab != null) {
+                NavigationBar {
+                    Tab.entries.forEach { tab ->
+                        NavigationBarItem(
+                            selected = tab == currentTab,
+                            onClick = { if (tab != currentTab) openTab(tab) },
+                            icon = {
+                                if (tab.iconRes != null) {
+                                    Icon(painterResource(tab.iconRes), contentDescription = null)
+                                } else {
+                                    Icon(checkNotNull(tab.icon), contentDescription = null)
+                                }
+                            },
+                            label = { Text(stringResource(tab.label)) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
+        // Consuming the bar's padding stops the screens' own Scaffolds from adding the navigation
+        // bar's inset a second time.
+        NavHost(
+            navController = navController,
+            startDestination = Routes.TRANSACTIONS,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
-            TransactionFormScreen(onBack = goBack, onFinished = goBack)
-        }
-        composable(
-            route = Routes.EDIT_TRANSFER,
-            arguments = listOf(navArgument(TRANSFER_ID_ARG) { type = NavType.LongType }),
-        ) {
-            TransactionFormScreen(onBack = goBack, onFinished = goBack)
-        }
-        composable(Routes.SOURCES) {
-            SourcesScreen(onBack = goBack)
-        }
-        composable(Routes.CATEGORIES) {
-            CategoriesScreen(onBack = goBack)
-        }
-        composable(Routes.CURRENCIES) {
-            CurrenciesScreen(onBack = goBack)
-        }
-        composable(Routes.GROUPS) {
-            GroupsScreen(onBack = goBack)
-        }
-        composable(Routes.IMPORT) {
-            ImportScreen(onBack = goBack, onFinished = goBack)
-        }
-        composable(Routes.PROFILES) {
-            ProfilesScreen(onBack = goBack)
+            composable(Routes.TRANSACTIONS) {
+                TransactionsScreen(
+                    onAddTransaction = { open(Routes.ADD_TRANSACTION) },
+                    onOpenTransaction = { open(Routes.editTransaction(it)) },
+                    onOpenTransfer = { open(Routes.editTransfer(it)) },
+                    onOpenSources = { open(Routes.SOURCES) },
+                    onOpenCategories = { open(Routes.CATEGORIES) },
+                    onOpenCurrencies = { open(Routes.CURRENCIES) },
+                    onOpenGroups = { open(Routes.GROUPS) },
+                    onOpenImport = { open(Routes.IMPORT) },
+                    onOpenProfiles = { open(Routes.PROFILES) },
+                )
+            }
+            composable(Routes.INVESTMENTS) {
+                InvestmentsScreen()
+            }
+            composable(Routes.ADD_TRANSACTION) {
+                TransactionFormScreen(onBack = goBack, onFinished = goBack)
+            }
+            composable(
+                route = Routes.EDIT_TRANSACTION,
+                arguments = listOf(navArgument(TRANSACTION_ID_ARG) { type = NavType.LongType }),
+            ) {
+                TransactionFormScreen(onBack = goBack, onFinished = goBack)
+            }
+            composable(
+                route = Routes.EDIT_TRANSFER,
+                arguments = listOf(navArgument(TRANSFER_ID_ARG) { type = NavType.LongType }),
+            ) {
+                TransactionFormScreen(onBack = goBack, onFinished = goBack)
+            }
+            composable(Routes.SOURCES) {
+                SourcesScreen(onBack = goBack)
+            }
+            composable(Routes.CATEGORIES) {
+                CategoriesScreen(onBack = goBack)
+            }
+            composable(Routes.CURRENCIES) {
+                CurrenciesScreen(onBack = goBack)
+            }
+            composable(Routes.GROUPS) {
+                GroupsScreen(onBack = goBack)
+            }
+            composable(Routes.IMPORT) {
+                ImportScreen(onBack = goBack, onFinished = goBack)
+            }
+            composable(Routes.PROFILES) {
+                ProfilesScreen(onBack = goBack)
+            }
         }
     }
 }

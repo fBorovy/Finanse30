@@ -66,6 +66,7 @@ import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.NewGroupDialog
+import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.toDisplayText
 
 const val TOTALS_TAG = "totals"
@@ -576,7 +577,3 @@ private fun signedAmount(type: TransactionType, amountMinor: Long, currencyCode:
         formatAmount(amountMinor),
         currencyLabel(currencyCode),
     )
-
-@Composable
-private fun currencyLabel(currencyCode: String): String =
-    if (currencyCode == DEFAULT_CURRENCY_CODE) stringResource(R.string.currency_pln_symbol) else currencyCode
