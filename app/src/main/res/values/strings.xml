@@ -153,6 +153,9 @@
     <string name="import_error_other_source">Wybierz drugie konto</string>
     <string name="import_error_same_source">Drugie konto musi być inne niż konto z wyciągu</string>
     <string name="import_save">Importuj</string>
+    <string name="import_balance">Stan konta z wyciągu: %1$s (%2$s)</string>
+    <string name="import_balance_currency_missing">Waluty %1$s nie ma na Twojej liście, więc ten stan nie zostanie zapisany.</string>
+    <string name="import_balance_saved">Zapisano stan konta</string>
     <string name="import_nothing_read">Nie odczytano żadnej operacji. Kolumny mogły zostać źle dopasowane.</string>
     <string name="import_match_again">Dopasuj kolumny ponownie</string>
     <string name="match_intro">Nie znamy jeszcze układu tego wyciągu. Wskaż, co jest w której kolumnie, a zapamiętamy to na następny raz.</string>

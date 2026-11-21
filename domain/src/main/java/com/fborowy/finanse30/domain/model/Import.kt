@@ -34,4 +34,6 @@ data class ImportBatch(
     val existingEntryKeys: ExistingEntryKeys = ExistingEntryKeys(),
     /** New or changed rules; a rule with the same keyword, ignoring case, is replaced. */
     val rules: List<Pair<String, PayeeRuleTarget>> = emptyList(),
+    /** Balances the statement states; each replaces any entry for the same source, currency and day. */
+    val balances: List<BalanceEntryInput> = emptyList(),
 )

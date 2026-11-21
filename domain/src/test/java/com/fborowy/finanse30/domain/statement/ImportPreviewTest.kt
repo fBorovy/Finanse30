@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.domain.statement
 
+import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportedTransaction
@@ -206,6 +207,18 @@ class ImportPreviewTest {
             ),
             problems,
         )
+    }
+
+    @Test
+    fun `statement balances become the source's balance entries, except in a currency not on the list`() {
+        val balances = listOf(
+            StatementBalance(nov10, 123456, "PLN"),
+            StatementBalance(nov10, 2340, "EUR"),
+        )
+
+        val batch = (buildImportBatch(bank, emptyList(), setOf("PLN"), balances = balances) as BatchResult.Ready).batch
+
+        assertEquals(listOf(BalanceEntryInput(bank, nov10, 123456, "PLN")), batch.balances)
     }
 
     @Test

@@ -26,6 +26,7 @@ import com.fborowy.finanse30.domain.statement.ImportProblem
 import com.fborowy.finanse30.domain.statement.MappingCheck
 import com.fborowy.finanse30.domain.statement.PreviewRow
 import com.fborowy.finanse30.domain.statement.RawTable
+import com.fborowy.finanse30.domain.statement.StatementBalance
 import com.fborowy.finanse30.domain.statement.StatementReadResult
 import com.fborowy.finanse30.domain.statement.StatementRow
 import com.fborowy.finanse30.domain.statement.Table
@@ -103,8 +104,13 @@ data class ImportUiState(
     val canMatchAgain: Boolean = false,
     val isCreatingSource: Boolean = false,
     val newSourceError: AddNameResult? = null,
+    /** Balances the statement states, saved as the source's balance entries. */
+    val balances: List<StatementBalance> = emptyList(),
 ) {
     val problemCount: Int get() = rows.count { it.problem != null }
+
+    /** Whether saving does anything: there are rows to import or a balance to keep. */
+    val hasAnythingToSave: Boolean get() = rows.isNotEmpty() || balances.any { it.currencyCode in currencies }
 }
 
 @HiltViewModel
@@ -123,6 +129,7 @@ class ImportViewModel @Inject constructor(
         val stage: ImportStage = ImportStage.CHOOSING_FILE,
         val bankName: String = "",
         val statementRows: List<StatementRow> = emptyList(),
+        val balances: List<StatementBalance> = emptyList(),
         val skippedCount: Int = 0,
         val alreadyImportedCount: Int = 0,
         val sourceId: Long? = null,
@@ -173,6 +180,7 @@ class ImportViewModel @Inject constructor(
             canMatchAgain = session.canMatchAgain,
             isCreatingSource = session.isCreatingSource,
             newSourceError = session.newSourceError,
+            balances = session.balances,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
 
@@ -262,6 +270,7 @@ class ImportViewModel @Inject constructor(
             stage = ImportStage.CHOOSING_SOURCE,
             bankName = result.bankName,
             statementRows = result.rows,
+            balances = result.balances,
             skippedCount = result.skippedCount,
             source = result.source,
             canMatchAgain = result.rows.isEmpty() && result.source != null &&
@@ -385,7 +394,12 @@ class ImportViewModel @Inject constructor(
         session.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
-            val result = saveImport(sourceId, current.rows.map { it.preview }, rulesToSave(current.rows))
+            val result = saveImport(
+                sourceId,
+                current.rows.map { it.preview },
+                rulesToSave(current.rows),
+                current.balances,
+            )
             session.update { state ->
                 when (result) {
                     is BatchResult.Ready -> state.copy(

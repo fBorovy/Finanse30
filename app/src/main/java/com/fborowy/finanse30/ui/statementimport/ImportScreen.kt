@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.statement.ExistingMatch
 import com.fborowy.finanse30.domain.statement.ImportDecision
@@ -55,6 +56,7 @@ import com.fborowy.finanse30.domain.statement.ImportProblem
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SelectionField
+import com.fborowy.finanse30.ui.components.amountsText
 import com.fborowy.finanse30.ui.components.toDisplayText
 import kotlin.math.abs
 
@@ -85,7 +87,12 @@ fun ImportScreen(
     val importedCount = state.importedCount
     LaunchedEffect(importedCount) {
         if (importedCount != null) {
-            val message = context.resources.getQuantityString(R.plurals.import_done, importedCount, importedCount)
+            // A statement with nothing new can still bring a newer balance.
+            val message = if (importedCount == 0) {
+                context.getString(R.string.import_balance_saved)
+            } else {
+                context.resources.getQuantityString(R.plurals.import_done, importedCount, importedCount)
+            }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             onFinished()
         }
@@ -106,7 +113,7 @@ fun ImportScreen(
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.import_title), onBack) },
         bottomBar = {
-            if (state.stage == ImportStage.PREVIEW && state.rows.isNotEmpty()) {
+            if (state.stage == ImportStage.PREVIEW && state.hasAnythingToSave) {
                 SaveBar(state, onSave = viewModel::save)
             }
         },
@@ -206,6 +213,17 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
                         Text(stringResource(R.string.import_already_imported, state.alreadyImportedCount))
                     }
                     if (state.rows.isEmpty()) Text(stringResource(R.string.import_nothing_new))
+                    state.balances.forEach { balance ->
+                        val amount = amountsText(listOf(CurrencyAmount(balance.currencyCode, balance.amountMinor)))
+                        Text(stringResource(R.string.import_balance, amount, balance.date.toDisplayText()))
+                        if (balance.currencyCode !in state.currencies) {
+                            Text(
+                                stringResource(R.string.import_balance_currency_missing, balance.currencyCode),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
                 }
             }
         }

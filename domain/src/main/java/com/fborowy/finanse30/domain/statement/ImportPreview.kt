@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.domain.statement
 
+import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportBatch
@@ -189,13 +190,15 @@ sealed interface BatchResult {
 
 /**
  * Turns the checked preview into what gets saved. Rows linked to an entry give it their key;
- * other rows become transactions or transfers of [sourceId], unless skipped. [rules] are saved too.
+ * other rows become transactions or transfers of [sourceId], unless skipped. [rules] are saved too,
+ * and so are [balances] as [sourceId]'s balance entries, except in a currency not on the list.
  */
 fun buildImportBatch(
     sourceId: Long,
     rows: List<PreviewRow>,
     currencyCodes: Set<String>,
     rules: List<Pair<String, PayeeRuleTarget>> = emptyList(),
+    balances: List<StatementBalance> = emptyList(),
 ): BatchResult {
     val problems = mutableListOf<ImportProblem>()
     val transactions = mutableListOf<ImportedTransaction>()
@@ -277,6 +280,10 @@ fun buildImportBatch(
             transfers = transfers,
             existingEntryKeys = ExistingEntryKeys(transactionKeys, transferKeys),
             rules = rules,
+            // A balance in a currency the user doesn't keep would make the whole save fail.
+            balances = balances
+                .filter { it.currencyCode in currencyCodes }
+                .map { BalanceEntryInput(sourceId, it.date, it.amountMinor, it.currencyCode) },
         ),
     )
 }

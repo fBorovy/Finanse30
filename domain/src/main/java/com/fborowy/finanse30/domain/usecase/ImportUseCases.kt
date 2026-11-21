@@ -12,6 +12,7 @@ import com.fborowy.finanse30.domain.statement.BatchResult
 import com.fborowy.finanse30.domain.statement.ImportPreview
 import com.fborowy.finanse30.domain.statement.MATCH_DAYS
 import com.fborowy.finanse30.domain.statement.PreviewRow
+import com.fborowy.finanse30.domain.statement.StatementBalance
 import com.fborowy.finanse30.domain.statement.StatementRow
 import com.fborowy.finanse30.domain.statement.buildImportBatch
 import com.fborowy.finanse30.domain.statement.buildImportPreview
@@ -55,9 +56,10 @@ class SaveImportUseCase @Inject constructor(
         sourceId: Long,
         rows: List<PreviewRow>,
         rules: List<Pair<String, PayeeRuleTarget>>,
+        balances: List<StatementBalance> = emptyList(),
     ): BatchResult {
         val currencies = currencyRepository.observeCurrencyCodes().first().toSet()
-        val result = buildImportBatch(sourceId, rows, currencies, rules)
+        val result = buildImportBatch(sourceId, rows, currencies, rules, balances)
         if (result is BatchResult.Ready) importRepository.saveImport(result.batch)
         return result
     }

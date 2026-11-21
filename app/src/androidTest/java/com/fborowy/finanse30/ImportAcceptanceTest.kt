@@ -64,12 +64,21 @@ class ImportAcceptanceTest {
         waitUntilExists(hasText(account))
         waitUntilCount(hasText(shop), 2)
 
+        // The statement's closing balance is shown, to be saved with the rows.
+        val balance = string(R.string.amount_plain, "80,25", "zł")
+        waitUntilExists(hasText(string(R.string.import_balance, balance, "").substringBefore(" ("), substring = true))
+
         composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
         chooseFromMenu(GROCERY)
         composeRule.onNodeWithText(string(R.string.import_save)).performClick()
 
         // Both rows were saved with the category chosen for the first one.
         waitUntilCount(hasText(shop) and hasText("$GROCERY · $account ·", substring = true), 2)
+
+        // And the account has the statement's balance.
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
+        waitUntilExists(hasText(account) and hasText(balance))
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
 
         openImport()
         waitUntilExists(hasText(string(R.string.import_already_imported, 2)))

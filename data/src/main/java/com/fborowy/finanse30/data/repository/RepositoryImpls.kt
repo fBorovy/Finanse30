@@ -386,6 +386,7 @@ internal class ImportRepositoryImpl @Inject constructor(
     private val transferDao: TransferDao,
     private val payeeRuleDao: PayeeRuleDao,
     private val importProfileDao: ImportProfileDao,
+    private val balanceEntryDao: BalanceEntryDao,
 ) : ImportRepository {
 
     override suspend fun findImportedKeys(keys: Collection<String>): Set<String> =
@@ -414,6 +415,19 @@ internal class ImportRepositoryImpl @Inject constructor(
                         keyword = keyword.trim().uppercase(),
                         categoryId = (target as? PayeeRuleTarget.Category)?.categoryId,
                         transferSourceId = (target as? PayeeRuleTarget.OwnSource)?.sourceId,
+                    ),
+                )
+            }
+            batch.balances.forEach {
+                val epochDay = it.date.toEpochDay()
+                // The bank's balance wins over one typed in for the same day.
+                balanceEntryDao.deleteOthersOnDay(it.sourceId, it.currencyCode, epochDay, exceptId = 0)
+                balanceEntryDao.insert(
+                    BalanceEntryEntity(
+                        sourceId = it.sourceId,
+                        epochDay = epochDay,
+                        amountMinor = it.amountMinor,
+                        currencyCode = it.currencyCode,
                     ),
                 )
             }

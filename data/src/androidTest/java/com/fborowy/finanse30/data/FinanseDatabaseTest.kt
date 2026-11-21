@@ -85,6 +85,7 @@ class FinanseDatabaseTest {
             database.transferDao(),
             database.payeeRuleDao(),
             database.importProfileDao(),
+            database.balanceEntryDao(),
         )
     }
 
@@ -432,6 +433,21 @@ class FinanseDatabaseTest {
         balances.deleteBalanceEntry(saved[0].id)
         assertEquals(listOf(saved[1].id), balances.observeBalanceEntries().first().map { it.id })
         assertNull(balances.getBalanceEntry(saved[0].id))
+    }
+
+    @Test
+    fun anImportSavesTheStatementBalanceOverOneTypedInForTheSameDay() = runBlocking {
+        val (cash, _) = twoSources()
+        val day = LocalDate.of(2026, 11, 7)
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, day, 99900, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, day.minusDays(1), 50000, "PLN"))
+
+        imports.saveImport(ImportBatch(balances = listOf(BalanceEntryInput(cash.id, day, 123456, "PLN"))))
+
+        assertEquals(
+            listOf(day to 123456L, day.minusDays(1) to 50000L),
+            balances.observeBalanceEntries().first().map { it.date to it.amountMinor },
+        )
     }
 
     @Test
