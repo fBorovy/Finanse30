@@ -36,6 +36,7 @@ import com.fborowy.finanse30.domain.statement.guessMapping
 import com.fborowy.finanse30.domain.statement.readStatement
 import com.fborowy.finanse30.domain.statement.readTable
 import com.fborowy.finanse30.domain.statement.suggestKeyword
+import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
 import com.fborowy.finanse30.domain.usecase.PrepareImportUseCase
@@ -102,8 +103,9 @@ data class ImportUiState(
     val matching: ColumnMatchingState? = null,
     /** True when a profile the user made read nothing, so its columns may be matched wrongly. */
     val canMatchAgain: Boolean = false,
-    val isCreatingSource: Boolean = false,
-    val newSourceError: AddNameResult? = null,
+    /** What a name is being asked for, while the new-item dialog is open. */
+    val creating: ImportNewItem? = null,
+    val newItemError: AddNameResult? = null,
     /** Balances the statement states, saved as the source's balance entries. */
     val balances: List<StatementBalance> = emptyList(),
 ) {
@@ -117,12 +119,13 @@ data class ImportUiState(
 class ImportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val sourceRepository: SourceRepository,
-    categoryRepository: CategoryRepository,
+    private val categoryRepository: CategoryRepository,
     private val currencyRepository: CurrencyRepository,
     private val importRepository: ImportRepository,
     private val prepareImport: PrepareImportUseCase,
     private val saveImport: SaveImportUseCase,
     private val addSource: AddSourceUseCase,
+    private val addCategory: AddCategoryUseCase,
 ) : ViewModel() {
 
     private data class Session(
@@ -139,8 +142,8 @@ class ImportViewModel @Inject constructor(
         val matching: ColumnMatchingState? = null,
         val source: RawTable? = null,
         val canMatchAgain: Boolean = false,
-        val isCreatingSource: Boolean = false,
-        val newSourceError: AddNameResult? = null,
+        val creating: ImportNewItem? = null,
+        val newItemError: AddNameResult? = null,
     )
 
     private val session = MutableStateFlow(Session())
@@ -152,8 +155,8 @@ class ImportViewModel @Inject constructor(
     var matchingBankName by mutableStateOf("")
         private set
 
-    /** The name typed for a source added from the import screen. */
-    var newSourceName by mutableStateOf("")
+    /** The name typed for a source or category added from the import screen. */
+    var newItemName by mutableStateOf("")
         private set
 
     val uiState: StateFlow<ImportUiState> = combine(
@@ -178,8 +181,8 @@ class ImportViewModel @Inject constructor(
             importedCount = session.importedCount,
             matching = session.matching,
             canMatchAgain = session.canMatchAgain,
-            isCreatingSource = session.isCreatingSource,
-            newSourceError = session.newSourceError,
+            creating = session.creating,
+            newItemError = session.newItemError,
             balances = session.balances,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
@@ -305,36 +308,51 @@ class ImportViewModel @Inject constructor(
         }
     }
 
-    /** Starts adding a source for the statement, named after its bank to begin with. */
-    fun startNewSource() {
-        newSourceName = session.value.bankName
-        session.update { it.copy(isCreatingSource = true, newSourceError = null) }
+    /** Asks for a name for [item]. A source for the statement is named after its bank to begin with. */
+    fun startNewItem(item: ImportNewItem) {
+        newItemName = if (item == ImportNewItem.StatementSource) session.value.bankName else ""
+        session.update { it.copy(creating = item, newItemError = null) }
     }
 
-    fun onNewSourceNameChange(value: String) {
-        newSourceName = value
-        session.update { it.copy(newSourceError = null) }
+    fun onNewItemNameChange(value: String) {
+        newItemName = value
+        session.update { it.copy(newItemError = null) }
     }
 
-    fun cancelNewSource() {
-        session.update { it.copy(isCreatingSource = false, newSourceError = null) }
+    fun cancelNewItem() {
+        session.update { it.copy(creating = null, newItemError = null) }
     }
 
-    /** Adds the source and imports the statement into it. */
-    fun createSource() {
+    /**
+     * Adds the item and picks it where it was asked for, as if it had been chosen from the list:
+     * the statement is imported into a new source, and a row's new category or other source also
+     * fills in similar rows.
+     */
+    fun createNewItem() {
+        val item = session.value.creating ?: return
         viewModelScope.launch {
-            val name = newSourceName.trim()
-            when (val result = addSource(name)) {
-                AddNameResult.ADDED -> {
-                    session.update { it.copy(isCreatingSource = false, newSourceError = null) }
-                    sourceRepository.observeSources().first()
-                        .firstOrNull { it.name.equals(name, ignoreCase = true) }
-                        ?.let(::onSourceChange)
-                }
-                else -> session.update { it.copy(newSourceError = result) }
+            val name = newItemName.trim()
+            val result = when (item) {
+                is ImportNewItem.Category -> addCategory(name, item.type)
+                ImportNewItem.StatementSource, is ImportNewItem.OtherSource -> addSource(name)
+            }
+            if (result != AddNameResult.ADDED) {
+                session.update { it.copy(newItemError = result) }
+                return@launch
+            }
+            session.update { it.copy(creating = null, newItemError = null) }
+            when (item) {
+                is ImportNewItem.Category -> categoryRepository.observeCategories(item.type).first()
+                    .firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    ?.let { onCategoryChange(item.rowIndex, it) }
+                ImportNewItem.StatementSource -> findSource(name)?.let(::onSourceChange)
+                is ImportNewItem.OtherSource -> findSource(name)?.let { onOtherSourceChange(item.rowIndex, it) }
             }
         }
     }
+
+    private suspend fun findSource(name: String): Source? =
+        sourceRepository.observeSources().first().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /** Switches between expense, income, transfer and skip; a category for the other type is dropped. */
     fun onDecisionKindChange(index: Int, kind: DecisionKind) = updateRow(index) {
@@ -463,6 +481,18 @@ class ImportViewModel @Inject constructor(
 }
 
 enum class DecisionKind { EXPENSE, INCOME, TRANSFER, SKIP }
+
+/** Something added from the import screen without leaving it. */
+sealed interface ImportNewItem {
+    /** The source the statement belongs to. */
+    data object StatementSource : ImportNewItem
+
+    /** A category for the row at [rowIndex]. */
+    data class Category(val rowIndex: Int, val type: TransactionType) : ImportNewItem
+
+    /** The other source of the transfer at [rowIndex]. */
+    data class OtherSource(val rowIndex: Int) : ImportNewItem
+}
 
 val ImportDecision.kind: DecisionKind
     get() = when (this) {

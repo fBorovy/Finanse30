@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.statement.ExistingMatch
@@ -98,15 +99,17 @@ fun ImportScreen(
         }
     }
 
-    if (state.isCreatingSource) {
+    state.creating?.let { item ->
         NewNameDialog(
-            title = stringResource(R.string.sources_new),
+            title = stringResource(
+                if (item is ImportNewItem.Category) R.string.categories_new else R.string.sources_new,
+            ),
             label = stringResource(R.string.name_label),
-            name = viewModel.newSourceName,
-            error = state.newSourceError,
-            onNameChange = viewModel::onNewSourceNameChange,
-            onConfirm = viewModel::createSource,
-            onDismiss = viewModel::cancelNewSource,
+            name = viewModel.newItemName,
+            error = state.newItemError,
+            onNameChange = viewModel::onNewItemNameChange,
+            onConfirm = viewModel::createNewItem,
+            onDismiss = viewModel::cancelNewItem,
         )
     }
 
@@ -139,11 +142,6 @@ fun ImportScreen(
     }
 }
 
-private sealed interface SourceChoice {
-    data class Existing(val source: Source) : SourceChoice
-    data object New : SourceChoice
-}
-
 /** The source the statement belongs to, with a way to add one when the bank's account isn't there yet. */
 @Composable
 private fun SourceField(
@@ -152,24 +150,15 @@ private fun SourceField(
     onSelect: (Source) -> Unit,
     onNewSource: () -> Unit,
 ) {
-    val newSource = stringResource(R.string.source_new)
     SelectionField(
         label = stringResource(R.string.field_import_source),
-        options = sources.map(SourceChoice::Existing) + SourceChoice.New,
-        selected = selected?.let(SourceChoice::Existing),
-        optionLabel = {
-            when (it) {
-                is SourceChoice.Existing -> it.source.name
-                SourceChoice.New -> newSource
-            }
-        },
-        onSelect = {
-            when (it) {
-                is SourceChoice.Existing -> onSelect(it.source)
-                SourceChoice.New -> onNewSource()
-            }
-        },
+        options = sources,
+        selected = selected,
+        optionLabel = { it.name },
+        onSelect = onSelect,
         modifier = Modifier.fillMaxWidth(),
+        newOptionLabel = stringResource(R.string.source_new),
+        onNewOption = onNewSource,
     )
 }
 
@@ -206,7 +195,7 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
                     sources = state.sources,
                     selected = state.selectedSource,
                     onSelect = viewModel::onSourceChange,
-                    onNewSource = viewModel::startNewSource,
+                    onNewSource = { viewModel.startNewItem(ImportNewItem.StatementSource) },
                 )
                 if (state.stage == ImportStage.PREVIEW) {
                     if (state.alreadyImportedCount > 0) {
@@ -338,6 +327,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                 optionLabel = { it.name },
                 onSelect = { viewModel.onCategoryChange(index, it) },
                 modifier = Modifier.fillMaxWidth(),
+                newOptionLabel = stringResource(R.string.category_new),
+                onNewOption = { viewModel.startNewItem(ImportNewItem.Category(index, TransactionType.EXPENSE)) },
             )
             decision.categoryId != null
         }
@@ -349,6 +340,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                 optionLabel = { it.name },
                 onSelect = { viewModel.onCategoryChange(index, it) },
                 modifier = Modifier.fillMaxWidth(),
+                newOptionLabel = stringResource(R.string.category_new),
+                onNewOption = { viewModel.startNewItem(ImportNewItem.Category(index, TransactionType.INCOME)) },
             )
             decision.categoryId != null
         }
@@ -361,6 +354,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                 optionLabel = { it.name },
                 onSelect = { viewModel.onOtherSourceChange(index, it) },
                 modifier = Modifier.fillMaxWidth(),
+                newOptionLabel = stringResource(R.string.source_new),
+                onNewOption = { viewModel.startNewItem(ImportNewItem.OtherSource(index)) },
             )
             decision.otherSourceId != null
         }
