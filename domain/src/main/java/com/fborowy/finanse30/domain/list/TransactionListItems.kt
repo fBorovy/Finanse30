@@ -48,6 +48,9 @@ sealed interface TransactionListItem {
  * When sorting by date, a group sits where its first transaction in that order would. When
  * sorting by amount, it's compared by the sum of its amounts, whatever their currency and type,
  * a transfer by the amount sent, and a correction by the size of its difference.
+ *
+ * Only entries of [kinds] get rows, or all of them when it's empty. A group keeps only its
+ * transactions of those kinds, totals only them, and has no row when none are left.
  */
 fun buildListItems(
     transactions: List<Transaction>,
@@ -55,8 +58,9 @@ fun buildListItems(
     sort: TransactionSort,
     corrections: List<BalanceCorrection> = emptyList(),
     sourceNames: Map<Long, String> = emptyMap(),
+    kinds: Set<EntryKind> = emptySet(),
 ): List<TransactionListItem> {
-    val (grouped, ungrouped) = transactions.partition { it.groupId != null }
+    val (grouped, ungrouped) = kinds.matching(transactions).partition { it.groupId != null }
     val groups = grouped
         .groupBy { it.groupId!! }
         .map { (groupId, members) ->
@@ -67,12 +71,14 @@ fun buildListItems(
                 totals = summarize(sorted),
             )
         }
-    val correctionRows = corrections.map {
-        TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty())
+    val transferRows = if (kinds.shows(EntryKind.TRANSFER)) transfers.map(TransactionListItem::Transfer) else emptyList()
+    val correctionRows = if (kinds.shows(EntryKind.CORRECTION)) {
+        corrections.map { TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty()) }
+    } else {
+        emptyList()
     }
     return (
-        ungrouped.map(TransactionListItem::Single) + groups + transfers.map(TransactionListItem::Transfer) +
-            correctionRows
+        ungrouped.map(TransactionListItem::Single) + groups + transferRows + correctionRows
         ).sortedWith(compareBy(sort.keyComparator()) { it.sortKey(sort) })
 }
 

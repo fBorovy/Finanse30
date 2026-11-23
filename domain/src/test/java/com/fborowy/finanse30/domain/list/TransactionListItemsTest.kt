@@ -106,6 +106,54 @@ class TransactionListItemsTest {
         )
     }
 
+    private val deposit = transfer(id = 1, day = 3, sentAmountMinor = 1500)
+    private val correction = BalanceCorrection(
+        BalanceEntry(id = 9, sourceId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
+        isFirst = false,
+        differenceMinor = -2500,
+    )
+
+    private fun filtered(vararg kinds: EntryKind) = buildListItems(
+        transactions, listOf(deposit), TransactionSort.NEWEST, listOf(correction), kinds = kinds.toSet(),
+    )
+
+    @Test
+    fun `no kinds picked shows every row`() {
+        assertEquals(listOf("group 7", "4", "transfer 1", "correction 9", "1"), filtered().labels())
+    }
+
+    @Test
+    fun `picking kinds shows only rows of those kinds`() {
+        assertEquals(listOf("transfer 1", "correction 9"), filtered(EntryKind.TRANSFER, EntryKind.CORRECTION).labels())
+        assertEquals(listOf("correction 9"), filtered(EntryKind.CORRECTION).labels())
+    }
+
+    @Test
+    fun `a group keeps and totals only its transactions of the picked kinds`() {
+        val group = filtered(EntryKind.INCOME).single() as TransactionListItem.Group
+
+        assertEquals(listOf(refund), group.transactions)
+        assertEquals(emptyList<CurrencyAmount>(), group.totals.expenses)
+        assertEquals(listOf(CurrencyAmount("EUR", 500)), group.totals.incomes)
+    }
+
+    @Test
+    fun `a group with no transactions of the picked kinds has no row`() {
+        val holiday = TransactionGroup(8, "Wakacje")
+        val ticket = transaction(id = 6, day = 6, amountMinor = 100, group = holiday)
+
+        val items = buildListItems(transactions + ticket, emptyList(), TransactionSort.NEWEST, kinds = setOf(EntryKind.INCOME))
+
+        assertEquals(listOf("group 7"), items.labels())
+    }
+
+    @Test
+    fun `matching keeps the transactions of the picked kinds, or all when none are picked`() {
+        assertEquals(listOf(refund), setOf(EntryKind.INCOME, EntryKind.TRANSFER).matching(transactions))
+        assertEquals(emptyList<Transaction>(), setOf(EntryKind.TRANSFER).matching(transactions))
+        assertEquals(transactions, emptySet<EntryKind>().matching(transactions))
+    }
+
     @Test
     fun `each group gets its own row`() {
         val holiday = TransactionGroup(8, "Wakacje")
