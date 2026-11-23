@@ -335,7 +335,7 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
     val preview = rowState.preview
     val decision = preview.decision
 
-    // Chips take the width of their labels, which four equal segments can't fit on a narrow phone.
+    // Chips take the width of their labels, which equal segments can't fit on a narrow phone.
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier
@@ -343,8 +343,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             .horizontalScroll(rememberScrollState()),
     ) {
         listOf(
-            DecisionKind.EXPENSE to R.string.type_expense,
-            DecisionKind.INCOME to R.string.type_income,
+            // The money's direction decides the type, so only the one that fits is offered.
+            DecisionKind.TRANSACTION to if (preview.row.amountMinor < 0) R.string.type_expense else R.string.type_income,
             DecisionKind.TRANSFER to R.string.type_transfer,
             DecisionKind.SKIP to R.string.import_skip,
         ).forEach { (kind, label) ->

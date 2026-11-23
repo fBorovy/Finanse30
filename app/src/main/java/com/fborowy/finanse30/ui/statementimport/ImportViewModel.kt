@@ -401,11 +401,17 @@ class ImportViewModel @Inject constructor(
     private suspend fun findSource(name: String): Source? =
         sourceRepository.observeSources().first().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
-    /** Switches between expense, income, transfer and skip; a category for the other type is dropped. */
+    /**
+     * Switches between a transaction, a transfer and skipping. A transaction is an expense when money
+     * went out and an income when it came in, so it can't be recorded going the wrong way.
+     */
     fun onDecisionKindChange(index: Int, kind: DecisionKind) = updateRow(index) {
         val decision = when (kind) {
-            DecisionKind.EXPENSE -> ImportDecision.Expense((it.preview.decision as? ImportDecision.Expense)?.categoryId)
-            DecisionKind.INCOME -> ImportDecision.Income((it.preview.decision as? ImportDecision.Income)?.categoryId)
+            DecisionKind.TRANSACTION -> if (it.preview.row.amountMinor < 0) {
+                ImportDecision.Expense((it.preview.decision as? ImportDecision.Expense)?.categoryId)
+            } else {
+                ImportDecision.Income((it.preview.decision as? ImportDecision.Income)?.categoryId)
+            }
             DecisionKind.TRANSFER -> ImportDecision.Transfer((it.preview.decision as? ImportDecision.Transfer)?.otherSourceId)
             DecisionKind.SKIP -> ImportDecision.Skip
         }
@@ -580,7 +586,7 @@ class ImportViewModel @Inject constructor(
     }
 }
 
-enum class DecisionKind { EXPENSE, INCOME, TRANSFER, SKIP }
+enum class DecisionKind { TRANSACTION, TRANSFER, SKIP }
 
 /** A switch of the source the statement is imported into, waiting for the user to confirm it. */
 sealed interface SourceSwitch {
@@ -602,8 +608,7 @@ sealed interface ImportNewItem {
 
 val ImportDecision.kind: DecisionKind
     get() = when (this) {
-        is ImportDecision.Expense -> DecisionKind.EXPENSE
-        is ImportDecision.Income -> DecisionKind.INCOME
+        is ImportDecision.Expense, is ImportDecision.Income -> DecisionKind.TRANSACTION
         is ImportDecision.Transfer -> DecisionKind.TRANSFER
         ImportDecision.Skip -> DecisionKind.SKIP
     }
