@@ -397,7 +397,11 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
 
     val rule = preview.rule
     when {
-        rule != null -> Text(stringResource(R.string.import_rule, rule), style = MaterialTheme.typography.bodySmall)
+        rule != null -> Text(
+            stringResource(R.string.import_rule, rule),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         hasTarget -> Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = rowState.remember, onCheckedChange = { viewModel.onRememberChange(index, it) })
             OutlinedTextField(
