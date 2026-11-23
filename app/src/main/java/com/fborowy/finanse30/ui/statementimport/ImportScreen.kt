@@ -3,6 +3,7 @@ package com.fborowy.finanse30.ui.statementimport
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -262,11 +264,8 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
             Row(verticalAlignment = Alignment.Top) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(row.payee.ifBlank { row.description }, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = listOf(row.date.toDisplayText(), row.description).filter { it.isNotBlank() }.joinToString(" · "),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                    ExpandableDescription(
+                        listOf(row.date.toDisplayText(), row.description).filter { it.isNotBlank() }.joinToString(" · "),
                     )
                 }
                 Text(
@@ -310,6 +309,25 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
             }
         }
     }
+}
+
+/** The bank's description, cut to two lines. Tapping a cut one shows it whole, and tapping again cuts it. */
+@Composable
+private fun ExpandableDescription(text: String) {
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
+    var isCut by remember { mutableStateOf(false) }
+    val canToggle = isExpanded || isCut
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        maxLines = if (isExpanded) Int.MAX_VALUE else 2,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { if (!isExpanded) isCut = it.hasVisualOverflow },
+        modifier = Modifier.clickable(
+            enabled = canToggle,
+            onClickLabel = stringResource(if (isExpanded) R.string.import_description_collapse else R.string.import_description_expand),
+        ) { isExpanded = !isExpanded },
+    )
 }
 
 @Composable

@@ -150,6 +150,8 @@
     <string name="import_same_entry">To ten sam wpis</string>
     <string name="import_skip">Pomiń</string>
     <string name="field_other_source">Drugie konto</string>
+    <string name="import_description_expand">Pokaż cały opis</string>
+    <string name="import_description_collapse">Zwiń opis</string>
     <string name="import_rule">Uzupełnione automatycznie, bo płatność zawiera „%1$s”</string>
     <string name="import_remember">Zapamiętaj dla płatności zawierających</string>
     <string name="import_currency_missing">Waluty %1$s nie ma na Twojej liście</string>
