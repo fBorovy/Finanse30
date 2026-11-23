@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
@@ -25,6 +27,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,7 +58,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.list.EntryKind
 import com.fborowy.finanse30.domain.list.TransactionListItem
+import com.fborowy.finanse30.domain.list.shows
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -177,7 +182,17 @@ fun TransactionsScreen(
                 onRangeChosen = viewModel::showRange,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
-            Totals(state.totals, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
+            val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
+            val showsIncomes = state.kinds.shows(EntryKind.INCOME)
+            if (showsExpenses || showsIncomes) {
+                Totals(
+                    totals = state.totals,
+                    showsExpenses = showsExpenses,
+                    showsIncomes = showsIncomes,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             HorizontalDivider()
 
             if (!state.isLoading && state.items.isEmpty()) {
@@ -185,7 +200,10 @@ fun TransactionsScreen(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                 ) {
-                    Text(stringResource(R.string.transactions_empty))
+                    Text(
+                        stringResource(if (state.kinds.isEmpty()) R.string.transactions_empty else R.string.transactions_empty_filtered),
+                        textAlign = TextAlign.Center,
+                    )
                 }
             } else {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
@@ -288,9 +306,40 @@ private fun TransactionSort.labelRes(): Int = when (this) {
     TransactionSort.LOWEST -> R.string.sort_lowest
 }
 
+/** Chips narrowing the list to kinds of entries. With none picked, the list shows every kind. */
+@Composable
+private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) {
+    // Chips take the width of their labels and scroll if a narrow phone can't fit them.
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+    ) {
+        listOf(
+            EntryKind.EXPENSE to R.string.totals_expenses,
+            EntryKind.INCOME to R.string.totals_incomes,
+            EntryKind.TRANSFER to R.string.filter_transfers,
+            EntryKind.CORRECTION to R.string.filter_corrections,
+        ).forEach { (kind, label) ->
+            FilterChip(
+                selected = kind in selected,
+                onClick = { onToggle(kind) },
+                label = { Text(stringResource(label), maxLines = 1) },
+            )
+        }
+    }
+}
+
 /** Read as one block by screen readers, and found by tests through [TOTALS_TAG]. */
 @Composable
-private fun Totals(totals: TransactionTotals, modifier: Modifier = Modifier) {
+private fun Totals(
+    totals: TransactionTotals,
+    showsExpenses: Boolean,
+    showsIncomes: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -298,18 +347,22 @@ private fun Totals(totals: TransactionTotals, modifier: Modifier = Modifier) {
             .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        TotalLine(
-            label = stringResource(R.string.totals_expenses),
-            amounts = totals.expenses,
-            type = TransactionType.EXPENSE,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        TotalLine(
-            label = stringResource(R.string.totals_incomes),
-            amounts = totals.incomes,
-            type = TransactionType.INCOME,
-            color = MaterialTheme.colorScheme.primary,
-        )
+        if (showsExpenses) {
+            TotalLine(
+                label = stringResource(R.string.totals_expenses),
+                amounts = totals.expenses,
+                type = TransactionType.EXPENSE,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        if (showsIncomes) {
+            TotalLine(
+                label = stringResource(R.string.totals_incomes),
+                amounts = totals.incomes,
+                type = TransactionType.INCOME,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

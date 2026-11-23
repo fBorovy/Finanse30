@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -356,6 +357,42 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
         waitUntilExists(hasText(title))
         deleteTransaction(title)
+    }
+
+    @Test
+    fun kindChipsNarrowTheListAndTheTotals() {
+        val expense = named("Kino")
+        val income = named("Premia")
+        addExpense(expense, "30")
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_income)).performClick()
+        enterText(R.string.field_title, income)
+        enterText(R.string.field_amount, "100")
+        chooseCategory(SALARY)
+        tapSave()
+        waitUntilExists(hasText(income))
+
+        tapKindChip(R.string.totals_incomes)
+        waitUntilExists(hasText(income))
+        composeRule.onNodeWithText(expense).assertDoesNotExist()
+        val totals = totalsText()
+        assertTrue(totals.contains(string(R.string.totals_incomes)))
+        assertTrue(!totals.contains(string(R.string.totals_expenses)))
+
+        tapKindChip(R.string.totals_incomes)
+        tapKindChip(R.string.filter_transfers)
+        composeRule.onNodeWithTag(TOTALS_TAG).assertDoesNotExist()
+        composeRule.onNodeWithText(income).assertDoesNotExist()
+
+        tapKindChip(R.string.filter_transfers)
+        waitUntilExists(hasText(expense))
+        deleteTransaction(expense)
+        deleteTransaction(income)
+    }
+
+    /** The chip, not the totals line with the same label. */
+    private fun tapKindChip(@StringRes label: Int) {
+        composeRule.onNode(hasText(string(label)) and hasClickAction()).performClick()
     }
 
     private fun addSource(name: String) {

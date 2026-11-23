@@ -3,6 +3,9 @@
 
     <string name="transactions_title">Transakcje</string>
     <string name="transactions_empty">Brak transakcji w tym okresie</string>
+    <string name="transactions_empty_filtered">Brak wpisów wybranego rodzaju w tym okresie</string>
+    <string name="filter_transfers">Przelewy</string>
+    <string name="filter_corrections">Korekty salda</string>
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%1$s %2$s</string>
     <string name="amount_income">+%1$s %2$s</string>

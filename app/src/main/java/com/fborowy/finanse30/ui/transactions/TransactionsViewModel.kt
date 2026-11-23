@@ -5,8 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fborowy.finanse30.domain.list.EntryKind
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.buildListItems
+import com.fborowy.finanse30.domain.list.matching
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -60,6 +62,8 @@ data class TransactionsUiState(
     val period: ListPeriod,
     val isLoading: Boolean = true,
     val sort: TransactionSort = TransactionSort.NEWEST,
+    /** The kinds of entries shown; empty shows all of them. */
+    val kinds: Set<EntryKind> = emptySet(),
     val items: List<TransactionListItem> = emptyList(),
     val expandedGroupIds: Set<Long> = emptySet(),
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
@@ -77,6 +81,12 @@ private data class Loaded(
     val sourceNames: Map<Long, String>,
 )
 
+/** How the user arranged the list: its order and the kinds of entries it shows. */
+private data class ListOptions(
+    val sort: TransactionSort = TransactionSort.NEWEST,
+    val kinds: Set<EntryKind> = emptySet(),
+)
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
@@ -89,7 +99,7 @@ class TransactionsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val period = MutableStateFlow<ListPeriod>(ListPeriod.Month(YearMonth.now()))
-    private val sort = MutableStateFlow(TransactionSort.NEWEST)
+    private val options = MutableStateFlow(ListOptions())
     private val expandedGroupIds = MutableStateFlow(emptySet<Long>())
     private val selection = MutableStateFlow(Selection())
 
@@ -115,19 +125,21 @@ class TransactionsViewModel @Inject constructor(
 
     val uiState: StateFlow<TransactionsUiState> = combine(
         loaded,
-        sort,
+        options,
         expandedGroupIds,
         selection,
         groupRepository.observeGroups(),
-    ) { loaded, sort, expanded, selection, groups ->
+    ) { loaded, options, expanded, selection, groups ->
         val (period, transactions, transfers, corrections, sourceNames) = loaded
+        val (sort, kinds) = options
         TransactionsUiState(
             period = period,
             isLoading = false,
             sort = sort,
-            items = buildListItems(transactions, transfers, sort, corrections, sourceNames),
+            kinds = kinds,
+            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds),
             expandedGroupIds = expanded,
-            totals = summarize(transactions),
+            totals = summarize(kinds.matching(transactions)),
             selection = selection,
             groups = groups,
         )
@@ -147,8 +159,12 @@ class TransactionsViewModel @Inject constructor(
 
     fun showRange(range: DateRange) = setPeriod(ListPeriod.Custom(range))
 
-    fun setSort(sort: TransactionSort) {
-        this.sort.value = sort
+    fun setSort(sort: TransactionSort) = options.update { it.copy(sort = sort) }
+
+    /** Adds [kind] to the kinds shown, or takes it away. Selected entries could get hidden, so they're unselected. */
+    fun toggleKind(kind: EntryKind) {
+        options.update { it.copy(kinds = if (kind in it.kinds) it.kinds - kind else it.kinds + kind) }
+        clearSelection()
     }
 
     fun toggleGroup(groupId: Long) = expandedGroupIds.update {
