@@ -102,6 +102,35 @@ internal data class TransactionRow(
 )
 
 /**
+ * Part of an income that pays back an expense, such as a friend's share of a subscription.
+ * Both are in the same currency. Deleting either transaction deletes the link.
+ */
+@Entity(
+    tableName = "refund_links",
+    primaryKeys = ["incomeId", "expenseId"],
+    foreignKeys = [
+        ForeignKey(
+            entity = TransactionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["incomeId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+        ForeignKey(
+            entity = TransactionEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["expenseId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("expenseId")],
+)
+internal data class RefundLinkEntity(
+    val incomeId: Long,
+    val expenseId: Long,
+    val amountMinor: Long,
+)
+
+/**
  * A source's balance in one currency at the end of a day, as the user entered it. There is at
  * most one per source, currency and day. Deleting the source deletes its entries.
  */

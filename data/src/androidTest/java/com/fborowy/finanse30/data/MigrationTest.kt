@@ -14,6 +14,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_6_7
 import com.fborowy.finanse30.data.local.MIGRATION_7_8
 import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import com.fborowy.finanse30.data.local.MIGRATION_9_10
+import com.fborowy.finanse30.data.local.MIGRATION_10_11
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -412,16 +413,50 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To10KeepsTransactions() {
+    fun migrating10To11KeepsTransactionsAndAddsEmptyRefundLinks() {
+        helper.createDatabase(DB_NAME, 10).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId)
+                VALUES (10, 'Prezent dla mamy', 20000, 'PLN', 20000, 1, 1), (11, 'Od mamy', 25000, 'PLN', 20030, 1, 2)
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 11 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 11, true, MIGRATION_10_11).use { db ->
+            db.query("SELECT COUNT(*) FROM transactions").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(2, cursor.getInt(0))
+            }
+            db.query("SELECT COUNT(*) FROM refund_links").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(0, cursor.getInt(0))
+            }
+            // The new table takes a link from the income to the expense it pays back.
+            db.execSQL("INSERT INTO refund_links (incomeId, expenseId, amountMinor) VALUES (11, 10, 20000)")
+            db.query("SELECT incomeId, expenseId, amountMinor FROM refund_links").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(11L, cursor.getLong(0))
+                assertEquals(10L, cursor.getLong(1))
+                assertEquals(20000L, cursor.getLong(2))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To11KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 10, true,
+            DB_NAME, 11, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9, MIGRATION_9_10,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

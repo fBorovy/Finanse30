@@ -20,8 +20,9 @@ import com.fborowy.finanse30.domain.model.TransactionType
         PayeeRuleEntity::class,
         ImportProfileEntity::class,
         BalanceEntryEntity::class,
+        RefundLinkEntity::class,
     ],
-    version = 10,
+    version = 11,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -254,5 +255,24 @@ internal class SeedCallback(private val context: Context) : RoomDatabase.Callbac
 internal val MIGRATION_9_10 = object : Migration(9, 10) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE payee_rules ADD COLUMN title TEXT")
+    }
+}
+
+/** Adds links from incomes to the expenses they pay back. No existing data changes. */
+internal val MIGRATION_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS `refund_links` (
+                `incomeId` INTEGER NOT NULL,
+                `expenseId` INTEGER NOT NULL,
+                `amountMinor` INTEGER NOT NULL,
+                PRIMARY KEY(`incomeId`, `expenseId`),
+                FOREIGN KEY(`incomeId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`expenseId`) REFERENCES `transactions`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent(),
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_refund_links_expenseId` ON `refund_links` (`expenseId`)")
     }
 }
