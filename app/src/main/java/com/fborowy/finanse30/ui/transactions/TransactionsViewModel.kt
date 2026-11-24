@@ -8,8 +8,10 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.list.EntryKind
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.buildListItems
+import com.fborowy.finanse30.domain.list.fromSource
 import com.fborowy.finanse30.domain.list.matching
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
@@ -64,6 +66,9 @@ data class TransactionsUiState(
     val sort: TransactionSort = TransactionSort.NEWEST,
     /** The kinds of entries shown; empty shows all of them. */
     val kinds: Set<EntryKind> = emptySet(),
+    /** The source whose entries are shown, or null for every source. */
+    val sourceId: Long? = null,
+    val sources: List<Source> = emptyList(),
     val items: List<TransactionListItem> = emptyList(),
     val expandedGroupIds: Set<Long> = emptySet(),
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
@@ -78,13 +83,14 @@ private data class Loaded(
     val transfers: List<Transfer>,
     /** Balance entries dated within the period, as what they added to the calculated balance. */
     val corrections: List<BalanceCorrection>,
-    val sourceNames: Map<Long, String>,
+    val sources: List<Source>,
 )
 
-/** How the user arranged the list: its order and the kinds of entries it shows. */
+/** How the user arranged the list: its order, and the kinds of entries and the source it shows. */
 private data class ListOptions(
     val sort: TransactionSort = TransactionSort.NEWEST,
     val kinds: Set<EntryKind> = emptySet(),
+    val sourceId: Long? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -118,8 +124,20 @@ class TransactionsViewModel @Inject constructor(
                 transactions = transactions,
                 transfers = transfers,
                 corrections = balances.corrections().filter { it.entry.date in period.range },
-                sourceNames = sources.associate { it.id to it.name },
+                sources = sources,
             )
+        }
+    }
+
+    init {
+        // A deleted or merged source's id could later be given to a new one, so the filter is dropped.
+        viewModelScope.launch {
+            sourceRepository.observeSources().collect { sources ->
+                options.update { current ->
+                    val id = current.sourceId
+                    if (id != null && sources.none { it.id == id }) current.copy(sourceId = null) else current
+                }
+            }
         }
     }
 
@@ -130,16 +148,19 @@ class TransactionsViewModel @Inject constructor(
         selection,
         groupRepository.observeGroups(),
     ) { loaded, options, expanded, selection, groups ->
-        val (period, transactions, transfers, corrections, sourceNames) = loaded
-        val (sort, kinds) = options
+        val (period, transactions, transfers, corrections, sources) = loaded
+        val (sort, kinds, sourceId) = options
+        val sourceNames = sources.associate { it.id to it.name }
         TransactionsUiState(
             period = period,
             isLoading = false,
             sort = sort,
             kinds = kinds,
-            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds),
+            sourceId = sourceId,
+            sources = sources,
+            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds, sourceId),
             expandedGroupIds = expanded,
-            totals = summarize(kinds.matching(transactions)),
+            totals = summarize(kinds.matching(transactions.fromSource(sourceId))),
             selection = selection,
             groups = groups,
         )
@@ -164,6 +185,12 @@ class TransactionsViewModel @Inject constructor(
     /** Adds [kind] to the kinds shown, or takes it away. Selected entries could get hidden, so they're unselected. */
     fun toggleKind(kind: EntryKind) {
         options.update { it.copy(kinds = if (kind in it.kinds) it.kinds - kind else it.kinds + kind) }
+        clearSelection()
+    }
+
+    /** Shows only the entries of the source with [sourceId], or of every source if it's null. Selected entries are unselected, as with kinds. */
+    fun chooseSource(sourceId: Long?) {
+        options.update { it.copy(sourceId = sourceId) }
         clearSelection()
     }
 

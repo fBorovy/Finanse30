@@ -42,6 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -62,6 +63,7 @@ import com.fborowy.finanse30.domain.list.EntryKind
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.shows
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
+import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
@@ -183,6 +185,7 @@ fun TransactionsScreen(
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
             KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
+            SourceFilter(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
             val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
             val showsIncomes = state.kinds.shows(EntryKind.INCOME)
             if (showsExpenses || showsIncomes) {
@@ -201,7 +204,13 @@ fun TransactionsScreen(
                     modifier = Modifier.fillMaxSize().padding(24.dp),
                 ) {
                     Text(
-                        stringResource(if (state.kinds.isEmpty()) R.string.transactions_empty else R.string.transactions_empty_filtered),
+                        stringResource(
+                            if (state.kinds.isEmpty() && state.sourceId == null) {
+                                R.string.transactions_empty
+                            } else {
+                                R.string.transactions_empty_filtered
+                            },
+                        ),
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -328,6 +337,39 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
                 onClick = { onToggle(kind) },
                 label = { Text(stringResource(label), maxLines = 1) },
             )
+        }
+    }
+}
+
+/** A chip narrowing the list to one source, chosen from a menu. With none chosen, the list shows every source. */
+@Composable
+private fun SourceFilter(sources: List<Source>, selectedId: Long?, onChoose: (Long?) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    val selected = sources.firstOrNull { it.id == selectedId }
+    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+        FilterChip(
+            selected = selected != null,
+            onClick = { isOpen = true },
+            label = { Text(selected?.name ?: stringResource(R.string.filter_all_sources), maxLines = 1) },
+            trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
+        )
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.filter_all_sources)) },
+                onClick = {
+                    isOpen = false
+                    onChoose(null)
+                },
+            )
+            sources.forEach { source ->
+                DropdownMenuItem(
+                    text = { Text(source.name) },
+                    onClick = {
+                        isOpen = false
+                        onChoose(source.id)
+                    },
+                )
+            }
         }
     }
 }

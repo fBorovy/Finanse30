@@ -419,6 +419,44 @@ class TransactionAcceptanceTest {
         deleteTransaction(income)
     }
 
+    @Test
+    fun theAccountChipNarrowsTheListAndTheTotalsToOneAccount() {
+        val account = named("Konto testowe")
+        val onAccount = named("Książka")
+        val inCash = named("Bilet")
+        addSource(account)
+        openNewTransactionForm()
+        enterText(R.string.field_title, onAccount)
+        enterText(R.string.field_amount, "12")
+        chooseCategory(GROCERY)
+        composeRule.onNodeWithText(string(R.string.field_source)).performScrollTo().performClick()
+        composeRule.onNodeWithText(account).performScrollTo().performClick()
+        tapSave()
+        waitUntilExists(hasText(onAccount))
+        addExpense(inCash, "34")
+        waitUntilExists(hasText(inCash))
+
+        tapChip(string(R.string.filter_all_sources))
+        composeRule.onNodeWithText(account).performScrollTo().performClick()
+        waitUntilExists(hasText(onAccount))
+        composeRule.onNodeWithText(inCash).assertDoesNotExist()
+        val totals = totalsText()
+        assertTrue(totals.contains("12,00"))
+        assertTrue(!totals.contains("34,00"))
+
+        // Back to every account.
+        tapChip(account)
+        composeRule.onNodeWithText(string(R.string.filter_all_sources)).performClick()
+        waitUntilExists(hasText(inCash))
+        deleteTransaction(onAccount)
+        deleteTransaction(inCash)
+    }
+
+    /** A chip is the only clickable node with its label. */
+    private fun tapChip(label: String) {
+        composeRule.onNode(hasText(label) and hasClickAction()).performClick()
+    }
+
     /** The chip, not the totals line with the same label. */
     private fun tapKindChip(@StringRes label: Int) {
         composeRule.onNode(hasText(string(label)) and hasClickAction()).performClick()
