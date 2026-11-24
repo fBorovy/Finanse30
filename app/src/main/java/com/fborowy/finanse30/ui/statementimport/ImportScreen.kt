@@ -222,7 +222,11 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
                     if (state.alreadyImportedCount > 0) {
                         Text(stringResource(R.string.import_already_imported, state.alreadyImportedCount))
                     }
-                    if (state.rows.isEmpty()) Text(stringResource(R.string.import_nothing_new))
+                    if (state.rows.isEmpty()) {
+                        Text(stringResource(R.string.import_nothing_new))
+                        // The save bar stays when a balance can be saved, so say that's all it does.
+                        if (state.hasAnythingToSave) Text(stringResource(R.string.import_only_balance))
+                    }
                     state.balances.forEach { balance ->
                         val amount = amountsText(listOf(CurrencyAmount(balance.currencyCode, balance.amountMinor)))
                         Text(stringResource(R.string.import_balance, amount, balance.date.toDisplayText()))

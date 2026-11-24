@@ -85,6 +85,8 @@ class ImportAcceptanceTest {
         openImport()
         waitUntilExists(hasText(string(R.string.import_already_imported, 2)))
         composeRule.onNodeWithText(string(R.string.import_nothing_new)).assertExists()
+        // The statement still has a balance, so the save button stays and says it only saves that.
+        composeRule.onNodeWithText(string(R.string.import_only_balance)).assertExists()
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
 
         repeat(2) { deleteTransaction(shop) }

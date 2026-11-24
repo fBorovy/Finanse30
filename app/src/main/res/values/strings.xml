@@ -147,6 +147,7 @@
     <string name="import_switch_source_confirm">Zmień konto</string>
     <string name="import_already_imported">Już zaimportowane wcześniej: %1$d</string>
     <string name="import_nothing_new">Wszystko z tego wyciągu jest już w aplikacji.</string>
+    <string name="import_only_balance">Przycisk „Importuj” zapisze tylko stan konta z wyciągu.</string>
     <string name="import_existing">Już jest w aplikacji: %1$s, %2$s</string>
     <string name="import_existing_ignored">Podobny wpis: %1$s, %2$s</string>
     <string name="import_anyway">Importuj mimo to</string>
