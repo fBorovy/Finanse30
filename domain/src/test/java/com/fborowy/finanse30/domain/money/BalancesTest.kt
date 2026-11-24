@@ -224,6 +224,49 @@ class BalancesTest {
         assertThrows(ArithmeticException::class.java) { balances.balance(ING, "PLN", LocalDate.of(2026, 11, 30)) }
     }
 
+    @Test
+    fun `starting at zero dates an entry the day before the first movement in each currency`() {
+        val movements = listOf(
+            Movement(XTB, LocalDate.of(2026, 11, 10), 50000, "PLN"),
+            Movement(XTB, LocalDate.of(2026, 11, 3), 20000, "PLN"),
+            Movement(XTB, LocalDate.of(2026, 11, 5), 1000, "EUR"),
+            Movement(ING, LocalDate.of(2026, 11, 1), -20000, "PLN"),
+        )
+        val balances = SourceBalances(emptyList(), movements)
+
+        val opening = balances.openingAtZero(XTB, NOV_21)
+
+        assertEquals(
+            listOf(
+                BalanceEntryInput(XTB, LocalDate.of(2026, 11, 4), 0, "EUR"),
+                BalanceEntryInput(XTB, LocalDate.of(2026, 11, 2), 0, "PLN"),
+            ),
+            opening,
+        )
+        val started = SourceBalances(opening.map { entry(it.date, it.amountMinor, it.currencyCode, XTB) }, movements)
+        assertEquals(
+            listOf(CurrencyAmount("PLN", 70000), CurrencyAmount("EUR", 1000)),
+            started.balances(XTB, NOV_21),
+        )
+    }
+
+    @Test
+    fun `starting at zero skips currencies that already have an entry`() {
+        val balances = SourceBalances(
+            listOf(entry(NOV_21, 5000)),
+            listOf(Movement(ING, NOV_21, 100, "PLN"), Movement(ING, NOV_21, 200, "EUR")),
+        )
+
+        assertEquals(listOf(BalanceEntryInput(ING, NOV_21.minusDays(1), 0, "EUR")), balances.openingAtZero(ING, NOV_21))
+    }
+
+    @Test
+    fun `a source with no movements starts at zero today in the default currency`() {
+        val balances = SourceBalances(emptyList(), emptyList())
+
+        assertEquals(listOf(BalanceEntryInput(XTB, NOV_21, 0, "PLN")), balances.openingAtZero(XTB, NOV_21))
+    }
+
     private fun entry(date: LocalDate, amount: Long, currency: String = "PLN", source: Long = ING) =
         BalanceEntry(id = 0, sourceId = source, date = date, amountMinor = amount, currencyCode = currency)
 

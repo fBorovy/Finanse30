@@ -2,6 +2,7 @@ package com.fborowy.finanse30.domain.money
 
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
+import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
@@ -129,6 +130,24 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
                 BalanceCorrection(entry, isFirst = index == 0, Math.subtractExact(entry.amountMinor, calculated))
             }
         }
+
+    /**
+     * Entries of 0 that start counting [sourceId]'s balance from its movements, for an account that
+     * held nothing before them. There is one for each currency the source has movements in but no
+     * entry, dated the day before its first movement in it. A source with no movements and no
+     * entries gets one in the default currency dated [today].
+     */
+    fun openingAtZero(sourceId: Long, today: LocalDate): List<BalanceEntryInput> {
+        val hasEntries = entriesByAccount.keys.any { it.first == sourceId }
+        val firstDays = movementsByAccount
+            .filterKeys { it.first == sourceId && it !in entriesByAccount }
+            .map { (key, movements) -> key.second to movements.minOf { it.date } }
+        return if (firstDays.isEmpty() && !hasEntries) {
+            listOf(BalanceEntryInput(sourceId, today, 0, DEFAULT_CURRENCY_CODE))
+        } else {
+            firstDays.sortedBy { it.first }.map { (code, first) -> BalanceEntryInput(sourceId, first.minusDays(1), 0, code) }
+        }
+    }
 
     private fun sumBetween(movements: List<Movement>, after: LocalDate, upTo: LocalDate): Long =
         movements.filter { it.date.isAfter(after) && !it.date.isAfter(upTo) }.sumOf()
