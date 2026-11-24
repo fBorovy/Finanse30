@@ -184,8 +184,15 @@ fun TransactionsScreen(
                 onRangeChosen = viewModel::showRange,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
-            KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
-            SourceFilter(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
+            Row(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SourceFilter(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
+                KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
+            }
             val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
             val showsIncomes = state.kinds.shows(EntryKind.INCOME)
             if (showsExpenses || showsIncomes) {
@@ -321,10 +328,7 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
     // Chips take the width of their labels and scroll if a narrow phone can't fit them.
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth(),
     ) {
         listOf(
             EntryKind.EXPENSE to R.string.totals_expenses,
@@ -346,7 +350,7 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
 private fun SourceFilter(sources: List<Source>, selectedId: Long?, onChoose: (Long?) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
     val selected = sources.firstOrNull { it.id == selectedId }
-    Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+    Box {
         FilterChip(
             selected = selected != null,
             onClick = { isOpen = true },
