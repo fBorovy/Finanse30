@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -65,7 +66,7 @@ class AccountViewModel @Inject constructor(
     private val sourceRepository: SourceRepository,
     private val balanceRepository: BalanceRepository,
     currencyRepository: CurrencyRepository,
-    observeBalances: ObserveSourceBalancesUseCase,
+    private val observeBalances: ObserveSourceBalancesUseCase,
     private val renameSource: RenameSourceUseCase,
 ) : ViewModel() {
 
@@ -159,6 +160,15 @@ class AccountViewModel @Inject constructor(
 
     fun dismissEntry() {
         entryDialog.value = null
+    }
+
+    /** Starts the balance at 0 before the account's first entry, so it's counted from its entries. */
+    fun startAtZero() {
+        viewModelScope.launch {
+            observeBalances().first().openingAtZero(sourceId, LocalDate.now()).forEach {
+                balanceRepository.saveBalanceEntry(null, it)
+            }
+        }
     }
 
     fun editName() {

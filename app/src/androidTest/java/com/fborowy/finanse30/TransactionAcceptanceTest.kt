@@ -360,6 +360,35 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun anAccountStartedAtZeroCountsItsBalanceFromItsEntries() {
+        val account = named("ING inwestycje")
+        val title = named("Wpłata")
+        addSource(account)
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
+        enterText(R.string.field_title_optional, title)
+        enterText(R.string.field_amount, "250")
+        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        waitUntilExists(hasText(account))
+        composeRule.onNodeWithText(account).performClick()
+        tapSave()
+        waitUntilExists(hasText(title))
+
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account))
+        composeRule.onNodeWithText(account).performClick()
+        waitUntilExists(hasText(string(R.string.balance_missing)))
+        composeRule.onNodeWithText(string(R.string.balance_start_at_zero)).performClick()
+        waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, "250,00", "zł")))
+        composeRule.onNodeWithText(string(R.string.balance_start_at_zero)).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+        waitUntilExists(hasText(title))
+        deleteTransaction(title)
+    }
+
+    @Test
     fun kindChipsNarrowTheListAndTheTotals() {
         val expense = named("Kino")
         val income = named("Premia")

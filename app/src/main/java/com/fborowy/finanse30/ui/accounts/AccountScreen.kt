@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FloatingActionButton
@@ -106,7 +107,7 @@ fun AccountScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "balance") { BalanceCard(state.balances) }
+            item(key = "balance") { BalanceCard(state.balances, onStartAtZero = viewModel::startAtZero) }
             item(key = "investment") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -146,21 +147,26 @@ fun AccountScreen(
 }
 
 @Composable
-private fun BalanceCard(balances: List<CurrencyAmount>) {
+private fun BalanceCard(balances: List<CurrencyAmount>, onStartAtZero: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp).semantics(mergeDescendants = true) {},
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(stringResource(R.string.balance_today), style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(stringResource(R.string.balance_today), style = MaterialTheme.typography.titleMedium)
+                if (balances.isEmpty()) {
+                    Text(stringResource(R.string.balance_missing), style = MaterialTheme.typography.headlineSmall)
+                    Text(stringResource(R.string.balance_missing_hint), style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text(amountsText(balances), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
             if (balances.isEmpty()) {
-                Text(stringResource(R.string.balance_missing), style = MaterialTheme.typography.headlineSmall)
-                Text(stringResource(R.string.balance_missing_hint), style = MaterialTheme.typography.bodyMedium)
-            } else {
-                Text(amountsText(balances), style = MaterialTheme.typography.headlineSmall)
+                Button(onClick = onStartAtZero) { Text(stringResource(R.string.balance_start_at_zero)) }
             }
         }
     }

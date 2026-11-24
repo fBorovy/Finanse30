@@ -225,7 +225,8 @@
     <string name="account_is_investment">Konto inwestycyjne</string>
     <string name="balance_today">Stan konta dziś</string>
     <string name="balance_missing">Podaj stan konta</string>
-    <string name="balance_missing_hint">Wpisz stan konta, np. z aplikacji banku. Dalej aplikacja policzy go sama z wpisów.</string>
+    <string name="balance_missing_hint">Wpisz stan konta, np. z aplikacji banku, albo zacznij od zera, jeśli przed pierwszym wpisem konto było puste. Dalej aplikacja policzy go sama z wpisów.</string>
+    <string name="balance_start_at_zero">Konto zaczynało od zera</string>
     <string name="balance_history">Historia stanu konta</string>
     <string name="balance_history_empty">Brak wpisanych stanów konta.</string>
     <string name="balance_add">Dodaj stan konta</string>
