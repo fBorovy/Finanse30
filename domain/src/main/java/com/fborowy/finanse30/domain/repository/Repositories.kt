@@ -6,6 +6,7 @@ import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.PayeeRule
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -109,6 +110,17 @@ interface TransactionRepository {
     suspend fun updateTransaction(id: Long, input: TransactionInput)
 
     suspend fun deleteTransaction(id: Long)
+}
+
+/** Which incomes pay back which expenses. */
+interface RefundRepository {
+    /** The links whose income or expense is dated within [range], so a payback from another month is included. */
+    fun observeLinks(range: DateRange): Flow<List<RefundLink>>
+
+    suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink>
+
+    /** Replaces what the income with [incomeId] pays back with [links], which all belong to it. */
+    suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>)
 }
 
 interface TransferRepository {

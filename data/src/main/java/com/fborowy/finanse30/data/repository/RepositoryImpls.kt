@@ -14,6 +14,8 @@ import com.fborowy.finanse30.data.local.ImportProfileDao
 import com.fborowy.finanse30.data.local.ImportProfileEntity
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.PayeeRuleEntity
+import com.fborowy.finanse30.data.local.RefundLinkDao
+import com.fborowy.finanse30.data.local.RefundLinkEntity
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.SourceEntity
 import com.fborowy.finanse30.data.local.TransactionDao
@@ -32,6 +34,7 @@ import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -47,6 +50,7 @@ import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
+import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -489,3 +493,26 @@ private fun TableProfile.toEntity(header: String) = ImportProfileEntity(
     payeeColumn = payeeWhenOut.firstOrNull(),
     descriptionColumn = description.firstOrNull(),
 )
+
+internal class RefundRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
+    private val dao: RefundLinkDao,
+) : RefundRepository {
+
+    override fun observeLinks(range: DateRange): Flow<List<RefundLink>> =
+        dao.observeTouchingDays(range.from.toEpochDay(), range.to.toEpochDay())
+            .map { rows -> rows.map(RefundLinkEntity::toDomain) }
+
+    override suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink> =
+        dao.getByIncome(incomeId).map(RefundLinkEntity::toDomain)
+
+    override suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>) {
+        require(links.all { it.incomeId == incomeId }) { "Links of another income: $links" }
+        database.withTransaction {
+            dao.deleteByIncome(incomeId)
+            dao.insertAll(links.map { RefundLinkEntity(it.incomeId, it.expenseId, it.amountMinor) })
+        }
+    }
+}
+
+private fun RefundLinkEntity.toDomain() = RefundLink(incomeId, expenseId, amountMinor)

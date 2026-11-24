@@ -35,6 +35,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun payeeRuleDao(): PayeeRuleDao
     abstract fun importProfileDao(): ImportProfileDao
     abstract fun balanceEntryDao(): BalanceEntryDao
+    abstract fun refundLinkDao(): RefundLinkDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */

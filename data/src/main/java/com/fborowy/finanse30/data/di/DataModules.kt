@@ -19,6 +19,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import com.fborowy.finanse30.data.local.MIGRATION_9_10
 import com.fborowy.finanse30.data.local.MIGRATION_10_11
 import com.fborowy.finanse30.data.local.PayeeRuleDao
+import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.local.SourceDao
 import com.fborowy.finanse30.data.local.TransactionDao
@@ -28,6 +29,7 @@ import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
+import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
@@ -36,6 +38,7 @@ import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
+import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -96,6 +99,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideBalanceEntryDao(database: FinanseDatabase): BalanceEntryDao = database.balanceEntryDao()
+
+    @Provides
+    fun provideRefundLinkDao(database: FinanseDatabase): RefundLinkDao = database.refundLinkDao()
 }
 
 @Module
@@ -125,4 +131,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindBalanceRepository(impl: BalanceRepositoryImpl): BalanceRepository
+
+    @Binds
+    abstract fun bindRefundRepository(impl: RefundRepositoryImpl): RefundRepository
 }

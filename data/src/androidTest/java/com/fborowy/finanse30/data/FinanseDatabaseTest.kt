@@ -12,6 +12,7 @@ import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
+import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
@@ -24,6 +25,7 @@ import com.fborowy.finanse30.domain.model.ImportedTransaction
 import com.fborowy.finanse30.domain.model.ImportedTransfer
 import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
@@ -54,6 +56,7 @@ class FinanseDatabaseTest {
     private lateinit var transfers: TransferRepositoryImpl
     private lateinit var imports: ImportRepositoryImpl
     private lateinit var balances: BalanceRepositoryImpl
+    private lateinit var refunds: RefundRepositoryImpl
 
     @Before
     fun setUp() {
@@ -80,6 +83,7 @@ class FinanseDatabaseTest {
         groups = GroupRepositoryImpl(database, database.groupDao(), database.transactionDao())
         transfers = TransferRepositoryImpl(database.transferDao())
         balances = BalanceRepositoryImpl(database, database.balanceEntryDao())
+        refunds = RefundRepositoryImpl(database, database.refundLinkDao())
         imports = ImportRepositoryImpl(
             database,
             database.transactionDao(),
@@ -886,6 +890,37 @@ class FinanseDatabaseTest {
         listOf("A", "B", "C").forEach {
             transactions.addTransaction(TransactionInput(it, 100, "PLN", date, source.id, expense.id, null))
         }
+    }
+
+    @Test
+    fun refundLinksReachBothMonthsAndGoWithEitherTransaction() = runBlocking {
+        val source = sources.observeSources().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        transactions.addTransaction(TransactionInput("Prezent", 20000, "PLN", LocalDate.of(2026, 11, 20), source.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Od mamy", 25000, "PLN", LocalDate.of(2026, 12, 2), source.id, income.id, null))
+        val (fromMum, present) = allTransactions()
+        val link = RefundLink(fromMum.id, present.id, 20000)
+
+        refunds.setLinksOfIncome(fromMum.id, listOf(link))
+
+        // Each month gets the link, so the expense and the income can each be counted net.
+        assertEquals(listOf(link), refunds.observeLinks(DateRange.month(YearMonth.of(2026, 11))).first())
+        assertEquals(listOf(link), refunds.observeLinks(DateRange.month(YearMonth.of(2026, 12))).first())
+        assertEquals(emptyList<RefundLink>(), refunds.observeLinks(DateRange.month(YearMonth.of(2026, 10))).first())
+
+        // Setting links again replaces them.
+        refunds.setLinksOfIncome(fromMum.id, listOf(link.copy(amountMinor = 15000)))
+        assertEquals(listOf(link.copy(amountMinor = 15000)), refunds.getLinksOfIncome(fromMum.id))
+
+        // Editing a transaction keeps its links; deleting one drops them.
+        transactions.updateTransaction(
+            present.id,
+            TransactionInput("Prezent dla mamy", 20000, "PLN", present.date, source.id, expense.id, null),
+        )
+        assertEquals(1, refunds.getLinksOfIncome(fromMum.id).size)
+        transactions.deleteTransaction(present.id)
+        assertEquals(emptyList<RefundLink>(), refunds.getLinksOfIncome(fromMum.id))
     }
 
     private suspend fun allTransactions() = transactions.observeTransactions(

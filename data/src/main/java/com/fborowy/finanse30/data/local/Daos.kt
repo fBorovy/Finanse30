@@ -366,3 +366,26 @@ internal interface BalanceEntryDao {
     @Insert
     suspend fun insertAll(entries: List<BalanceEntryEntity>)
 }
+
+@Dao
+internal interface RefundLinkDao {
+    @Query(
+        """
+        SELECT l.* FROM refund_links l
+        JOIN transactions i ON i.id = l.incomeId
+        JOIN transactions e ON e.id = l.expenseId
+        WHERE i.epochDay BETWEEN :fromEpochDay AND :toEpochDay
+            OR e.epochDay BETWEEN :fromEpochDay AND :toEpochDay
+        """,
+    )
+    fun observeTouchingDays(fromEpochDay: Long, toEpochDay: Long): Flow<List<RefundLinkEntity>>
+
+    @Query("SELECT * FROM refund_links WHERE incomeId = :incomeId")
+    suspend fun getByIncome(incomeId: Long): List<RefundLinkEntity>
+
+    @Query("DELETE FROM refund_links WHERE incomeId = :incomeId")
+    suspend fun deleteByIncome(incomeId: Long)
+
+    @Insert
+    suspend fun insertAll(links: List<RefundLinkEntity>)
+}
