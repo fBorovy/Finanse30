@@ -1,21 +1,29 @@
 package com.fborowy.finanse30.ui.transactionform
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -26,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -35,6 +44,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionGroup
+import com.fborowy.finanse30.domain.money.RefundProblem
+import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransferResult
 import com.fborowy.finanse30.ui.components.BackTopBar
@@ -42,6 +53,8 @@ import com.fborowy.finanse30.ui.components.DateField
 import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.SegmentedSelector
+import com.fborowy.finanse30.ui.components.currencyLabel
+import com.fborowy.finanse30.ui.components.toDisplayText
 
 @Composable
 fun TransactionFormScreen(
@@ -65,6 +78,16 @@ fun TransactionFormScreen(
                 viewModel.delete()
             },
             onDismiss = { isConfirmingDelete = false },
+        )
+    }
+
+    if (state.isChoosingRefund) {
+        RefundPicker(
+            candidates = state.refundCandidates,
+            search = viewModel.refundSearch,
+            onSearchChange = viewModel::onRefundSearchChange,
+            onChoose = viewModel::addRefund,
+            onDismiss = viewModel::cancelChoosingRefund,
         )
     }
 
@@ -201,6 +224,8 @@ fun TransactionFormScreen(
                     onNewGroup = { viewModel.startNewItem(NewItem.GROUP) },
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                if (state.kind == FormKind.INCOME) RefundSection(state, viewModel)
             }
 
             val message = if (isTransfer) transferErrorMessage(state.transferError) else errorMessage(state.error)
@@ -257,6 +282,137 @@ private fun TransferFields(state: TransactionFormUiState, viewModel: Transaction
             modifier = Modifier.fillMaxWidth(),
         )
     }
+}
+
+/**
+ * The expenses this income pays back, each with its amount. What it pays back lowers those
+ * expenses and doesn't count as income.
+ */
+@Composable
+private fun RefundSection(state: TransactionFormUiState, viewModel: TransactionFormViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.refund_section_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.refund_section_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        state.refunds.forEach { target ->
+            val expense = target.expense
+            val problem = state.refundProblems.byExpenseId[expense.id]
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(expense.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        stringResource(
+                            R.string.refund_left,
+                            formatAmount(target.leftMinor),
+                            formatAmount(expense.amountMinor),
+                            currencyLabel(expense.currencyCode),
+                            expense.date.toDisplayText(),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = viewModel.refundAmounts[expense.id].orEmpty(),
+                        onValueChange = { viewModel.onRefundAmountChange(expense.id, it) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.refund_amount)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = problem != null,
+                        supportingText = problem?.let { { Text(refundProblemText(it, target)) } },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                IconButton(onClick = { viewModel.removeRefund(expense.id) }) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.refund_remove, expense.title))
+                }
+            }
+        }
+        if (state.refundProblems.moreThanIncome) {
+            Text(
+                stringResource(R.string.error_refunds_more_than_income),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        OutlinedButton(onClick = viewModel::startChoosingRefund) {
+            Text(stringResource(R.string.refund_add))
+        }
+    }
+}
+
+@Composable
+private fun refundProblemText(problem: RefundProblem, target: RefundTarget): String = when (problem) {
+    RefundProblem.INVALID_AMOUNT -> stringResource(R.string.error_invalid_amount)
+    RefundProblem.OTHER_CURRENCY -> stringResource(R.string.error_refund_other_currency, target.expense.currencyCode)
+    RefundProblem.MORE_THAN_LEFT -> stringResource(
+        R.string.error_refund_more_than_left,
+        formatAmount(target.leftMinor),
+        currencyLabel(target.expense.currencyCode),
+    )
+}
+
+/** Expenses with something left to pay back, newest first, narrowed by a search of their titles. */
+@Composable
+private fun RefundPicker(
+    candidates: List<RefundTarget>,
+    search: String,
+    onSearchChange: (String) -> Unit,
+    onChoose: (RefundTarget) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val query = search.trim()
+    val shown = if (query.isEmpty()) {
+        candidates
+    } else {
+        candidates.filter { it.expense.title.contains(query, ignoreCase = true) }
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.refund_choose_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = onSearchChange,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.refund_search)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (shown.isEmpty()) {
+                    Text(stringResource(R.string.refund_none_to_choose))
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        items(shown, key = { it.expense.id }) { target ->
+                            ListItem(
+                                modifier = Modifier.clickable { onChoose(target) },
+                                headlineContent = { Text(target.expense.title) },
+                                supportingContent = {
+                                    Text(
+                                        stringResource(
+                                            R.string.refund_left,
+                                            formatAmount(target.leftMinor),
+                                            formatAmount(target.expense.amountMinor),
+                                            currencyLabel(target.expense.currencyCode),
+                                            target.expense.date.toDisplayText(),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.action_cancel))
+            }
+        },
+    )
 }
 
 /** What the group field offers: no group, an existing group, or making a new one. */

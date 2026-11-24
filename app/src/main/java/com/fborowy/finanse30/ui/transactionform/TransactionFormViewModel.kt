@@ -1,19 +1,28 @@
 package com.fborowy.finanse30.ui.transactionform
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Category
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.RefundDraft
+import com.fborowy.finanse30.domain.money.RefundProblems
+import com.fborowy.finanse30.domain.money.Refunds
+import com.fborowy.finanse30.domain.money.checkRefunds
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.domain.money.parseAmount
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
+import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -21,6 +30,7 @@ import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
+import com.fborowy.finanse30.domain.usecase.RefundInput
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionUseCase
 import com.fborowy.finanse30.domain.usecase.SaveTransferResult
@@ -58,6 +68,9 @@ enum class FormKind(val transactionType: TransactionType?) {
 /** A dropdown on the form whose last item adds a new entry to its list. */
 enum class NewItem { GROUP, CATEGORY, SOURCE, TO_SOURCE }
 
+/** An expense with what's left to pay back of it, not counting the income being edited. */
+data class RefundTarget(val expense: Transaction, val leftMinor: Long)
+
 data class TransactionFormUiState(
     val isEditing: Boolean = false,
     val isLoading: Boolean = false,
@@ -80,6 +93,13 @@ data class TransactionFormUiState(
     val error: SaveTransactionResult? = null,
     val transferError: SaveTransferResult? = null,
     val isFinished: Boolean = false,
+    /** The expenses an income pays back, in the order they were added. */
+    val refunds: List<RefundTarget> = emptyList(),
+    /** Set after a save failed because of the paybacks. */
+    val refundProblems: RefundProblems = RefundProblems.NONE,
+    val isChoosingRefund: Boolean = false,
+    /** Expenses in the income's currency with something left to pay back, newest first. */
+    val refundCandidates: List<RefundTarget> = emptyList(),
 ) {
     /** An entry can't change between a transaction and a transfer once it exists. */
     val isKindLocked: Boolean get() = isEditing
@@ -96,6 +116,7 @@ class TransactionFormViewModel @Inject constructor(
     currencyRepository: CurrencyRepository,
     private val transactionRepository: TransactionRepository,
     private val transferRepository: TransferRepository,
+    private val refundRepository: RefundRepository,
     groupRepository: GroupRepository,
     private val saveTransaction: SaveTransactionUseCase,
     private val saveTransfer: SaveTransferUseCase,
@@ -122,6 +143,9 @@ class TransactionFormViewModel @Inject constructor(
         val transferError: SaveTransferResult? = null,
         val isBusy: Boolean = false,
         val isFinished: Boolean = false,
+        val refundExpenseIds: List<Long> = emptyList(),
+        val refundProblems: RefundProblems = RefundProblems.NONE,
+        val isChoosingRefund: Boolean = false,
     )
 
     private val transactionId: Long? = savedStateHandle[TRANSACTION_ID_ARG]
@@ -142,7 +166,19 @@ class TransactionFormViewModel @Inject constructor(
     var newItemName by mutableStateOf("")
         private set
 
+    /** The amount typed for each expense the income pays back. */
+    val refundAmounts = mutableStateMapOf<Long, String>()
+
+    var refundSearch by mutableStateOf("")
+        private set
+
     private val groups = groupRepository.observeGroups()
+
+    /** Links of other incomes; this one's links are what the form holds. Read once, as only this form changes them. */
+    private val otherLinks = MutableStateFlow<List<RefundLink>>(emptyList())
+
+    private val expenses = transactionRepository.observeAllTransactions()
+        .map { all -> all.filter { it.type == TransactionType.EXPENSE } }
 
     private val categories = form
         .map { it.kind.transactionType }
@@ -182,6 +218,22 @@ class TransactionFormViewModel @Inject constructor(
             error = form.error,
             transferError = form.transferError,
             isFinished = form.isFinished,
+            refundProblems = form.refundProblems,
+            isChoosingRefund = form.isChoosingRefund,
+        )
+    }.combine(combine(form, expenses, otherLinks, ::Triple)) { state, (form, expenses, links) ->
+        if (form.kind != FormKind.INCOME) return@combine state
+        val paidBack = Refunds(links)
+        val targets = expenses.associate { it.id to RefundTarget(it, it.amountMinor - paidBack.paidBackOf(it.id)) }
+        state.copy(
+            refunds = form.refundExpenseIds.mapNotNull(targets::get),
+            refundCandidates = targets.values
+                .filter {
+                    it.expense.currencyCode == state.selectedCurrency &&
+                        it.leftMinor > 0 &&
+                        it.expense.id !in form.refundExpenseIds
+                }
+                .sortedWith(compareByDescending<RefundTarget> { it.expense.date }.thenByDescending { it.expense.id }),
         )
     }.stateIn(
         viewModelScope,
@@ -190,6 +242,9 @@ class TransactionFormViewModel @Inject constructor(
     )
 
     init {
+        viewModelScope.launch {
+            otherLinks.value = refundRepository.getAllLinks().filter { it.incomeId != transactionId }
+        }
         when {
             transactionId != null -> viewModelScope.launch { loadTransaction(transactionId) }
             transferId != null -> viewModelScope.launch { loadTransfer(transferId) }
@@ -204,6 +259,8 @@ class TransactionFormViewModel @Inject constructor(
         }
         title = transaction.title
         amount = formatAmount(transaction.amountMinor)
+        val links = refundRepository.getLinksOfIncome(id)
+        links.forEach { refundAmounts[it.expenseId] = formatAmount(it.amountMinor) }
         form.update {
             it.copy(
                 isLoading = false,
@@ -213,6 +270,7 @@ class TransactionFormViewModel @Inject constructor(
                 sourceId = transaction.sourceId,
                 categoryId = transaction.categoryId,
                 groupId = transaction.groupId,
+                refundExpenseIds = links.map(RefundLink::expenseId),
             )
         }
     }
@@ -267,7 +325,9 @@ class TransactionFormViewModel @Inject constructor(
     }
 
     fun onCurrencyChange(currencyCode: String) {
-        form.update { it.copy(currencyCode = currencyCode, error = null, transferError = null) }
+        form.update {
+            it.copy(currencyCode = currencyCode, error = null, transferError = null, refundProblems = RefundProblems.NONE)
+        }
     }
 
     fun onReceivedCurrencyChange(currencyCode: String) {
@@ -289,6 +349,45 @@ class TransactionFormViewModel @Inject constructor(
     /** [group] is null for no group. */
     fun onGroupChange(group: TransactionGroup?) {
         form.update { it.copy(groupId = group?.id) }
+    }
+
+    fun startChoosingRefund() {
+        refundSearch = ""
+        form.update { it.copy(isChoosingRefund = true) }
+    }
+
+    fun cancelChoosingRefund() = form.update { it.copy(isChoosingRefund = false) }
+
+    fun onRefundSearchChange(value: String) {
+        refundSearch = value
+    }
+
+    /** Adds [target] to what the income pays back, for as much as is left of both. */
+    fun addRefund(target: RefundTarget) {
+        val income = parseAmount(amount)
+        val alreadyLinked = form.value.refundExpenseIds.sumOf { parseAmount(refundAmounts[it].orEmpty()) ?: 0 }
+        val incomeLeft = income?.let { it - alreadyLinked }?.takeIf { it > 0 }
+        refundAmounts[target.expense.id] = formatAmount(minOf(target.leftMinor, incomeLeft ?: target.leftMinor))
+        form.update {
+            it.copy(
+                refundExpenseIds = it.refundExpenseIds + target.expense.id,
+                isChoosingRefund = false,
+                error = null,
+                refundProblems = RefundProblems.NONE,
+            )
+        }
+    }
+
+    fun onRefundAmountChange(expenseId: Long, value: String) {
+        refundAmounts[expenseId] = value
+        clearErrors()
+    }
+
+    fun removeRefund(expenseId: Long) {
+        refundAmounts.remove(expenseId)
+        form.update {
+            it.copy(refundExpenseIds = it.refundExpenseIds - expenseId, error = null, refundProblems = RefundProblems.NONE)
+        }
     }
 
     /** Asks for the name of a new item for [item]'s dropdown. */
@@ -370,9 +469,24 @@ class TransactionFormViewModel @Inject constructor(
                     category = state.selectedCategory,
                     date = form.value.date,
                     groupId = form.value.groupId,
+                    refunds = if (state.kind == FormKind.INCOME) {
+                        state.refunds.map { RefundInput(it.expense.id, refundAmounts[it.expense.id].orEmpty()) }
+                    } else {
+                        emptyList()
+                    },
                 )
+                val problems = if (result == SaveTransactionResult.INVALID_REFUNDS) {
+                    checkRefunds(
+                        incomeAmountMinor = parseAmount(amount),
+                        incomeCurrencyCode = state.selectedCurrency,
+                        drafts = state.refunds.map { RefundDraft(it.expense, parseAmount(refundAmounts[it.expense.id].orEmpty())) },
+                        otherLinks = otherLinks.value,
+                    )
+                } else {
+                    RefundProblems.NONE
+                }
                 finishWork(saved = result == SaveTransactionResult.SAVED) {
-                    it.copy(error = result.takeUnless { r -> r == SaveTransactionResult.SAVED })
+                    it.copy(error = result.takeUnless { r -> r == SaveTransactionResult.SAVED }, refundProblems = problems)
                 }
             }
         }
@@ -388,7 +502,8 @@ class TransactionFormViewModel @Inject constructor(
         }
     }
 
-    private fun clearErrors() = form.update { it.copy(error = null, transferError = null) }
+    private fun clearErrors() =
+        form.update { it.copy(error = null, transferError = null, refundProblems = RefundProblems.NONE) }
 
     /** Returns false if the form can't accept work now, which stops a double tap saving twice. */
     private fun startWork(): Boolean {

@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -450,6 +451,42 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(inCash))
         deleteTransaction(onAccount)
         deleteTransaction(inCash)
+    }
+
+    @Test
+    fun anIncomePayingBackAnExpenseCountsOnlyItsRestAsIncome() {
+        val present = named("Prezent dla mamy")
+        val fromMum = named("Od mamy")
+        addExpense(present, "200")
+        waitUntilExists(hasText(present))
+
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_income)).performClick()
+        enterText(R.string.field_title, fromMum)
+        enterText(R.string.field_amount, "250")
+        chooseCategory(SALARY)
+        composeRule.onNodeWithText(string(R.string.refund_add)).performScrollTo().performClick()
+        val inPicker = hasText(present) and hasAnyAncestor(isDialog())
+        waitUntilExists(inPicker)
+        composeRule.onNode(inPicker).performClick()
+        // The amount starts at what's left of both: all 200 zł of the present.
+        waitUntilExists(hasSetTextAction() and hasText("200,00"))
+        tapSave()
+
+        waitUntilExists(hasText(string(R.string.refund_paid_back, "200,00", "zł")))
+        waitUntilExists(hasText(string(R.string.refund_used, "200,00", "zł")))
+        assertTrue(totalsText().contains("50,00"))
+
+        // Paying back more than the present cost is refused.
+        composeRule.onNodeWithText(fromMum).performClick()
+        waitUntilExists(hasSetTextAction() and hasText("200,00"))
+        composeRule.onNode(hasSetTextAction() and hasText("200,00")).performScrollTo().performTextReplacement("300")
+        tapSave()
+        waitUntilExists(hasText(string(R.string.error_refund_more_than_left, "200,00", "zł")))
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        deleteTransaction(fromMum)
+        deleteTransaction(present)
     }
 
     /** A chip is the only clickable node with its label. */
