@@ -105,7 +105,8 @@ interface TransactionRepository {
     /** Returns null if the transaction no longer exists. */
     suspend fun getTransaction(id: Long): Transaction?
 
-    suspend fun addTransaction(input: TransactionInput)
+    /** Returns the new transaction's id. */
+    suspend fun addTransaction(input: TransactionInput): Long
 
     suspend fun updateTransaction(id: Long, input: TransactionInput)
 
@@ -116,6 +117,8 @@ interface TransactionRepository {
 interface RefundRepository {
     /** The links whose income or expense is dated within [range], so a payback from another month is included. */
     fun observeLinks(range: DateRange): Flow<List<RefundLink>>
+
+    suspend fun getAllLinks(): List<RefundLink>
 
     suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink>
 

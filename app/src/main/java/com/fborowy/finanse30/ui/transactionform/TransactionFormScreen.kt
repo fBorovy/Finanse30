@@ -325,6 +325,9 @@ private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
     SaveTransactionResult.MISSING_CURRENCY -> R.string.error_missing_currency
     SaveTransactionResult.MISSING_SOURCE -> R.string.error_missing_source
     SaveTransactionResult.MISSING_CATEGORY -> R.string.error_missing_category
+    SaveTransactionResult.INVALID_REFUNDS -> R.string.error_refunds_invalid
+    SaveTransactionResult.AMOUNT_BELOW_PAID_BACK -> R.string.error_amount_below_paid_back
+    SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED -> R.string.error_paid_back_expense_changed
     SaveTransactionResult.SAVED, null -> null
 }
 

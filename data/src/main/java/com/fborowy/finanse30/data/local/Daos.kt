@@ -146,7 +146,7 @@ internal interface TransactionDao {
     suspend fun getById(id: Long): TransactionRow?
 
     @Insert
-    suspend fun insert(transaction: TransactionEntity)
+    suspend fun insert(transaction: TransactionEntity): Long
 
     @Insert
     suspend fun insertAll(transactions: List<TransactionEntity>)
@@ -379,6 +379,9 @@ internal interface RefundLinkDao {
         """,
     )
     fun observeTouchingDays(fromEpochDay: Long, toEpochDay: Long): Flow<List<RefundLinkEntity>>
+
+    @Query("SELECT * FROM refund_links")
+    suspend fun getAll(): List<RefundLinkEntity>
 
     @Query("SELECT * FROM refund_links WHERE incomeId = :incomeId")
     suspend fun getByIncome(incomeId: Long): List<RefundLinkEntity>

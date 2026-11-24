@@ -132,6 +132,9 @@
     <string name="error_missing_currency">Wybierz walutę</string>
     <string name="error_missing_source">Wybierz konto</string>
     <string name="error_missing_category">Wybierz kategorię</string>
+    <string name="error_refunds_invalid">Popraw kwoty zwrotów</string>
+    <string name="error_amount_below_paid_back">Zwrócono już więcej z tego wydatku. Najpierw zmniejsz zwroty w przychodach.</string>
+    <string name="error_paid_back_expense_changed">Ten wydatek ma zwroty, więc nie można zmienić jego waluty ani zrobić z niego przychodu.</string>
     <string name="error_missing_from_source">Wybierz, skąd idą pieniądze</string>
     <string name="error_missing_to_source">Wybierz, dokąd idą pieniądze</string>
     <string name="error_same_source">Wybierz dwa różne konta</string>

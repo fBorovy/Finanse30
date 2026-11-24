@@ -2,6 +2,7 @@ package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -9,6 +10,7 @@ import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
+import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
@@ -66,13 +68,21 @@ class AddUseCasesTest {
         override fun observeTransactions(range: DateRange): Flow<List<Transaction>> = emptyFlow()
         override fun observeAllTransactions(): Flow<List<Transaction>> = emptyFlow()
         override suspend fun getTransaction(id: Long): Transaction? = null
-        override suspend fun addTransaction(input: TransactionInput) {
+        override suspend fun addTransaction(input: TransactionInput): Long {
             added.add(input)
+            return added.size.toLong()
         }
         override suspend fun updateTransaction(id: Long, input: TransactionInput) {
             updated.add(id to input)
         }
         override suspend fun deleteTransaction(id: Long) = Unit
+    }
+
+    private class NoRefunds : RefundRepository {
+        override fun observeLinks(range: DateRange): Flow<List<RefundLink>> = emptyFlow()
+        override suspend fun getAllLinks(): List<RefundLink> = emptyList()
+        override suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink> = emptyList()
+        override suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>) = Unit
     }
 
     private val source = Source(id = 1, name = "Gotówka", isInvestment = false)
@@ -131,7 +141,7 @@ class AddUseCasesTest {
     @Test
     fun `saving without an id adds a transaction with a trimmed title`() = runBlocking {
         val repository = FakeTransactions()
-        val result = SaveTransactionUseCase(repository)(
+        val result = SaveTransactionUseCase(repository, NoRefunds())(
             null, "  Kino ", "19,99", "EUR", source, category, date, null,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
@@ -145,7 +155,7 @@ class AddUseCasesTest {
     @Test
     fun `saving with an id updates that transaction and keeps its group`() = runBlocking {
         val repository = FakeTransactions()
-        val result = SaveTransactionUseCase(repository)(
+        val result = SaveTransactionUseCase(repository, NoRefunds())(
             7, "Czynsz", "1 234,50", "PLN", source, category, date, 3,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
@@ -159,7 +169,7 @@ class AddUseCasesTest {
     @Test
     fun `an incomplete transaction is reported and not stored`() = runBlocking {
         val repository = FakeTransactions()
-        val useCase = SaveTransactionUseCase(repository)
+        val useCase = SaveTransactionUseCase(repository, NoRefunds())
         assertEquals(
             SaveTransactionResult.MISSING_TITLE,
             useCase(null, "   ", "10", "PLN", source, category, date, null),

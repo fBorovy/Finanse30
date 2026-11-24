@@ -226,9 +226,8 @@ internal class TransactionRepositoryImpl @Inject constructor(
     override suspend fun getTransaction(id: Long): Transaction? =
         dao.getById(id)?.toDomain()
 
-    override suspend fun addTransaction(input: TransactionInput) {
+    override suspend fun addTransaction(input: TransactionInput): Long =
         dao.insert(input.toEntity())
-    }
 
     override suspend fun updateTransaction(id: Long, input: TransactionInput) {
         dao.update(input.toUpdate(id))
@@ -502,6 +501,8 @@ internal class RefundRepositoryImpl @Inject constructor(
     override fun observeLinks(range: DateRange): Flow<List<RefundLink>> =
         dao.observeTouchingDays(range.from.toEpochDay(), range.to.toEpochDay())
             .map { rows -> rows.map(RefundLinkEntity::toDomain) }
+
+    override suspend fun getAllLinks(): List<RefundLink> = dao.getAll().map(RefundLinkEntity::toDomain)
 
     override suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink> =
         dao.getByIncome(incomeId).map(RefundLinkEntity::toDomain)
