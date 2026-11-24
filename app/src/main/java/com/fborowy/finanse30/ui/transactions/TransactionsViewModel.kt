@@ -18,8 +18,10 @@ import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.TransactionTotals
+import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.summarize
 import com.fborowy.finanse30.domain.repository.GroupRepository
+import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -74,6 +76,8 @@ data class TransactionsUiState(
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
     val selection: Selection = Selection(),
     val groups: List<TransactionGroup> = emptyList(),
+    /** What was paid back of each expense, and what each income paid back. */
+    val refunds: Refunds = Refunds.NONE,
 )
 
 /** What the repositories returned for [period]. */
@@ -84,6 +88,8 @@ private data class Loaded(
     /** Balance entries dated within the period, as what they added to the calculated balance. */
     val corrections: List<BalanceCorrection>,
     val sources: List<Source>,
+    /** Links touching the period, including paybacks from other months. */
+    val refunds: Refunds,
 )
 
 /** How the user arranged the list: its order, and the kinds of entries and the source it shows. */
@@ -100,6 +106,7 @@ class TransactionsViewModel @Inject constructor(
     transferRepository: TransferRepository,
     sourceRepository: SourceRepository,
     observeBalances: ObserveSourceBalancesUseCase,
+    refundRepository: RefundRepository,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
 ) : ViewModel() {
@@ -118,13 +125,15 @@ class TransactionsViewModel @Inject constructor(
             transferRepository.observeTransfers(period.range),
             observeBalances(),
             sourceRepository.observeSources(),
-        ) { transactions, transfers, balances, sources ->
+            refundRepository.observeLinks(period.range),
+        ) { transactions, transfers, balances, sources, links ->
             Loaded(
                 period = period,
                 transactions = transactions,
                 transfers = transfers,
                 corrections = balances.corrections().filter { it.entry.date in period.range },
                 sources = sources,
+                refunds = Refunds(links),
             )
         }
     }
@@ -148,7 +157,7 @@ class TransactionsViewModel @Inject constructor(
         selection,
         groupRepository.observeGroups(),
     ) { loaded, options, expanded, selection, groups ->
-        val (period, transactions, transfers, corrections, sources) = loaded
+        val (period, transactions, transfers, corrections, sources, refunds) = loaded
         val (sort, kinds, sourceId) = options
         val sourceNames = sources.associate { it.id to it.name }
         TransactionsUiState(
@@ -158,9 +167,10 @@ class TransactionsViewModel @Inject constructor(
             kinds = kinds,
             sourceId = sourceId,
             sources = sources,
-            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds, sourceId),
+            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds, sourceId, refunds),
             expandedGroupIds = expanded,
-            totals = summarize(kinds.matching(transactions.fromSource(sourceId))),
+            totals = summarize(kinds.matching(transactions.fromSource(sourceId)), refunds),
+            refunds = refunds,
             selection = selection,
             groups = groups,
         )

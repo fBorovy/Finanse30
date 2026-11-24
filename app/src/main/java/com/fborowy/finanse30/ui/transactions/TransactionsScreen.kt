@@ -241,6 +241,7 @@ fun TransactionsScreen(
                             is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
                                 SelectableTransactionRow(
                                     transaction = row.transaction,
+                                    linkedMinor = row.transaction.amountMinor - state.refunds.countedAmount(row.transaction),
                                     selection = selection,
                                     onOpen = onOpenTransaction,
                                     onToggle = viewModel::toggleSelection,
@@ -270,6 +271,7 @@ fun TransactionsScreen(
                                     items(row.transactions, key = { "t${it.id}" }) { transaction ->
                                         SelectableTransactionRow(
                                             transaction = transaction,
+                                            linkedMinor = transaction.amountMinor - state.refunds.countedAmount(transaction),
                                             selection = selection,
                                             onOpen = onOpenTransaction,
                                             onToggle = viewModel::toggleSelection,
@@ -512,6 +514,8 @@ private fun GroupRow(
 @Composable
 private fun SelectableTransactionRow(
     transaction: Transaction,
+    /** What was paid back of an expense, or what an income paid back. */
+    linkedMinor: Long,
     selection: Selection,
     onOpen: (Long) -> Unit,
     onToggle: (Collection<Long>) -> Unit,
@@ -553,11 +557,24 @@ private fun SelectableTransactionRow(
             )
         },
         trailingContent = {
-            Text(
-                text = signedAmount(transaction.type, transaction.amountMinor, transaction.currencyCode),
-                style = MaterialTheme.typography.titleMedium,
-                color = amountColor(transaction.type),
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    text = signedAmount(transaction.type, transaction.amountMinor, transaction.currencyCode),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = amountColor(transaction.type),
+                )
+                if (linkedMinor > 0) {
+                    Text(
+                        text = stringResource(
+                            if (transaction.type == TransactionType.EXPENSE) R.string.refund_paid_back else R.string.refund_used,
+                            formatAmount(linkedMinor),
+                            currencyLabel(transaction.currencyCode),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         },
     )
 }
