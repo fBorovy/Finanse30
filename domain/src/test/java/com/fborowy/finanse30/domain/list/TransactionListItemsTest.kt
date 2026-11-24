@@ -154,6 +154,58 @@ class TransactionListItemsTest {
         assertEquals(transactions, emptySet<EntryKind>().matching(transactions))
     }
 
+    // Source 1 has every transaction above, source 2 these two and the transfer's money, source 3 the correction.
+    private val bankShopping = transaction(id = 10, day = 6, amountMinor = 700, sourceId = 2)
+    private val bankHotel = transaction(id = 11, day = 7, amountMinor = 900, group = trip, sourceId = 2)
+
+    private fun ofSource(sourceId: Long?, vararg kinds: EntryKind) = buildListItems(
+        transactions + bankShopping + bankHotel,
+        listOf(deposit),
+        TransactionSort.NEWEST,
+        listOf(correction),
+        kinds = kinds.toSet(),
+        sourceId = sourceId,
+    )
+
+    @Test
+    fun `no source picked shows every source's rows`() {
+        assertEquals(
+            listOf("group 7", "10", "4", "transfer 1", "correction 9", "1"),
+            ofSource(null).labels(),
+        )
+    }
+
+    @Test
+    fun `picking a source shows its transactions and corrections and the transfers it sent or received`() {
+        assertEquals(listOf("group 7", "10", "transfer 1"), ofSource(2).labels())
+        assertEquals(listOf("group 7", "4", "transfer 1", "1"), ofSource(1).labels())
+        assertEquals(listOf("correction 9"), ofSource(3).labels())
+    }
+
+    @Test
+    fun `a group keeps and totals only its transactions from the picked source`() {
+        val group = ofSource(2).first() as TransactionListItem.Group
+
+        assertEquals(listOf(bankHotel), group.transactions)
+        assertEquals(listOf(CurrencyAmount("PLN", 900)), group.totals.expenses)
+        assertEquals(emptyList<CurrencyAmount>(), group.totals.incomes)
+    }
+
+    @Test
+    fun `a source and kinds narrow the list together`() {
+        assertEquals(listOf("group 7", "10"), ofSource(2, EntryKind.EXPENSE).labels())
+        assertEquals(emptyList<String>(), ofSource(3, EntryKind.TRANSFER).labels())
+    }
+
+    @Test
+    fun `fromSource keeps the transactions of the picked source, or all when none is picked`() {
+        val all = transactions + bankShopping + bankHotel
+
+        assertEquals(listOf(bankShopping, bankHotel), all.fromSource(2))
+        assertEquals(emptyList<Transaction>(), all.fromSource(3))
+        assertEquals(all, all.fromSource(null))
+    }
+
     @Test
     fun `each group gets its own row`() {
         val holiday = TransactionGroup(8, "Wakacje")
@@ -199,6 +251,7 @@ class TransactionListItemsTest {
         group: TransactionGroup? = null,
         type: TransactionType = TransactionType.EXPENSE,
         currencyCode: String = "PLN",
+        sourceId: Long = 1,
     ) = Transaction(
         id = id,
         title = "T$id",
@@ -206,7 +259,7 @@ class TransactionListItemsTest {
         amountMinor = amountMinor,
         currencyCode = currencyCode,
         date = LocalDate.of(2026, 11, day),
-        sourceId = 1,
+        sourceId = sourceId,
         sourceName = "Gotówka",
         categoryId = 1,
         categoryName = "Rozrywka",

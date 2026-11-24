@@ -51,6 +51,9 @@ sealed interface TransactionListItem {
  *
  * Only entries of [kinds] get rows, or all of them when it's empty. A group keeps only its
  * transactions of those kinds, totals only them, and has no row when none are left.
+ *
+ * With a [sourceId], only that source's entries get rows: its transactions and corrections, and
+ * transfers sent from or received into it. Groups are narrowed to it the same way as to [kinds].
  */
 fun buildListItems(
     transactions: List<Transaction>,
@@ -59,8 +62,9 @@ fun buildListItems(
     corrections: List<BalanceCorrection> = emptyList(),
     sourceNames: Map<Long, String> = emptyMap(),
     kinds: Set<EntryKind> = emptySet(),
+    sourceId: Long? = null,
 ): List<TransactionListItem> {
-    val (grouped, ungrouped) = kinds.matching(transactions).partition { it.groupId != null }
+    val (grouped, ungrouped) = kinds.matching(transactions.fromSource(sourceId)).partition { it.groupId != null }
     val groups = grouped
         .groupBy { it.groupId!! }
         .map { (groupId, members) ->
@@ -71,9 +75,17 @@ fun buildListItems(
                 totals = summarize(sorted),
             )
         }
-    val transferRows = if (kinds.shows(EntryKind.TRANSFER)) transfers.map(TransactionListItem::Transfer) else emptyList()
+    val transferRows = if (kinds.shows(EntryKind.TRANSFER)) {
+        transfers
+            .filter { sourceId == null || it.fromSourceId == sourceId || it.toSourceId == sourceId }
+            .map(TransactionListItem::Transfer)
+    } else {
+        emptyList()
+    }
     val correctionRows = if (kinds.shows(EntryKind.CORRECTION)) {
-        corrections.map { TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty()) }
+        corrections
+            .filter { sourceId == null || it.entry.sourceId == sourceId }
+            .map { TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty()) }
     } else {
         emptyList()
     }
