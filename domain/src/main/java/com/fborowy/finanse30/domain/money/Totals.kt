@@ -15,13 +15,16 @@ data class TransactionTotals(
     val incomes: List<CurrencyAmount>,
 )
 
-/** Throws [ArithmeticException] rather than returning a wrong total if a sum overflows. */
-fun summarize(transactions: List<Transaction>): TransactionTotals = TransactionTotals(
-    expenses = sumByCurrency(transactions.filter { it.type == TransactionType.EXPENSE }.map { it.amount() }),
-    incomes = sumByCurrency(transactions.filter { it.type == TransactionType.INCOME }.map { it.amount() }),
-)
-
-private fun Transaction.amount() = CurrencyAmount(currencyCode, amountMinor)
+/**
+ * Counts each transaction as [refunds] say: expenses less what was paid back, and incomes less what
+ * they paid back. Throws [ArithmeticException] rather than returning a wrong total if a sum overflows.
+ */
+fun summarize(transactions: List<Transaction>, refunds: Refunds = Refunds.NONE): TransactionTotals {
+    fun sumOf(type: TransactionType) = sumByCurrency(
+        transactions.filter { it.type == type }.map { CurrencyAmount(it.currencyCode, refunds.countedAmount(it)) },
+    )
+    return TransactionTotals(expenses = sumOf(TransactionType.EXPENSE), incomes = sumOf(TransactionType.INCOME))
+}
 
 /**
  * One sum per currency that appears in [amounts], even if it sums to zero, with the default

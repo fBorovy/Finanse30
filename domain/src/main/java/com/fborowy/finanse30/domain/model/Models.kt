@@ -84,6 +84,12 @@ data class BalanceEntry(
     val currencyCode: String,
 )
 
+/**
+ * [amountMinor] of the income with [incomeId] pays back the expense with [expenseId], such as a
+ * friend's share of a subscription. Both are in the same currency.
+ */
+data class RefundLink(val incomeId: Long, val expenseId: Long, val amountMinor: Long)
+
 /** The values needed to create or update a balance entry. */
 data class BalanceEntryInput(
     val sourceId: Long,

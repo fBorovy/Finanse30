@@ -8,6 +8,7 @@ import com.fborowy.finanse30.domain.model.keyComparator
 import com.fborowy.finanse30.domain.model.sortKey
 import com.fborowy.finanse30.domain.model.sortedBy
 import com.fborowy.finanse30.domain.money.BalanceCorrection
+import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.summarize
 import java.time.LocalDate
@@ -54,6 +55,8 @@ sealed interface TransactionListItem {
  *
  * With a [sourceId], only that source's entries get rows: its transactions and corrections, and
  * transfers sent from or received into it. Groups are narrowed to it the same way as to [kinds].
+ *
+ * Group totals count what [refunds] leave of each transaction.
  */
 fun buildListItems(
     transactions: List<Transaction>,
@@ -63,6 +66,7 @@ fun buildListItems(
     sourceNames: Map<Long, String> = emptyMap(),
     kinds: Set<EntryKind> = emptySet(),
     sourceId: Long? = null,
+    refunds: Refunds = Refunds.NONE,
 ): List<TransactionListItem> {
     val (grouped, ungrouped) = kinds.matching(transactions.fromSource(sourceId)).partition { it.groupId != null }
     val groups = grouped
@@ -72,7 +76,7 @@ fun buildListItems(
             TransactionListItem.Group(
                 group = TransactionGroup(groupId, sorted.first().groupName.orEmpty()),
                 transactions = sorted,
-                totals = summarize(sorted),
+                totals = summarize(sorted, refunds),
             )
         }
     val transferRows = if (kinds.shows(EntryKind.TRANSFER)) {

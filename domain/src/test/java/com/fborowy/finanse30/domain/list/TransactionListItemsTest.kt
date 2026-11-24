@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.domain.list
 
 import com.fborowy.finanse30.domain.model.BalanceEntry
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
@@ -8,6 +9,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.Refunds
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -204,6 +206,19 @@ class TransactionListItemsTest {
         assertEquals(listOf(bankShopping, bankHotel), all.fromSource(2))
         assertEquals(emptyList<Transaction>(), all.fromSource(3))
         assertEquals(all, all.fromSource(null))
+    }
+
+    @Test
+    fun `a group totals what is left of its transactions after paybacks`() {
+        // The EUR refund paid back nothing in PLN; 100 of the PLN dinner was paid back by an income outside the group.
+        val refunds = Refunds(listOf(RefundLink(incomeId = 99, expenseId = dinner.id, amountMinor = 100)))
+
+        val group = buildListItems(transactions, emptyList(), TransactionSort.NEWEST, refunds = refunds)
+            .filterIsInstance<TransactionListItem.Group>()
+            .single()
+
+        assertEquals(listOf(CurrencyAmount("PLN", 600)), group.totals.expenses)
+        assertEquals(listOf(CurrencyAmount("EUR", 500)), group.totals.incomes)
     }
 
     @Test
