@@ -206,7 +206,9 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String): Statement
     if (currency.length != 3) return null
 
     val payeeColumns = if (amountMinor < 0) profile.payeeWhenOut else profile.payeeWhenIn
-    val payee = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }.orEmpty().collapseSpaces()
+    // The key keeps the cell as the bank wrote it, so rows imported before reading names this way are still found.
+    val keyPayee = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }.orEmpty().collapseSpaces()
+    val payee = payeeColumns.map { partyName(cell(it)) }.firstOrNull { it.isNotEmpty() }.orEmpty()
     val description = profile.description.map(cell).filter { it.isNotEmpty() }.joinToString(" ").collapseSpaces()
     val typeSuggestion = profile.type?.let { cell(it) }?.let { type ->
         profile.suggestionsByType.entries.firstOrNull { it.key.equals(type, ignoreCase = true) }?.value
@@ -218,7 +220,7 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String): Statement
         payee = payee,
         description = description,
         suggestion = typeSuggestion ?: if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
-        importKey = "${profile.id}:$rawDate:${amountMinor.toKeyAmount()}:$currency:$payee:$description",
+        importKey = "${profile.id}:$rawDate:${amountMinor.toKeyAmount()}:$currency:$keyPayee:$description",
     )
 }
 

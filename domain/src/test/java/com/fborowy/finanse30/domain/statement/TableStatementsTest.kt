@@ -131,6 +131,29 @@ class TableStatementsTest {
     }
 
     @Test
+    fun `a party's account number and address are left out of the payee but kept in the key`() {
+        val header = listOf(
+            "Data transakcji", "Data zaksięgowania", "Data odrzucenia", "Kwota", "Waluta", "Nadawca", "Odbiorca",
+            "Opis", "Produkt", "Typ transakcji", "Kwota zlecenia", "Waluta zlecenia", "Status", "Saldo po transakcji",
+        )
+        val owner = "11222233334444555566667777\nKOWALSKA ANNA\nUL. DŁUGA 12/3\n00-001 WARSZAWA\nPL"
+        val company = "99888877776666555544443333\nFIRMA SP. Z O.O.\nALEJA ZIELONA 18\n02-653 WARSZAWA PL"
+        val rows = listOf(
+            listOf(46338, 46338, "", -930, "PLN", owner, "12 1234 5678 9012 3456 7890 1234\nJan Przykładowy", "Pokój", "Konto", "Przelew wychodzący", -930, "PLN", "Zrealizowana", 70),
+            listOf(46337, 46337, "", 5000, "PLN", company, owner, "Wynagrodzenie", "Konto", "Przelew przychodzący", 5000, "PLN", "Zrealizowana", 1000),
+            // Only the account number is known, so the description names the payment.
+            listOf(46336, 46336, "", 20, "PLN", "55666677778888999900001111", owner, "Zwrot za bilety", "Konto", "Przelew przychodzący", 20, "PLN", "Zrealizowana", -4000),
+        )
+
+        val result = readStatement(xlsx(header, rows)) as StatementReadResult.Read
+
+        assertEquals(listOf("Jan Przykładowy", "FIRMA SP. Z O.O.", "Zwrot za bilety"), result.rows.map { it.payee })
+        // Keys are made from the cells as written, as they were before names were read this way.
+        assertTrue(result.rows[0].importKey.contains(":12 1234 5678 9012 3456 7890 1234 Jan Przykładowy:"))
+        assertTrue(result.rows[1].importKey.contains(":99888877776666555544443333 FIRMA SP. Z O.O. ALEJA ZIELONA 18 02-653 WARSZAWA PL:"))
+    }
+
+    @Test
     fun `a file without a balance column is read without a balance`() {
         val csv = "Data transakcji;Kwota;Waluta;Odbiorca;Nadawca;Opis;Status;Data zaksięgowania;Data odrzucenia;Typ transakcji\n" +
             "13.11.2026;-2,00;PLN;Kawiarnia;;Kawa;Zrealizowana;13.11.2026;;Transakcja kartą\n"
