@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.domain.statement
 
+import com.fborowy.finanse30.domain.model.normalizeAccountNumber
 import java.text.Normalizer
 import java.time.format.DateTimeFormatter
 import kotlin.math.abs
@@ -52,6 +53,9 @@ internal fun partyName(cell: String): String =
         .map { it.collapseSpaces() }
         .firstOrNull { it.isNotEmpty() && !it.isAccountNumber() }
         .orEmpty()
+
+/** The account number on a line of its own in a party cell, normalized, or null without one. */
+internal fun partyAccount(cell: String): String? = cell.lines().firstNotNullOfOrNull { normalizeAccountNumber(it) }
 
 private fun String.isAccountNumber(): Boolean = ACCOUNT_NUMBER.matches(replace(" ", "").uppercase())
 

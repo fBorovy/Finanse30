@@ -28,6 +28,8 @@ data class StatementRow(
     val description: String,
     val suggestion: RowSuggestion,
     val importKey: String,
+    /** The other party's account number, normalized, when the statement gives it. */
+    val otherAccount: String? = null,
 )
 
 /** How much was in the account in [currencyCode] at the end of [date], as the statement says. */
@@ -50,6 +52,8 @@ sealed interface StatementReadResult {
         val balances: List<StatementBalance> = emptyList(),
         /** The names the statement's account is held in, for banks that write them; empty otherwise. */
         val ownerNames: Set<String> = emptySet(),
+        /** The statement's own account number, normalized, when it gives one. */
+        val accountNumber: String? = null,
     ) : StatementReadResult
 
     /**

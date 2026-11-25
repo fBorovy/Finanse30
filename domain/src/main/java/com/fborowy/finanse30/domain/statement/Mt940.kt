@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.domain.statement
 
+import com.fborowy.finanse30.domain.model.normalizeAccountNumber
 import java.nio.charset.Charset
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -89,6 +90,7 @@ internal fun readMt940(bytes: ByteArray): StatementReadResult {
         rows = rows.withUniqueKeys().map { it.withoutNoise() },
         skippedCount = 0,
         balances = balances,
+        accountNumber = normalizeAccountNumber(account),
     )
 }
 
@@ -131,6 +133,7 @@ private fun parseEntry(line: String, details: String, currency: String, account:
         description = title,
         suggestion = suggestion,
         importKey = "mt940:$account:$keyBody:${amountMinor.toKeyAmount()}",
+        otherAccount = fields[38]?.let(::normalizeAccountNumber),
     )
 }
 

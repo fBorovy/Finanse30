@@ -151,6 +151,12 @@ class TableStatementsTest {
         // Keys are made from the cells as written, as they were before names were read this way.
         assertTrue(result.rows[0].importKey.contains(":12 1234 5678 9012 3456 7890 1234 Jan Przykładowy:"))
         assertTrue(result.rows[1].importKey.contains(":99888877776666555544443333 FIRMA SP. Z O.O. ALEJA ZIELONA 18 02-653 WARSZAWA PL:"))
+        // The numbers are read apart from the names: the other party's on each row, and the owner's for the statement.
+        assertEquals(
+            listOf("12123456789012345678901234", "99888877776666555544443333", "55666677778888999900001111"),
+            result.rows.map { it.otherAccount },
+        )
+        assertEquals("11222233334444555566667777", result.accountNumber)
     }
 
     @Test

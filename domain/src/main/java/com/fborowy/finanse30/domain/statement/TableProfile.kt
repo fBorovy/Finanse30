@@ -41,8 +41,10 @@ data class TableProfile(
     val header: List<String>? = null,
     /** Where the account's balance after each row is, if the bank gives it. */
     val balance: BalanceColumns? = null,
-    /** Set for a bank whose card payments are described as [cardPaymentShop] reads them. */
-    val cardPayments: CardPaymentColumns? = null,
+    /** The owner's side of each payment, for a bank that writes it, as BNP does. */
+    val owner: OwnerColumns? = null,
+    /** Set for a bank whose card payments are described as [cardPaymentShop] reads them, using [owner]'s names. */
+    val readsCardPayments: Boolean = false,
 ) {
     init {
         require(amount != null || amountIn != null || amountOut != null) { "Profile $id has no amount column" }
@@ -52,15 +54,15 @@ data class TableProfile(
     val columns: List<String>
         get() = listOfNotNull(date, amount, amountIn, amountOut, currency, fee, status, type) +
             payeeWhenOut + payeeWhenIn + description + requiredFilled + skippedWhenFilled +
-            listOfNotNull(cardPayments?.ownerWhenOut, cardPayments?.ownerWhenIn)
+            listOfNotNull(owner?.ownerWhenOut, owner?.ownerWhenIn)
 }
 
 /**
  * The account owner's side of a payment: the sender's column when money goes out, and the
- * recipient's when it comes in. The owner's name found there is how a card payment's holder is told
- * apart from the shop.
+ * recipient's when it comes in. It gives the owner's name, which tells a card payment's holder
+ * apart from the shop, and the statement's own account number.
  */
-data class CardPaymentColumns(val ownerWhenOut: String, val ownerWhenIn: String)
+data class OwnerColumns(val ownerWhenOut: String, val ownerWhenIn: String)
 
 /**
  * The column with the balance after each row, and the column with when the row changed it, such
@@ -141,7 +143,8 @@ val BUILT_IN_PROFILES = listOf(
         type = "Typ transakcji",
         suggestionsByType = mapOf("Operacja gotówkowa" to RowSuggestion.TRANSFER),
         balance = BalanceColumns("Saldo po transakcji", "Data zaksięgowania", BalanceColumns.LastRow.FIRST_IN_FILE),
-        cardPayments = CardPaymentColumns(ownerWhenOut = "Nadawca", ownerWhenIn = "Odbiorca"),
+        owner = OwnerColumns(ownerWhenOut = "Nadawca", ownerWhenIn = "Odbiorca"),
+        readsCardPayments = true,
     ),
 )
 
@@ -161,7 +164,8 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
     fun cellsOf(cells: List<String>): (String?) -> String = { column ->
         column?.let { index[normalizeColumn(it)] }?.let { cells.getOrNull(it) }.orEmpty().trim()
     }
-    val owners = profile.cardPayments?.let { columns -> ownerNames(table, columns, profile, ::cellsOf) }.orEmpty()
+    val ownerSide = profile.owner?.let { columns -> ownerSide(table, columns, profile, ::cellsOf) } ?: OwnerSide()
+    val owners = ownerSide.names
     var skipped = 0
     val booked = mutableListOf<BookedBalance>()
     val rows = table.rows.mapNotNull { cells ->
@@ -186,19 +190,29 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
         profileId = profile.id,
         balances = profile.balance?.let { lastBalances(booked, it) }.orEmpty(),
         ownerNames = owners,
+        accountNumber = ownerSide.accountNumber,
     )
 }
 
-/** The names on the owner's side of the rows, as [CardPaymentColumns] finds them. */
-private fun ownerNames(
+/** What the owner's side of the rows says: the owner's names and the statement's account number. */
+private data class OwnerSide(val names: Set<String> = emptySet(), val accountNumber: String? = null)
+
+/** Reads the owner's side of every row, as [OwnerColumns] finds it. The most common number is the account's. */
+private fun ownerSide(
     table: Table,
-    columns: CardPaymentColumns,
+    columns: OwnerColumns,
     profile: TableProfile,
     cellsOf: (List<String>) -> (String?) -> String,
-): Set<String> = table.rows.mapNotNullTo(mutableSetOf()) { cells ->
-    val cell = cellsOf(cells)
-    val (amount, _) = readAmount(profile, cell) ?: return@mapNotNullTo null
-    partyName(cell(if (amount < 0) columns.ownerWhenOut else columns.ownerWhenIn)).ifEmpty { null }
+): OwnerSide {
+    val cells = table.rows.mapNotNull { row ->
+        val cell = cellsOf(row)
+        val (amount, _) = readAmount(profile, cell) ?: return@mapNotNull null
+        cell(if (amount < 0) columns.ownerWhenOut else columns.ownerWhenIn)
+    }
+    return OwnerSide(
+        names = cells.map(::partyName).filterTo(mutableSetOf()) { it.isNotEmpty() },
+        accountNumber = cells.mapNotNull(::partyAccount).groupingBy { it }.eachCount().maxByOrNull { it.value }?.key,
+    )
 }
 
 /** A read row's balance after it and when it was booked, as written in the file. */
@@ -235,7 +249,8 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String, owners: Se
     // The key keeps the cell as the bank wrote it, so rows imported before reading names this way are still found.
     val keyPayee = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }.orEmpty().collapseSpaces()
     val party = payeeColumns.map { partyName(cell(it)) }.firstOrNull { it.isNotEmpty() }.orEmpty()
-    val payee = profile.cardPayments?.let { cardPaymentShop(party, owners) } ?: party
+    val payee = if (profile.readsCardPayments) cardPaymentShop(party, owners) ?: party else party
+    val otherAccount = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }?.let(::partyAccount)
     val description = profile.description.map(cell).filter { it.isNotEmpty() }.joinToString(" ").collapseSpaces()
     val typeSuggestion = profile.type?.let { cell(it) }?.let { type ->
         profile.suggestionsByType.entries.firstOrNull { it.key.equals(type, ignoreCase = true) }?.value
@@ -248,6 +263,7 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String, owners: Se
         description = description,
         suggestion = typeSuggestion ?: if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
         importKey = "${profile.id}:$rawDate:${amountMinor.toKeyAmount()}:$currency:$keyPayee:$description",
+        otherAccount = otherAccount,
     )
 }
 

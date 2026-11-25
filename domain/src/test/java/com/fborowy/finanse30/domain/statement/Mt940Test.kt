@@ -43,6 +43,7 @@ class Mt940Test {
         ~25
         ~3010500000~3100000000000000
         ~32Jan Przykładowy
+        ~38PL22203000000000000000000002
         ~34034
         :61:2609200920D200,00S03464021068400
         :86:070
@@ -69,6 +70,14 @@ class Mt940Test {
         assertEquals("Płatność zbliżeniowa BLIK Nr transakcji 1234567890", result.rows[0].description)
         assertEquals("Księgarnia Świat Książki Kraków", result.rows[1].payee)
         assertEquals("Jan Przykładowy", result.rows[2].payee)
+    }
+
+    @Test
+    fun `the statement's account number and the other party's are read`() {
+        val result = readCp852()
+
+        assertEquals("61105000000000000000000001", result.accountNumber)
+        assertEquals(listOf(null, null, "22203000000000000000000002", null), result.rows.map { it.otherAccount })
     }
 
     @Test
