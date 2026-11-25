@@ -16,6 +16,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import com.fborowy.finanse30.data.local.MIGRATION_9_10
 import com.fborowy.finanse30.data.local.MIGRATION_10_11
 import com.fborowy.finanse30.data.local.MIGRATION_11_12
+import com.fborowy.finanse30.data.local.MIGRATION_12_13
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -483,16 +484,34 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To12KeepsTransactions() {
+    fun migrating12To13AddsNoOwnerNamesAndKeepsThemApartByName() {
+        helper.createDatabase(DB_NAME, 12).use { db -> insertStartingRows(db) }
+
+        // Also checks that the migrated structure matches the version 13 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 13, true, MIGRATION_12_13).use { db ->
+            db.query("SELECT COUNT(*) FROM owner_names").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.execSQL("INSERT INTO owner_names (name) VALUES ('Piotr Zawada')")
+            db.execSQL("INSERT OR IGNORE INTO owner_names (name) VALUES ('PIOTR ZAWADA')")
+            db.query("SELECT name FROM owner_names").use { cursor ->
+                assertEquals(1, cursor.count)
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To13KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 12, true,
+            DB_NAME, 13, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

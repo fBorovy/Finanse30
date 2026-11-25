@@ -8,6 +8,7 @@ import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.GroupDao
 import com.fborowy.finanse30.data.local.ImportProfileDao
+import com.fborowy.finanse30.data.local.OwnerNameDao
 import com.fborowy.finanse30.data.local.MIGRATION_1_2
 import com.fborowy.finanse30.data.local.MIGRATION_2_3
 import com.fborowy.finanse30.data.local.MIGRATION_3_4
@@ -19,6 +20,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import com.fborowy.finanse30.data.local.MIGRATION_9_10
 import com.fborowy.finanse30.data.local.MIGRATION_10_11
 import com.fborowy.finanse30.data.local.MIGRATION_11_12
+import com.fborowy.finanse30.data.local.MIGRATION_12_13
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.SeedCallback
@@ -30,6 +32,7 @@ import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
+import com.fborowy.finanse30.data.repository.OwnerNameRepositoryImpl
 import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
@@ -39,6 +42,7 @@ import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
+import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
@@ -72,6 +76,7 @@ internal object DatabaseModule {
                 MIGRATION_9_10,
                 MIGRATION_10_11,
                 MIGRATION_11_12,
+                MIGRATION_12_13,
             )
             .build()
 
@@ -104,6 +109,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideRefundLinkDao(database: FinanseDatabase): RefundLinkDao = database.refundLinkDao()
+
+    @Provides
+    fun provideOwnerNameDao(database: FinanseDatabase): OwnerNameDao = database.ownerNameDao()
 }
 
 @Module
@@ -136,4 +144,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindRefundRepository(impl: RefundRepositoryImpl): RefundRepository
+
+    @Binds
+    abstract fun bindOwnerNameRepository(impl: OwnerNameRepositoryImpl): OwnerNameRepository
 }

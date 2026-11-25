@@ -16,6 +16,12 @@ data class Category(val id: Long, val name: String, val type: TransactionType)
 data class TransactionGroup(val id: Long, val name: String)
 
 /**
+ * A name the user's accounts are held in, such as "Piotr Zawada". A statement row whose other party
+ * has this name is money moved between the user's own accounts.
+ */
+data class OwnerName(val id: Long, val name: String)
+
+/**
  * An expense or income as shown to the user. [amountMinor] is in hundredths of [currencyCode].
  * [groupId] and [groupName] are null when the transaction isn't in a group.
  */

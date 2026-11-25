@@ -9,6 +9,8 @@ import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.CurrencyEntity
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.GroupDao
+import com.fborowy.finanse30.data.local.OwnerNameDao
+import com.fborowy.finanse30.data.local.OwnerNameEntity
 import com.fborowy.finanse30.data.local.HEADER_SEPARATOR
 import com.fborowy.finanse30.data.local.ImportProfileDao
 import com.fborowy.finanse30.data.local.ImportProfileEntity
@@ -32,6 +34,7 @@ import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.ImportBatch
+import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.RefundLink
@@ -50,6 +53,7 @@ import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
+import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
@@ -177,6 +181,25 @@ internal class CurrencyRepositoryImpl @Inject constructor(
 
     override suspend fun removeCurrency(code: String) {
         dao.delete(code)
+    }
+}
+
+internal class OwnerNameRepositoryImpl @Inject constructor(
+    private val dao: OwnerNameDao,
+) : OwnerNameRepository {
+
+    override fun observeOwnerNames(): Flow<List<OwnerName>> =
+        dao.observeAll().map { rows -> rows.map { OwnerName(it.id, it.name) }.sortedByPolishName { it.name } }
+
+    override suspend fun addOwnerName(name: String): Boolean =
+        dao.insert(OwnerNameEntity(name = name)) != INSERT_IGNORED
+
+    override suspend fun renameOwnerName(id: Long, name: String) {
+        dao.rename(id, name)
+    }
+
+    override suspend fun deleteOwnerName(id: Long) {
+        dao.deleteById(id)
     }
 }
 

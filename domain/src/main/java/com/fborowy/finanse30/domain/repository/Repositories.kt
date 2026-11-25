@@ -5,6 +5,7 @@ import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.ImportBatch
+import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
@@ -73,6 +74,19 @@ interface CurrencyRepository {
 
     /** The currency must be unused. */
     suspend fun removeCurrency(code: String)
+}
+
+interface OwnerNameRepository {
+    /** Sorted by name. */
+    fun observeOwnerNames(): Flow<List<OwnerName>>
+
+    /** Returns false if this name is already there. */
+    suspend fun addOwnerName(name: String): Boolean
+
+    /** The name must not be used by another entry. */
+    suspend fun renameOwnerName(id: Long, name: String)
+
+    suspend fun deleteOwnerName(id: Long)
 }
 
 interface GroupRepository {

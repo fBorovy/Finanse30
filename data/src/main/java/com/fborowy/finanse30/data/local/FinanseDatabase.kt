@@ -22,8 +22,9 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
         ImportProfileEntity::class,
         BalanceEntryEntity::class,
         RefundLinkEntity::class,
+        OwnerNameEntity::class,
     ],
-    version = 12,
+    version = 13,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -37,6 +38,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun importProfileDao(): ImportProfileDao
     abstract fun balanceEntryDao(): BalanceEntryDao
     abstract fun refundLinkDao(): RefundLinkDao
+    abstract fun ownerNameDao(): OwnerNameDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -292,5 +294,16 @@ internal val MIGRATION_11_12 = object : Migration(11, 12) {
                 db.execSQL("UPDATE transactions SET title = ? WHERE id = ?", arrayOf<Any>(cleaned, cursor.getLong(0)))
             }
         }
+    }
+}
+
+/** Adds the names the user's accounts are held in. None are known yet. */
+internal val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `owner_names` " +
+                "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL COLLATE NOCASE)",
+        )
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_owner_names_name` ON `owner_names` (`name`)")
     }
 }

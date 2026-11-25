@@ -3,6 +3,7 @@ package com.fborowy.finanse30.domain.usecase
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
+import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -48,6 +49,18 @@ class RenameGroupUseCase @Inject constructor(
             name = name,
             existing = { repository.observeGroups().first().map { it.id to it.name } },
             rename = { repository.renameGroup(id, it) },
+        )
+}
+
+class RenameOwnerNameUseCase @Inject constructor(
+    private val repository: OwnerNameRepository,
+) {
+    suspend operator fun invoke(id: Long, name: String): RenameResult =
+        renameUnique(
+            id = id,
+            name = name,
+            existing = { repository.observeOwnerNames().first().map { it.id to it.name } },
+            rename = { repository.renameOwnerName(id, it) },
         )
 }
 

@@ -80,6 +80,22 @@ internal interface CurrencyDao {
 }
 
 @Dao
+internal interface OwnerNameDao {
+    @Query("SELECT * FROM owner_names")
+    fun observeAll(): Flow<List<OwnerNameEntity>>
+
+    /** Returns -1 if the name already exists. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(name: OwnerNameEntity): Long
+
+    @Query("UPDATE owner_names SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM owner_names WHERE id = :id")
+    suspend fun deleteById(id: Long)
+}
+
+@Dao
 internal interface GroupDao {
     /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
     @Query("SELECT * FROM transaction_groups")

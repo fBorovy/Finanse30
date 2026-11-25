@@ -28,6 +28,12 @@ internal data class TransactionGroupEntity(
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
 )
 
+@Entity(tableName = "owner_names", indices = [Index(value = ["name"], unique = true)])
+internal data class OwnerNameEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
+)
+
 @Entity(tableName = "currencies")
 internal data class CurrencyEntity(
     @PrimaryKey val code: String,

@@ -3,6 +3,7 @@ package com.fborowy.finanse30.domain.usecase
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
+import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
@@ -39,6 +40,17 @@ class AddGroupUseCase @Inject constructor(
             name = name,
             existingNames = { repository.observeGroups().first().map { it.name } },
             add = { repository.addGroup(it) },
+        )
+}
+
+class AddOwnerNameUseCase @Inject constructor(
+    private val repository: OwnerNameRepository,
+) {
+    suspend operator fun invoke(name: String): AddNameResult =
+        addUniqueName(
+            name = name,
+            existingNames = { repository.observeOwnerNames().first().map { it.name } },
+            add = { repository.addOwnerName(it) },
         )
 }
 

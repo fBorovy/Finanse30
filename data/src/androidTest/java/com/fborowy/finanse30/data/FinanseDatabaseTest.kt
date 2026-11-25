@@ -12,6 +12,7 @@ import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
+import com.fborowy.finanse30.data.repository.OwnerNameRepositoryImpl
 import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
@@ -244,6 +245,23 @@ class FinanseDatabaseTest {
         val november = transactions.observeTransactions(DateRange.month(YearMonth.of(2026, 11))).first()
 
         assertEquals(listOf("Last day", "First day"), november.map { it.title })
+    }
+
+    @Test
+    fun ownerNamesAreSortedRejectDuplicatesIgnoringCaseAndCanBeRenamedAndDeleted() = runBlocking {
+        val owners = OwnerNameRepositoryImpl(database.ownerNameDao())
+        assertTrue(owners.observeOwnerNames().first().isEmpty())
+
+        assertTrue(owners.addOwnerName("Piotr Zawada"))
+        assertTrue(owners.addOwnerName("Anna Zawada"))
+        assertFalse(owners.addOwnerName("PIOTR ZAWADA"))
+        assertEquals(listOf("Anna Zawada", "Piotr Zawada"), owners.observeOwnerNames().first().map { it.name })
+
+        val (anna, piotr) = owners.observeOwnerNames().first()
+        owners.renameOwnerName(piotr.id, "Piotr Jan Zawada")
+        owners.deleteOwnerName(anna.id)
+
+        assertEquals(listOf("Piotr Jan Zawada"), owners.observeOwnerNames().first().map { it.name })
     }
 
     @Test
