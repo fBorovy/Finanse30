@@ -100,6 +100,12 @@
     <string name="edit_transfer_title">Edytuj przelew</string>
     <string name="delete_transaction_title">Usunąć transakcję?</string>
     <string name="delete_transfer_title">Usunąć przelew?</string>
+    <plurals name="delete_transactions_title">
+        <item quantity="one">Usunąć %d transakcję?</item>
+        <item quantity="few">Usunąć %d transakcje?</item>
+        <item quantity="many">Usunąć %d transakcji?</item>
+        <item quantity="other">Usunąć %d transakcji?</item>
+    </plurals>
     <string name="delete_transaction_message">Tej operacji nie można cofnąć.</string>
     <string name="type_expense">Wydatek</string>
     <string name="type_income">Przychód</string>

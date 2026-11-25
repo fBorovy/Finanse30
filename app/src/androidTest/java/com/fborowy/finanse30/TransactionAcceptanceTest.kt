@@ -243,6 +243,40 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun selectedTransactionsAndAGroupTheyEmptyCanBeDeletedTogether() {
+        val group = named("Wyjazd")
+        val first = named("Hotel")
+        val second = named("Pociąg")
+        val kept = named("Chleb")
+        addExpense(first, "10")
+        addExpense(second, "20")
+        addExpense(kept, "5")
+        waitUntilExists(hasText(second))
+
+        composeRule.onNodeWithText(first).performTouchInput { longClick() }
+        composeRule.onNodeWithText(second).performClick()
+        composeRule.onNodeWithText(string(R.string.action_to_group)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_new)).performClick()
+        composeRule.onNodeWithText(string(R.string.group_name)).performTextInput(group)
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        val groupRow = hasText(group) and hasText(groupCount(2), substring = true)
+        waitUntilExists(groupRow)
+
+        composeRule.onNode(groupRow).performTouchInput { longClick() }
+        composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
+        val title = composeRule.activity.resources.getQuantityString(R.plurals.delete_transactions_title, 2, 2)
+        composeRule.onNodeWithText(title).assertExists()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(group)).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertDoesNotExist()
+        composeRule.onNodeWithText(first).assertDoesNotExist()
+        composeRule.onNodeWithText(kept).assertExists()
+
+        deleteTransaction(kept)
+    }
+
+    @Test
     fun aTransferAppearsInTheListWithoutChangingTotalsAndCanBeEditedAndDeleted() {
         val broker = named("XTB")
         val title = named("Wpłata na XTB")

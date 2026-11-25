@@ -53,10 +53,11 @@ sealed interface ListPeriod {
     data class Custom(override val range: DateRange) : ListPeriod
 }
 
-/** Transactions picked with a long press, to be moved into or out of a group together. */
+/** Transactions picked with a long press, to be moved into or out of a group or deleted together. */
 data class Selection(
     val transactionIds: Set<Long> = emptySet(),
     val isCreatingGroup: Boolean = false,
+    val isConfirmingDelete: Boolean = false,
     val newGroupError: AddNameResult? = null,
 ) {
     val isActive: Boolean get() = transactionIds.isNotEmpty()
@@ -102,7 +103,7 @@ private data class ListOptions(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    transactionRepository: TransactionRepository,
+    private val transactionRepository: TransactionRepository,
     transferRepository: TransferRepository,
     sourceRepository: SourceRepository,
     observeBalances: ObserveSourceBalancesUseCase,
@@ -227,6 +228,19 @@ class TransactionsViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             groupRepository.assignToGroup(ids, group?.id)
+            clearSelection()
+        }
+    }
+
+    fun startDelete() = selection.update { it.copy(isConfirmingDelete = true) }
+
+    fun cancelDelete() = selection.update { it.copy(isConfirmingDelete = false) }
+
+    fun deleteSelection() {
+        val ids = selection.value.transactionIds
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            transactionRepository.deleteTransactions(ids)
             clearSelection()
         }
     }

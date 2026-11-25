@@ -21,8 +21,10 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -114,6 +116,27 @@ fun TransactionsScreen(
         )
     }
 
+    if (selection.isConfirmingDelete) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelDelete,
+            title = {
+                val count = selection.transactionIds.size
+                Text(pluralStringResource(R.plurals.delete_transactions_title, count, count))
+            },
+            text = { Text(stringResource(R.string.delete_transaction_message)) },
+            confirmButton = {
+                TextButton(onClick = viewModel::deleteSelection) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelDelete) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+
     Scaffold(
         topBar = {
             if (selection.isActive) {
@@ -123,6 +146,7 @@ fun TransactionsScreen(
                     onClose = viewModel::clearSelection,
                     onMoveToGroup = viewModel::moveSelectionToGroup,
                     onNewGroup = viewModel::startNewGroup,
+                    onDelete = viewModel::startDelete,
                 )
             } else {
                 TopAppBar(
@@ -674,6 +698,7 @@ private fun SelectionTopBar(
     onClose: () -> Unit,
     onMoveToGroup: (TransactionGroup?) -> Unit,
     onNewGroup: () -> Unit,
+    onDelete: () -> Unit,
 ) {
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
 
@@ -690,6 +715,9 @@ private fun SelectionTopBar(
         },
         title = { Text(stringResource(R.string.selection_count, count)) },
         actions = {
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete))
+            }
             Box {
                 TextButton(onClick = { isMenuOpen = true }) {
                     Text(stringResource(R.string.action_to_group))
