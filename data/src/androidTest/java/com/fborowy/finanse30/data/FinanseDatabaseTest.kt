@@ -28,6 +28,7 @@ import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.SourceEntries
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.TransferInput
@@ -72,6 +73,7 @@ class FinanseDatabaseTest {
             database.transferDao(),
             database.payeeRuleDao(),
             database.balanceEntryDao(),
+            database.groupDao(),
         )
         categories = CategoryRepositoryImpl(
             database,
@@ -641,6 +643,45 @@ class FinanseDatabaseTest {
         assertTrue(result.exceptionOrNull() is SQLiteConstraintException)
         assertEquals(listOf(cash), sources.observeSources().first())
         assertEquals(3, allTransactions().size)
+    }
+
+    @Test
+    fun deletingASourceWithItsEntriesKeepsItsTransfersOnTheOtherSources() = runBlocking {
+        val (cash, broker) = twoSources()
+        sources.addSource("Revolut")
+        val revolut = sources.observeSources().first().single { it.name == "Revolut" }
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        val date = LocalDate.of(2026, 11, 15)
+        groups.addGroup("Wyjazd")
+        val trip = groups.observeGroups().first().single()
+        transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", date, revolut.id, expense.id, trip.id))
+        val kept = transactions.addTransaction(TransactionInput("Chleb", 500, "PLN", date, cash.id, expense.id, null))
+        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 10000, "PLN", revolut.id, 10000, "PLN"))
+        transfers.addTransfer(TransferInput(null, date, revolut.id, 2000, "PLN", broker.id, 2000, "PLN"))
+        transfers.addTransfer(TransferInput("Wpłata", date, cash.id, 700, "PLN", broker.id, 700, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(revolut.id, date, 7000, "PLN"))
+        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("REVOLUT", PayeeRuleTarget.OwnSource(revolut.id)))))
+
+        assertEquals(SourceEntries(transactionCount = 1, transfersInCount = 1, transfersOutCount = 1), sources.getSourceEntries(revolut.id))
+
+        sources.deleteSourceWithEntries(revolut.id, expenseCategoryId = expense.id, incomeCategoryId = income.id)
+
+        assertEquals(listOf("Gotówka", "XTB"), sources.observeSources().first().map { it.name })
+        assertEquals(
+            setOf(
+                Triple("Chleb", cash.id, TransactionType.EXPENSE),
+                // The top-up left cash, and the money sent on reached the broker.
+                Triple("Doładowanie", cash.id, TransactionType.EXPENSE),
+                Triple("Revolut", broker.id, TransactionType.INCOME),
+            ),
+            allTransactions().map { Triple(it.title, it.sourceId, it.type) }.toSet(),
+        )
+        assertEquals(kept, allTransactions().single { it.title == "Chleb" }.id)
+        assertEquals(listOf("Wpłata"), allTransfers().map { it.title })
+        assertTrue(balances.observeBalanceEntries().first().isEmpty())
+        assertTrue(imports.getPayeeRules().isEmpty())
+        assertTrue(groups.observeGroups().first().isEmpty())
     }
 
     @Test

@@ -9,6 +9,8 @@ import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.SourceEntries
+import com.fborowy.finanse30.domain.model.transfersKeptOnOtherSources
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -40,6 +42,17 @@ interface SourceRepository {
      * are deleted.
      */
     suspend fun deleteSource(id: Long, replacementId: Long?)
+
+    /** The source's transactions and transfers, for deleting it together with them. */
+    suspend fun getSourceEntries(id: Long): SourceEntries
+
+    /**
+     * Deletes the source with its transactions, balance entries and payee rules, all or nothing.
+     * Its transfers with other sources stay on those as transactions, as [transfersKeptOnOtherSources]
+     * makes them, so their balances don't change; the categories are needed only for the directions
+     * that have transfers. Groups left with no transactions are deleted too.
+     */
+    suspend fun deleteSourceWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?)
 }
 
 interface CategoryRepository {

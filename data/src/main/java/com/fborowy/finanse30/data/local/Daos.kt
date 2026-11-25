@@ -32,6 +32,9 @@ internal interface SourceDao {
     )
     suspend fun countUses(id: Long): Int
 
+    @Query("SELECT * FROM sources WHERE id = :id")
+    suspend fun getById(id: Long): SourceEntity?
+
     @Query("DELETE FROM sources WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
@@ -211,6 +214,15 @@ internal interface TransactionDao {
     @Query("UPDATE transactions SET sourceId = :toId WHERE sourceId = :fromId")
     suspend fun moveSource(fromId: Long, toId: Long)
 
+    @Query("SELECT COUNT(*) FROM transactions WHERE sourceId = :sourceId")
+    suspend fun countBySource(sourceId: Long): Int
+
+    @Query("SELECT DISTINCT groupId FROM transactions WHERE sourceId = :sourceId AND groupId IS NOT NULL")
+    suspend fun findGroupIdsOfSource(sourceId: Long): List<Long>
+
+    @Query("DELETE FROM transactions WHERE sourceId = :sourceId")
+    suspend fun deleteBySource(sourceId: Long)
+
     @Query("UPDATE transactions SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun moveCategory(fromId: Long, toId: Long)
 
@@ -317,6 +329,9 @@ internal interface TransferDao {
         """,
     )
     suspend fun moveSource(fromId: Long, toId: Long)
+
+    @Query("DELETE FROM transfers WHERE fromSourceId = :sourceId OR toSourceId = :sourceId")
+    suspend fun deleteBySource(sourceId: Long)
 }
 
 @Dao

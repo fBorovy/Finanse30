@@ -39,6 +39,7 @@ import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.SourceEntries
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -46,6 +47,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.model.sortedByPolishName
+import com.fborowy.finanse30.domain.model.transfersKeptOnOtherSources
 import com.fborowy.finanse30.domain.money.combinedBalanceEntries
 import com.fborowy.finanse30.domain.money.movementsOf
 import com.fborowy.finanse30.domain.repository.BalanceRepository
@@ -73,6 +75,7 @@ internal class SourceRepositoryImpl @Inject constructor(
     private val transferDao: TransferDao,
     private val payeeRuleDao: PayeeRuleDao,
     private val balanceEntryDao: BalanceEntryDao,
+    private val groupDao: GroupDao,
 ) : SourceRepository {
 
     override fun observeSources(): Flow<List<Source>> =
@@ -101,6 +104,35 @@ internal class SourceRepositoryImpl @Inject constructor(
                 transferDao.moveSource(id, replacementId)
                 payeeRuleDao.moveSource(id, replacementId)
             }
+            dao.deleteById(id)
+        }
+    }
+
+    override suspend fun getSourceEntries(id: Long): SourceEntries {
+        val transfers = transferDao.getBySources(listOf(id))
+        return SourceEntries(
+            transactionCount = transactionDao.countBySource(id),
+            transfersInCount = transfers.count { it.toSourceId == id },
+            transfersOutCount = transfers.count { it.fromSourceId == id },
+        )
+    }
+
+    override suspend fun deleteSourceWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) {
+        database.withTransaction {
+            val source = dao.getById(id) ?: return@withTransaction
+            val kept = transfersKeptOnOtherSources(
+                sourceId = id,
+                sourceName = source.name,
+                transfers = transferDao.getBySources(listOf(id)).map(TransferRow::toDomain),
+                expenseCategoryId = expenseCategoryId,
+                incomeCategoryId = incomeCategoryId,
+            )
+            val groupIds = transactionDao.findGroupIdsOfSource(id)
+            transferDao.deleteBySource(id)
+            transactionDao.deleteBySource(id)
+            transactionDao.insertAll(kept.map { it.input.toEntity(it.importKey) })
+            if (groupIds.isNotEmpty()) groupDao.deleteEmpty(groupIds)
+            // Its balance entries and payee rules go with it, through their foreign keys.
             dao.deleteById(id)
         }
     }

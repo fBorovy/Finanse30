@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.domain.usecase
 
+import com.fborowy.finanse30.domain.model.SourceEntries
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -27,6 +28,8 @@ class RenameUseCasesTest {
         override suspend fun setInvestment(id: Long, isInvestment: Boolean) = Unit
         override suspend fun countSourceUses(id: Long): Int = 0
         override suspend fun deleteSource(id: Long, replacementId: Long?) = Unit
+        override suspend fun getSourceEntries(id: Long) = SourceEntries(0, 0, 0)
+        override suspend fun deleteSourceWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) = Unit
     }
 
     private class FakeCategories(vararg categories: Category) : CategoryRepository {

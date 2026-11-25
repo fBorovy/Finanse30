@@ -1,0 +1,73 @@
+package com.fborowy.finanse30.domain.model
+
+import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SourceDeletionTest {
+
+    private val bank = 1L
+    private val revolut = 2L
+    private val broker = 3L
+    private val date = LocalDate.of(2026, 11, 20)
+
+    private fun transfer(id: Long, from: Long, to: Long, title: String?, sent: Long, received: Long = sent) = Transfer(
+        id = id,
+        title = title,
+        date = date,
+        fromSourceId = from,
+        fromSourceName = "",
+        sentAmountMinor = sent,
+        sentCurrencyCode = "PLN",
+        toSourceId = to,
+        toSourceName = "",
+        receivedAmountMinor = received,
+        receivedCurrencyCode = if (received == sent) "PLN" else "EUR",
+        fromImportKey = "from-$id",
+        toImportKey = "to-$id",
+    )
+
+    @Test
+    fun `money sent to the deleted source stays as an expense and money from it as an income`() {
+        val kept = transfersKeptOnOtherSources(
+            sourceId = revolut,
+            sourceName = "Revolut",
+            transfers = listOf(
+                transfer(1, from = bank, to = revolut, title = "Zasilenie", sent = 50000),
+                transfer(2, from = revolut, to = broker, title = null, sent = 10000, received = 2300),
+                transfer(3, from = bank, to = broker, title = "Nie dotyczy", sent = 100),
+            ),
+            expenseCategoryId = 10,
+            incomeCategoryId = 20,
+        )
+
+        assertEquals(
+            listOf(
+                KeptTransfer(TransactionInput("Zasilenie", 50000, "PLN", date, bank, 10, null), "from-1"),
+                // The receiving side's amount and currency, and the deleted source's name as the title.
+                KeptTransfer(TransactionInput("Revolut", 2300, "EUR", date, broker, 20, null), "to-2"),
+            ),
+            kept,
+        )
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `a category is needed for each direction there are transfers in`() {
+        transfersKeptOnOtherSources(
+            sourceId = revolut,
+            sourceName = "Revolut",
+            transfers = listOf(transfer(1, from = bank, to = revolut, title = null, sent = 100)),
+            expenseCategoryId = null,
+            incomeCategoryId = 20,
+        )
+    }
+
+    @Test
+    fun `the counts say which categories are needed`() {
+        val entries = SourceEntries(transactionCount = 5, transfersInCount = 2, transfersOutCount = 0)
+
+        assertEquals(true, entries.needsExpenseCategory)
+        assertEquals(false, entries.needsIncomeCategory)
+        assertEquals(2, entries.transferCount)
+    }
+}
