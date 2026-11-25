@@ -170,7 +170,7 @@ class TableStatementsTest {
         val result = readStatement(xlsx(header, rows)) as StatementReadResult.Read
 
         assertEquals(listOf("ZABKA Z1234 K.1", "Anna Kowalska"), result.rows.map { it.payee })
-        assertEquals(card, result.rows[0].description)
+        assertEquals("ANNA MARIA KOWALSKA RADOM ZABKA Z1234 K.1 POL", result.rows[0].description)
         assertTrue(result.rows[0].importKey.contains(":$card:$card"))
     }
 

@@ -181,7 +181,7 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
     }
     return StatementReadResult.Read(
         bankName = profile.bankName,
-        rows = rows.withUniqueKeys(),
+        rows = rows.withUniqueKeys().map { it.withoutNoise() },
         skippedCount = skipped,
         profileId = profile.id,
         balances = profile.balance?.let { lastBalances(booked, it) }.orEmpty(),

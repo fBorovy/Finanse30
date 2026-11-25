@@ -1,10 +1,54 @@
 package com.fborowy.finanse30.domain.statement
 
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PayeesTest {
+
+    private fun row(payee: String, description: String, amountMinor: Long = -699) = StatementRow(
+        date = LocalDate.of(2026, 11, 12),
+        amountMinor = amountMinor,
+        currencyCode = "PLN",
+        payee = payee,
+        description = description,
+        suggestion = RowSuggestion.EXPENSE,
+        importKey = "key",
+    )
+
+    @Test
+    fun `account numbers, masked cards and the row's own amount and date are taken out of the text`() {
+        val cleaned = row(
+            payee = "ZABKA Z1234 K.1 RADOM",
+            description = "Płatność kartą 12.11.2026 Nr karty 4246xx1234 /OPF/ PL1234567890123456789012345 POL 6,99 PLN 2026-11-12",
+        ).withoutNoise()
+
+        assertEquals("ZABKA Z1234 K.1 RADOM", cleaned.payee)
+        assertEquals("Płatność kartą Nr karty /OPF/ POL", cleaned.description)
+        assertEquals("key", cleaned.importKey)
+    }
+
+    @Test
+    fun `spaced account numbers go, and short numbers, other amounts and other dates stay`() {
+        val cleaned = row(
+            payee = "Jan Nowak 12 1234 5678 9012 3456 7890 1234",
+            description = "BLIK 12345678901 tel. 500600700 zwrot 6,99 za 2 bilety z 01.11.2026, razem 13,98 PLN",
+        ).withoutNoise()
+
+        assertEquals("Jan Nowak", cleaned.payee)
+        assertEquals(
+            "BLIK 12345678901 tel. 500600700 zwrot 6,99 za 2 bilety z 01.11.2026, razem 13,98 PLN",
+            cleaned.description,
+        )
+    }
+
+    @Test
+    fun `an amount is matched whole, with either separator and the currency on either side`() {
+        assertEquals("Zwrot", row("", "Zwrot 1234.50 PLN", amountMinor = 123450).withoutNoise().description)
+        assertEquals("Zwrot", row("", "Zwrot PLN -1234,50", amountMinor = -123450).withoutNoise().description)
+        assertEquals("Zwrot 11234,50 PLN", row("", "Zwrot 11234,50 PLN", amountMinor = 123450).withoutNoise().description)
+    }
 
     @Test
     fun `a party cell gives the first line that isn't an account number`() {

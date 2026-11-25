@@ -86,7 +86,7 @@ internal fun readMt940(bytes: ByteArray): StatementReadResult {
     val bankName = BANKS_BY_CODE[account.drop(4).take(3)] ?: "MT940"
     return StatementReadResult.Read(
         bankName = bankName,
-        rows = rows.withUniqueKeys(),
+        rows = rows.withUniqueKeys().map { it.withoutNoise() },
         skippedCount = 0,
         balances = balances,
     )

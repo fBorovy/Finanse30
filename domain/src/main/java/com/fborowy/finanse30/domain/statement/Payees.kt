@@ -1,6 +1,43 @@
 package com.fborowy.finanse30.domain.statement
 
 import java.text.Normalizer
+import java.time.format.DateTimeFormatter
+import kotlin.math.abs
+
+/**
+ * An account number anywhere in a text: 20 or more digits, spaced or not, with an optional country
+ * code. ING cuts some short to fit its fields. Nothing else in a statement is that long: BLIK and
+ * phone numbers have at most 11 digits.
+ */
+private val ACCOUNT_NUMBER_IN_TEXT = Regex("""(?<![\p{L}\d])(?:[A-Z]{2} ?)?\d(?: ?\d){19,33}(?!\d)""")
+
+/** A card number with its middle hidden, as in "424242------1234" or "4246xx1234". */
+private val MASKED_CARD = Regex("""(?<!\d)\d{4,6}[-xX*]{2,}\d{4}(?!\d)""")
+
+private val TEXT_DATES = listOf("yyyy-MM-dd", "dd.MM.yyyy", "dd-MM-yyyy", "dd/MM/yyyy").map(DateTimeFormatter::ofPattern)
+
+/**
+ * The row without what says nothing about who was paid: account numbers, masked card numbers, and
+ * its own amount, currency and date written into the text. Every format's rows go through this, so
+ * a bank read by matching its columns gets it too. Keys aren't changed, so earlier imports are
+ * still recognised.
+ */
+internal fun StatementRow.withoutNoise(): StatementRow =
+    copy(payee = payee.withoutNoiseOf(this), description = description.withoutNoiseOf(this))
+
+private fun String.withoutNoiseOf(row: StatementRow): String {
+    val amount = "%d[.,]%02d".format(abs(row.amountMinor) / 100, abs(row.amountMinor) % 100)
+    val currency = Regex.escape(row.currencyCode)
+    // An amount counts only with its currency next to it, so a number in a title stays.
+    val amountWithCurrency = Regex("""(?<![\d.,])-?$amount\s*$currency\b|\b$currency\s*-?$amount(?![\d.,])""")
+    val dates = TEXT_DATES.map { Regex.escape(row.date.format(it)) }
+    val ownDate = Regex("""(?<!\d)(?:${dates.joinToString("|")})(?!\d)""")
+    return replace(ACCOUNT_NUMBER_IN_TEXT, " ")
+        .replace(MASKED_CARD, " ")
+        .replace(amountWithCurrency, " ")
+        .replace(ownDate, " ")
+        .collapseSpaces()
+}
 
 private val ACCOUNT_NUMBER = Regex("""[A-Z]{0,2}\d{10,34}""")
 
