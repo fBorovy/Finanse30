@@ -37,6 +37,29 @@ class PayeesTest {
     }
 
     @Test
+    fun `titles from earlier imports lose card details and leading account numbers`() {
+        assertEquals(
+            "ZABKA Z1234 K.1",
+            cleanedImportTitle("424242------1234 ANNA KOWALSKA RADOM ZABKA Z1234 K.1 POL 6,99 PLN 2026-11-12"),
+        )
+        assertEquals("Ewa Wiśniewska", cleanedImportTitle("12345678901234567890123456 Ewa Wiśniewska"))
+        assertEquals("Jan Nowak", cleanedImportTitle("PL12 1234 5678 9012 3456 7890 1234 Jan Nowak"))
+        // The address can't be told apart from the name any more, so it stays.
+        assertEquals(
+            "FIRMA SP. Z O.O. ALEJA ZIELONA 18 02-653 WARSZAWA PL",
+            cleanedImportTitle("12345678901234567890123456 FIRMA SP. Z O.O. ALEJA ZIELONA 18 02-653 WARSZAWA PL"),
+        )
+    }
+
+    @Test
+    fun `titles typed by the user or with only an account number are left alone`() {
+        assertNull(cleanedImportTitle("Pokój listopad"))
+        assertNull(cleanedImportTitle("Biedronka"))
+        assertNull(cleanedImportTitle("12345678901234567890123456"))
+        assertNull(cleanedImportTitle("123 Pizza"))
+    }
+
+    @Test
     fun `other descriptions aren't card payments`() {
         assertNull(cardPaymentShop("Kwota opłat/prowizji -9.99 PLN"))
         assertNull(cardPaymentShop("Przelew na telefon Dla Anna Kowalska Od JAN NOWAK"))

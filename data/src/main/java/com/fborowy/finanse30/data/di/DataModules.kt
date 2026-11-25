@@ -18,6 +18,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_7_8
 import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import com.fborowy.finanse30.data.local.MIGRATION_9_10
 import com.fborowy.finanse30.data.local.MIGRATION_10_11
+import com.fborowy.finanse30.data.local.MIGRATION_11_12
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.SeedCallback
@@ -70,6 +71,7 @@ internal object DatabaseModule {
                 MIGRATION_8_9,
                 MIGRATION_9_10,
                 MIGRATION_10_11,
+                MIGRATION_11_12,
             )
             .build()
 

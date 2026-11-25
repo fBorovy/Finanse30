@@ -15,6 +15,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_7_8
 import com.fborowy.finanse30.data.local.MIGRATION_8_9
 import com.fborowy.finanse30.data.local.MIGRATION_9_10
 import com.fborowy.finanse30.data.local.MIGRATION_10_11
+import com.fborowy.finanse30.data.local.MIGRATION_11_12
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -447,16 +448,51 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To11KeepsTransactions() {
+    fun migrating11To12CleansTitlesOfImportedBnpRowsOnly() {
+        val card = "424242------1234 ANNA KOWALSKA RADOM ZABKA Z1234 K.1 POL 6,99 PLN 2026-11-12"
+        val titles = mapOf(
+            10L to card to "bnp:46338:-6.99:PLN:$card:$card",
+            11L to "12345678901234567890123456 Ewa Wiśniewska" to "bnp:46337:-930.00:PLN:x:Pokój",
+            12L to "Pokój listopad" to "bnp:46336:-930.00:PLN:y:Pokój",
+            // Typed by hand, and imported from another bank: neither is changed.
+            13L to "12345678901234567890123456 Jan" to null,
+            14L to card to "revolut:2026-11-12:-6.99:PLN:z:",
+        )
+        helper.createDatabase(DB_NAME, 11).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            titles.forEach { (idAndTitle, key) ->
+                db.execSQL(
+                    "INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, importKey) " +
+                        "VALUES (?, ?, 100, 'PLN', 20000, 1, 1, ?)",
+                    arrayOf(idAndTitle.first, idAndTitle.second, key),
+                )
+            }
+        }
+
+        // Also checks that the structure is unchanged and matches the version 12 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 12, true, MIGRATION_11_12).use { db ->
+            db.query("SELECT title FROM transactions ORDER BY id").use { cursor ->
+                val migrated = generateSequence { if (cursor.moveToNext()) cursor.getString(0) else null }.toList()
+                assertEquals(
+                    listOf("ZABKA Z1234 K.1", "Ewa Wiśniewska", "Pokój listopad", "12345678901234567890123456 Jan", card),
+                    migrated,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To12KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 11, true,
+            DB_NAME, 12, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

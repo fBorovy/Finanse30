@@ -46,6 +46,19 @@ fun cardPaymentShop(text: String, owners: Collection<String> = emptyList()): Str
     return shopWords.joinToString(" ").ifEmpty { null }
 }
 
+/** A Polish account number, with or without "PL" and spaces in groups of four, then a space. */
+private val LEADING_ACCOUNT_NUMBER = Regex("""^(?:PL)?\d{2}(?: ?\d{4}){6}\s+""")
+
+/**
+ * What a title given by an earlier import, which joined a party cell's lines, becomes as imports
+ * name payees now: a card payment's shop, or the name after an account number. An address after a
+ * name stays, because nothing marks where the name ends once the lines are joined. Returns null
+ * when [title] isn't one of these.
+ */
+fun cleanedImportTitle(title: String): String? =
+    cardPaymentShop(title)
+        ?: LEADING_ACCOUNT_NUMBER.find(title)?.let { title.substring(it.range.last + 1).trim().ifEmpty { null } }
+
 private val MARKS = Regex("""\p{Mn}+""")
 
 /** "Wiśniewska" and "WISNIEWSKA" compare as the same word, as cards are printed without Polish letters. */

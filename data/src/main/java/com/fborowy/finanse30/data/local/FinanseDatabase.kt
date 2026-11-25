@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.fborowy.finanse30.data.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.statement.cleanedImportTitle
 
 @Database(
     entities = [
@@ -22,7 +23,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
         BalanceEntryEntity::class,
         RefundLinkEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -275,5 +276,21 @@ internal val MIGRATION_10_11 = object : Migration(10, 11) {
             """.trimIndent(),
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_refund_links_expenseId` ON `refund_links` (`expenseId`)")
+    }
+}
+
+/**
+ * Changes no structure. BNP rows imported before payees were read without account numbers and card
+ * details keep titles such as "12345678901234567890123456 Jan Kowalski", so those titles are cleaned
+ * as a new import would name them. Titles the user typed or a rule gave don't look like that.
+ */
+internal val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.query("SELECT id, title FROM transactions WHERE importKey LIKE 'bnp:%'").use { cursor ->
+            while (cursor.moveToNext()) {
+                val cleaned = cleanedImportTitle(cursor.getString(1)) ?: continue
+                db.execSQL("UPDATE transactions SET title = ? WHERE id = ?", arrayOf<Any>(cleaned, cursor.getLong(0)))
+            }
+        }
     }
 }
