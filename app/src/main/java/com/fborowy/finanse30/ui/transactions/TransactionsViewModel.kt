@@ -11,6 +11,7 @@ import com.fborowy.finanse30.domain.list.buildListItems
 import com.fborowy.finanse30.domain.list.fromSource
 import com.fborowy.finanse30.domain.list.matching
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
@@ -20,6 +21,7 @@ import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.summarize
+import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
@@ -103,11 +105,12 @@ private data class ListOptions(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    private val transactionRepository: TransactionRepository,
+    transactionRepository: TransactionRepository,
     transferRepository: TransferRepository,
     sourceRepository: SourceRepository,
     observeBalances: ObserveSourceBalancesUseCase,
     refundRepository: RefundRepository,
+    private val entryRepository: EntryRepository,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
 ) : ViewModel() {
@@ -240,7 +243,7 @@ class TransactionsViewModel @Inject constructor(
         val ids = selection.value.transactionIds
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            transactionRepository.deleteTransactions(ids)
+            entryRepository.deleteEntries(EntryIds(transactionIds = ids))
             clearSelection()
         }
     }

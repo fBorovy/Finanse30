@@ -15,6 +15,15 @@ data class Category(val id: Long, val name: String, val type: TransactionType)
 /** Transactions shown together as one row, such as everything from a trip. */
 data class TransactionGroup(val id: Long, val name: String)
 
+/** Entries picked together on the transaction list: transactions, transfers and balance entries. */
+data class EntryIds(
+    val transactionIds: Set<Long> = emptySet(),
+    val transferIds: Set<Long> = emptySet(),
+    val balanceEntryIds: Set<Long> = emptySet(),
+) {
+    val count: Int get() = transactionIds.size + transferIds.size + balanceEntryIds.size
+}
+
 /**
  * A name the user's accounts are held in, such as "Piotr Zawada". A statement row whose other party
  * has this name is money moved between the user's own accounts.

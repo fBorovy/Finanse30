@@ -4,6 +4,7 @@ import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
@@ -143,9 +144,12 @@ interface TransactionRepository {
 
     /** A group left with no transactions is deleted too. */
     suspend fun deleteTransaction(id: Long)
+}
 
+/** The transaction list's entries of every kind, deleted together. */
+interface EntryRepository {
     /** Deletes all of them or, if that fails, none. Groups left with no transactions are deleted too. */
-    suspend fun deleteTransactions(ids: Collection<Long>)
+    suspend fun deleteEntries(ids: EntryIds)
 }
 
 /** Which incomes pay back which expenses. */

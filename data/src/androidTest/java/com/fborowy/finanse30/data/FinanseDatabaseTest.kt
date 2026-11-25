@@ -10,6 +10,7 @@ import com.fborowy.finanse30.data.local.SeedCallback
 import com.fborowy.finanse30.data.repository.BalanceRepositoryImpl
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
+import com.fborowy.finanse30.data.repository.EntryRepositoryImpl
 import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
 import com.fborowy.finanse30.data.repository.OwnerNameRepositoryImpl
@@ -20,6 +21,7 @@ import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.ImportedTransaction
@@ -318,16 +320,33 @@ class FinanseDatabaseTest {
     }
 
     @Test
-    fun severalTransactionsAreDeletedTogetherWithTheGroupTheyEmpty() = runBlocking {
+    fun entriesOfEveryKindAreDeletedTogetherWithTheGroupTheyEmpty() = runBlocking {
+        val entries = EntryRepositoryImpl(
+            database,
+            database.transactionDao(),
+            database.transferDao(),
+            database.balanceEntryDao(),
+            database.groupDao(),
+        )
         addThree()
+        val (cash, broker) = twoSources()
         groups.addGroup("Wyjazd")
         val trip = groups.observeGroups().first().single()
         val (a, b, c) = allTransactions().sortedBy { it.title }
         groups.assignToGroup(listOf(a.id, b.id), trip.id)
+        val date = LocalDate.of(2026, 11, 5)
+        transfers.addTransfer(TransferInput("Wpłata", date, cash.id, 100, "PLN", broker.id, 100, "PLN"))
+        transfers.addTransfer(TransferInput("Wypłata", date, broker.id, 50, "PLN", cash.id, 50, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, date, 1000, "PLN"))
+        balances.saveBalanceEntry(null, BalanceEntryInput(broker.id, date, 500, "PLN"))
+        val deposit = allTransfers().single { it.title == "Wpłata" }
+        val cashEntry = balances.observeBalanceEntries().first().single { it.sourceId == cash.id }
 
-        transactions.deleteTransactions(listOf(a.id, b.id))
+        entries.deleteEntries(EntryIds(setOf(a.id, b.id), setOf(deposit.id), setOf(cashEntry.id)))
 
         assertEquals(listOf(c.id), allTransactions().map { it.id })
+        assertEquals(listOf("Wypłata"), allTransfers().map { it.title })
+        assertEquals(listOf(broker.id), balances.observeBalanceEntries().first().map { it.sourceId })
         assertTrue(groups.observeGroups().first().isEmpty())
     }
 

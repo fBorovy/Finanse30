@@ -298,6 +298,9 @@ internal interface TransferDao {
     @Update(entity = TransferEntity::class)
     suspend fun update(transfer: TransferUpdate)
 
+    @Query("DELETE FROM transfers WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: Collection<Long>)
+
     @Query("DELETE FROM transfers WHERE id = :id")
     suspend fun deleteById(id: Long)
 
@@ -396,6 +399,9 @@ internal interface BalanceEntryDao {
 
     @Update
     suspend fun update(entry: BalanceEntryEntity)
+
+    @Query("DELETE FROM balance_entries WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: Collection<Long>)
 
     @Query("DELETE FROM balance_entries WHERE id = :id")
     suspend fun deleteById(id: Long)

@@ -79,7 +79,6 @@ class AddUseCasesTest {
             updated.add(id to input)
         }
         override suspend fun deleteTransaction(id: Long) = Unit
-        override suspend fun deleteTransactions(ids: Collection<Long>) = Unit
     }
 
     private class NoRefunds : RefundRepository {

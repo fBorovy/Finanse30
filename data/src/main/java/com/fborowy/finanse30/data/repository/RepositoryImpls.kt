@@ -33,6 +33,7 @@ import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
@@ -53,6 +54,7 @@ import com.fborowy.finanse30.domain.money.movementsOf
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.OwnerNameRepository
@@ -307,10 +309,25 @@ internal class TransactionRepositoryImpl @Inject constructor(
         database.leavingGroups(dao, groupDao, listOf(id)) { dao.update(input.toUpdate(id)) }
     }
 
-    override suspend fun deleteTransaction(id: Long) = deleteTransactions(listOf(id))
+    override suspend fun deleteTransaction(id: Long) {
+        database.leavingGroups(dao, groupDao, listOf(id)) { dao.deleteByIds(listOf(id)) }
+    }
+}
 
-    override suspend fun deleteTransactions(ids: Collection<Long>) {
-        database.leavingGroups(dao, groupDao, ids) { dao.deleteByIds(ids) }
+internal class EntryRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
+    private val transactionDao: TransactionDao,
+    private val transferDao: TransferDao,
+    private val balanceEntryDao: BalanceEntryDao,
+    private val groupDao: GroupDao,
+) : EntryRepository {
+
+    override suspend fun deleteEntries(ids: EntryIds) {
+        database.leavingGroups(transactionDao, groupDao, ids.transactionIds) {
+            if (ids.transactionIds.isNotEmpty()) transactionDao.deleteByIds(ids.transactionIds)
+            if (ids.transferIds.isNotEmpty()) transferDao.deleteByIds(ids.transferIds)
+            if (ids.balanceEntryIds.isNotEmpty()) balanceEntryDao.deleteByIds(ids.balanceEntryIds)
+        }
     }
 }
 
