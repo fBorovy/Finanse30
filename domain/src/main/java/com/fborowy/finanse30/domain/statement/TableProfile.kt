@@ -185,6 +185,7 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
         skippedCount = skipped,
         profileId = profile.id,
         balances = profile.balance?.let { lastBalances(booked, it) }.orEmpty(),
+        ownerNames = owners,
     )
 }
 

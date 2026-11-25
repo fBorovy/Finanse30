@@ -48,6 +48,8 @@ sealed interface StatementReadResult {
         val profileId: String? = null,
         /** Balances the statement states, consistent with [rows]; empty when it states none. */
         val balances: List<StatementBalance> = emptyList(),
+        /** The names the statement's account is held in, for banks that write them; empty otherwise. */
+        val ownerNames: Set<String> = emptySet(),
     ) : StatementReadResult
 
     /**

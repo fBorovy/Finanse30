@@ -154,7 +154,7 @@ class TableStatementsTest {
     }
 
     @Test
-    fun `a BNP card payment is titled by the shop, without the owner who holds the card`() {
+    fun `a BNP card payment is titled by the shop, without the owner who holds the card, whose name is returned`() {
         val header = listOf(
             "Data transakcji", "Data zaksięgowania", "Data odrzucenia", "Kwota", "Waluta", "Nadawca", "Odbiorca",
             "Opis", "Produkt", "Typ transakcji", "Kwota zlecenia", "Waluta zlecenia", "Status", "Saldo po transakcji",
@@ -170,6 +170,8 @@ class TableStatementsTest {
         val result = readStatement(xlsx(header, rows)) as StatementReadResult.Read
 
         assertEquals(listOf("ZABKA Z1234 K.1", "Anna Kowalska"), result.rows.map { it.payee })
+        // Her name as the bank writes it on her side of the transfer, for recognising her elsewhere.
+        assertEquals(setOf("KOWALSKA ANNA MARIA"), result.ownerNames)
         assertEquals("ANNA MARIA KOWALSKA RADOM ZABKA Z1234 K.1 POL", result.rows[0].description)
         assertTrue(result.rows[0].importKey.contains(":$card:$card"))
     }
