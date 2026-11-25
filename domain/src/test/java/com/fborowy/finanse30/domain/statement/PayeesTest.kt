@@ -104,6 +104,22 @@ class PayeesTest {
     }
 
     @Test
+    fun `a name is found as whole words in any order, ignoring case and Polish letters`() {
+        assertEquals(true, containsName("To PIOTR ZAWADA", "Piotr Zawada"))
+        assertEquals(true, containsName("Przelew od ŁUKASZ ŻÓŁW", "Lukasz Zolw"))
+        assertEquals(true, containsName("Anna Kowalska-Nowak", "KOWALSKA-NOWAK ANNA"))
+        assertEquals(false, containsName("Piotr Nowak", "Piotr Zawada"))
+        assertEquals(false, containsName("Piotrek Zawada", "Piotr Zawada"))
+        assertEquals(false, containsName("Piotr Zawada", ""))
+    }
+
+    @Test
+    fun `the same name is recognised in another word order`() {
+        assertEquals(true, isSameName("ZAWADA PIOTR", "Piotr Zawada"))
+        assertEquals(false, isSameName("Piotr Zawada", "Piotr Jan Zawada"))
+    }
+
+    @Test
     fun `other descriptions aren't card payments`() {
         assertNull(cardPaymentShop("Kwota opłat/prowizji -9.99 PLN"))
         assertNull(cardPaymentShop("Przelew na telefon Dla Anna Kowalska Od JAN NOWAK"))

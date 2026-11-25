@@ -96,6 +96,22 @@ fun cleanedImportTitle(title: String): String? =
     cardPaymentShop(title)
         ?: LEADING_ACCOUNT_NUMBER.find(title)?.let { title.substring(it.range.last + 1).trim().ifEmpty { null } }
 
+private val NOT_LETTERS = Regex("""[^\p{L}]+""")
+
+private fun nameWords(text: String): List<String> = text.split(NOT_LETTERS).filter { it.isNotEmpty() }.map(::comparable)
+
+/**
+ * Whether every word of [name] is in [text], in any order, ignoring case and Polish letters, so
+ * "To Piotr Zawada" and "ZAWADA PIOTR" both contain "Piotr Zawada".
+ */
+fun containsName(text: String, name: String): Boolean {
+    val wanted = nameWords(name)
+    return wanted.isNotEmpty() && nameWords(text).toSet().containsAll(wanted)
+}
+
+/** Whether [a] and [b] are the same name, as "ZAWADA PIOTR" and "Piotr Zawada" are. */
+fun isSameName(a: String, b: String): Boolean = nameWords(a).sorted() == nameWords(b).sorted()
+
 private val MARKS = Regex("""\p{Mn}+""")
 
 /** "Wiśniewska" and "WISNIEWSKA" compare as the same word, as cards are printed without Polish letters. */

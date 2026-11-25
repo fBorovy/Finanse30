@@ -73,7 +73,9 @@ data class ImportPreview(
  * Rows whose key is in [importedKeys] are left out. A row matching an entry typed by hand in
  * [existingTransactions] or [existingTransfers] (same source, amount and currency, at most
  * [MATCH_DAYS] apart, with no key yet) is linked to it; each entry is used once, by the row
- * closest in date. Other rows get a decision from [rules] or from what the statement suggests.
+ * closest in date. Other rows get a decision from [rules] or from what the statement suggests. A
+ * row whose payee has one of [ownerNames] is money from or to the user's other account, so without
+ * a rule it's suggested as a transfer.
  */
 fun buildImportPreview(
     sourceId: Long,
@@ -83,6 +85,7 @@ fun buildImportPreview(
     categories: List<Category>,
     existingTransactions: List<Transaction>,
     existingTransfers: List<Transfer>,
+    ownerNames: Collection<String> = emptyList(),
 ): ImportPreview {
     val newRows = rows.filterNot { it.importKey in importedKeys }
     val matches = findMatches(sourceId, newRows, existingTransactions, existingTransfers)
@@ -90,9 +93,10 @@ fun buildImportPreview(
 
     val previewRows = newRows.mapIndexed { index, row ->
         val rule = rules.matching(row.payee)
+        val isOwner = ownerNames.any { containsName(row.payee, it) }
         PreviewRow(
             row = row,
-            decision = decide(row, rule?.target, categoryTypes),
+            decision = decide(row, rule?.target, categoryTypes, isOwner),
             match = matches[index],
             rule = rule?.keyword,
             title = rule?.title,
@@ -107,12 +111,19 @@ private fun List<PayeeRule>.matching(payee: String): PayeeRule? {
     return filter { it.keyword.isNotBlank() && upper.contains(it.keyword.uppercase()) }.maxByOrNull { it.keyword.length }
 }
 
-private fun decide(row: StatementRow, target: PayeeRuleTarget?, categoryTypes: Map<Long, TransactionType>): ImportDecision {
+private fun decide(
+    row: StatementRow,
+    target: PayeeRuleTarget?,
+    categoryTypes: Map<Long, TransactionType>,
+    isOwner: Boolean,
+): ImportDecision {
     val isOut = row.amountMinor < 0
     return when {
         row.suggestion == RowSuggestion.SKIP -> ImportDecision.Skip
         target is PayeeRuleTarget.OwnSource -> ImportDecision.Transfer(target.sourceId)
         row.suggestion == RowSuggestion.TRANSFER -> ImportDecision.Transfer(null)
+        // A rule the user made knows better, such as a category for the owner's own business.
+        isOwner && target == null -> ImportDecision.Transfer(null)
         else -> {
             val type = if (isOut) TransactionType.EXPENSE else TransactionType.INCOME
             // A rule's category only fits rows going the same way, such as a refund from a shop.

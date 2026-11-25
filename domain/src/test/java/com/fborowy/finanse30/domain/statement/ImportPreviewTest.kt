@@ -60,6 +60,47 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `a payee with the owner's name is suggested as a transfer and keeps its title`() {
+        val rows = listOf(
+            row("a", 50000, payee = "Piotr Zawada"),
+            row("b", -20000, payee = "To PIOTR ZAWADA"),
+            row("c", -3000, payee = "Piotr Nowak"),
+            row("d", 1500, payee = "Jan Kowalski"),
+        )
+
+        val preview = preview(rows, ownerNames = listOf("Zawada Piotr"))
+
+        assertEquals(
+            listOf(
+                ImportDecision.Transfer(null), ImportDecision.Transfer(null),
+                ImportDecision.Expense(null), ImportDecision.Income(null),
+            ),
+            preview.rows.map { it.decision },
+        )
+        assertEquals(listOf(null, null, null, null), preview.rows.map { it.title })
+    }
+
+    @Test
+    fun `a rule decides a row from the owner's name, and other suggestions stay`() {
+        val rules = listOf(
+            PayeeRule(1, "PIOTR ZAWADA ACME", PayeeRuleTarget.Category(salary.id), null),
+            PayeeRule(2, "TO PIOTR", PayeeRuleTarget.OwnSource(revolut), null),
+        )
+        val rows = listOf(
+            row("a", 500000, payee = "Piotr Zawada ACME"),
+            row("b", -20000, payee = "To Piotr Zawada"),
+            row("c", -100, payee = "Piotr Zawada", suggestion = RowSuggestion.SKIP),
+        )
+
+        val preview = preview(rows, rules = rules, ownerNames = listOf("Piotr Zawada"))
+
+        assertEquals(
+            listOf(ImportDecision.Income(salary.id), ImportDecision.Transfer(revolut), ImportDecision.Skip),
+            preview.rows.map { it.decision },
+        )
+    }
+
+    @Test
     fun `a rule's title becomes the title of the rows it fills in`() {
         val rules = listOf(
             PayeeRule(1, "JMP S.A. BIEDRONKA", PayeeRuleTarget.Category(grocery.id), "Biedronka"),
@@ -287,7 +328,8 @@ class ImportPreviewTest {
         transactions: List<Transaction> = emptyList(),
         transfers: List<Transfer> = emptyList(),
         sourceId: Long = bank,
-    ) = buildImportPreview(sourceId, rows, importedKeys, rules, categories, transactions, transfers)
+        ownerNames: List<String> = emptyList(),
+    ) = buildImportPreview(sourceId, rows, importedKeys, rules, categories, transactions, transfers, ownerNames)
 
     private fun row(
         key: String,
