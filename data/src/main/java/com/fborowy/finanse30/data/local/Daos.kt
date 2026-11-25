@@ -163,8 +163,8 @@ internal interface TransactionDao {
     @Update(entity = TransactionEntity::class)
     suspend fun update(transaction: TransactionUpdate)
 
-    @Query("DELETE FROM transactions WHERE id = :id")
-    suspend fun deleteById(id: Long)
+    @Query("DELETE FROM transactions WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: Collection<Long>)
 
     @Query("UPDATE transactions SET groupId = :groupId WHERE id IN (:ids)")
     suspend fun setGroup(ids: Collection<Long>, groupId: Long?)

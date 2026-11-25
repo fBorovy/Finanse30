@@ -252,8 +252,10 @@ internal class TransactionRepositoryImpl @Inject constructor(
         database.leavingGroups(dao, groupDao, listOf(id)) { dao.update(input.toUpdate(id)) }
     }
 
-    override suspend fun deleteTransaction(id: Long) {
-        database.leavingGroups(dao, groupDao, listOf(id)) { dao.deleteById(id) }
+    override suspend fun deleteTransaction(id: Long) = deleteTransactions(listOf(id))
+
+    override suspend fun deleteTransactions(ids: Collection<Long>) {
+        database.leavingGroups(dao, groupDao, ids) { dao.deleteByIds(ids) }
     }
 }
 

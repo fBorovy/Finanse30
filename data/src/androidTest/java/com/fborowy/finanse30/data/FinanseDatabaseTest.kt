@@ -298,6 +298,20 @@ class FinanseDatabaseTest {
     }
 
     @Test
+    fun severalTransactionsAreDeletedTogetherWithTheGroupTheyEmpty() = runBlocking {
+        addThree()
+        groups.addGroup("Wyjazd")
+        val trip = groups.observeGroups().first().single()
+        val (a, b, c) = allTransactions().sortedBy { it.title }
+        groups.assignToGroup(listOf(a.id, b.id), trip.id)
+
+        transactions.deleteTransactions(listOf(a.id, b.id))
+
+        assertEquals(listOf(c.id), allTransactions().map { it.id })
+        assertTrue(groups.observeGroups().first().isEmpty())
+    }
+
+    @Test
     fun aGroupIsDeletedWhenItsLastTransactionIsMovedOut() = runBlocking {
         addThree()
         groups.addGroup("Wyjazd")

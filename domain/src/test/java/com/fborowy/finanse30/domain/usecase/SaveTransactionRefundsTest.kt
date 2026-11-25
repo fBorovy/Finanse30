@@ -33,6 +33,7 @@ class SaveTransactionRefundsTest {
             stored[id] = stored.getValue(id).copy(amountMinor = input.amountMinor, currencyCode = input.currencyCode)
         }
         override suspend fun deleteTransaction(id: Long) = Unit
+        override suspend fun deleteTransactions(ids: Collection<Long>) = Unit
     }
 
     private class FakeRefunds : RefundRepository {

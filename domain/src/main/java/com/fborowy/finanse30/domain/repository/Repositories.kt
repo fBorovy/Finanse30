@@ -116,6 +116,9 @@ interface TransactionRepository {
 
     /** A group left with no transactions is deleted too. */
     suspend fun deleteTransaction(id: Long)
+
+    /** Deletes all of them or, if that fails, none. Groups left with no transactions are deleted too. */
+    suspend fun deleteTransactions(ids: Collection<Long>)
 }
 
 /** Which incomes pay back which expenses. */
