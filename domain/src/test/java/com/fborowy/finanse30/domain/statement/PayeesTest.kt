@@ -120,6 +120,17 @@ class PayeesTest {
     }
 
     @Test
+    fun `only names not known yet are added, each once`() {
+        assertEquals(
+            listOf("KOWALSKA ANNA"),
+            newOwnerNames(
+                found = listOf("ZAWADA PIOTR", "KOWALSKA ANNA", "Anna Kowalska", " "),
+                known = listOf("Piotr Zawada"),
+            ),
+        )
+    }
+
+    @Test
     fun `other descriptions aren't card payments`() {
         assertNull(cardPaymentShop("Kwota opłat/prowizji -9.99 PLN"))
         assertNull(cardPaymentShop("Przelew na telefon Dla Anna Kowalska Od JAN NOWAK"))

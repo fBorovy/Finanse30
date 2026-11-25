@@ -137,6 +137,7 @@ class ImportViewModel @Inject constructor(
         val bankName: String = "",
         val statementRows: List<StatementRow> = emptyList(),
         val balances: List<StatementBalance> = emptyList(),
+        val ownerNames: Set<String> = emptySet(),
         val skippedCount: Int = 0,
         val alreadyImportedCount: Int = 0,
         val sourceId: Long? = null,
@@ -285,6 +286,7 @@ class ImportViewModel @Inject constructor(
             bankName = result.bankName,
             statementRows = result.rows,
             balances = result.balances,
+            ownerNames = result.ownerNames,
             skippedCount = result.skippedCount,
             source = result.source,
             canMatchAgain = result.rows.isEmpty() && result.source != null &&
@@ -340,7 +342,7 @@ class ImportViewModel @Inject constructor(
         val rows = session.value.statementRows
         session.update { it.copy(sourceId = source.id, isEdited = false) }
         viewModelScope.launch {
-            val preview = prepareImport(source.id, rows)
+            val preview = prepareImport(source.id, rows, session.value.ownerNames)
             keywords.clear()
             titles.clear()
             preview.rows.forEachIndexed { index, row -> keywords[index] = row.rule ?: suggestKeyword(row.row.payee) }
@@ -507,6 +509,7 @@ class ImportViewModel @Inject constructor(
                 current.rows.mapIndexed { index, row -> row.preview.copy(title = titles[index] ?: row.preview.title) },
                 rulesToSave(current.rows),
                 current.balances,
+                current.ownerNames,
             )
             session.update { state ->
                 when (result) {

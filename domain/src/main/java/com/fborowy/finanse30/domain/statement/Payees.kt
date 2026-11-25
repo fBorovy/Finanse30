@@ -112,6 +112,13 @@ fun containsName(text: String, name: String): Boolean {
 /** Whether [a] and [b] are the same name, as "ZAWADA PIOTR" and "Piotr Zawada" are. */
 fun isSameName(a: String, b: String): Boolean = nameWords(a).sorted() == nameWords(b).sorted()
 
+/** The names in [found] that aren't already [known], each once, compared as [isSameName] does. */
+fun newOwnerNames(found: Collection<String>, known: Collection<String>): List<String> =
+    found.filter { it.isNotBlank() }.fold(mutableListOf()) { kept, name ->
+        if ((known + kept).none { isSameName(it, name) }) kept.add(name.trim())
+        kept
+    }
+
 private val MARKS = Regex("""\p{Mn}+""")
 
 /** "Wiśniewska" and "WISNIEWSKA" compare as the same word, as cards are printed without Polish letters. */

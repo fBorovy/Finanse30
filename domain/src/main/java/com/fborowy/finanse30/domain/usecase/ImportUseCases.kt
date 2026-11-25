@@ -7,6 +7,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
+import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.statement.BatchResult
@@ -17,17 +18,26 @@ import com.fborowy.finanse30.domain.statement.StatementBalance
 import com.fborowy.finanse30.domain.statement.StatementRow
 import com.fborowy.finanse30.domain.statement.buildImportBatch
 import com.fborowy.finanse30.domain.statement.buildImportPreview
+import com.fborowy.finanse30.domain.statement.newOwnerNames
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
-/** Prepares statement rows of one source for the user to check before importing. */
+/**
+ * Prepares statement rows of one source for the user to check before importing. [ownerNames] are
+ * the names the statement gives for its account's owner, used along with those already stored.
+ */
 class PrepareImportUseCase @Inject constructor(
     private val importRepository: ImportRepository,
     private val categoryRepository: CategoryRepository,
     private val transactionRepository: TransactionRepository,
     private val transferRepository: TransferRepository,
+    private val ownerNameRepository: OwnerNameRepository,
 ) {
-    suspend operator fun invoke(sourceId: Long, rows: List<StatementRow>): ImportPreview {
+    suspend operator fun invoke(
+        sourceId: Long,
+        rows: List<StatementRow>,
+        ownerNames: Collection<String> = emptyList(),
+    ): ImportPreview {
         if (rows.isEmpty()) return ImportPreview(emptyList(), alreadyImportedCount = 0)
 
         // Entries typed by hand can be dated a few days off the bank's date.
@@ -44,24 +54,34 @@ class PrepareImportUseCase @Inject constructor(
             categories = categories,
             existingTransactions = transactionRepository.observeTransactions(range).first(),
             existingTransfers = transferRepository.observeTransfers(range).first(),
+            ownerNames = ownerNameRepository.observeOwnerNames().first().map { it.name } + ownerNames,
         )
     }
 }
 
-/** Saves a checked preview, or reports what still has to be fixed. */
+/**
+ * Saves a checked preview, or reports what still has to be fixed. The statement's [ownerNames]
+ * not stored yet are stored with it, to recognise transfers in later imports from other banks.
+ */
 class SaveImportUseCase @Inject constructor(
     private val importRepository: ImportRepository,
     private val currencyRepository: CurrencyRepository,
+    private val ownerNameRepository: OwnerNameRepository,
 ) {
     suspend operator fun invoke(
         sourceId: Long,
         rows: List<PreviewRow>,
         rules: List<NewPayeeRule>,
         balances: List<StatementBalance> = emptyList(),
+        ownerNames: Collection<String> = emptyList(),
     ): BatchResult {
         val currencies = currencyRepository.observeCurrencyCodes().first().toSet()
         val result = buildImportBatch(sourceId, rows, currencies, rules, balances)
-        if (result is BatchResult.Ready) importRepository.saveImport(result.batch)
+        if (result is BatchResult.Ready) {
+            importRepository.saveImport(result.batch)
+            val known = ownerNameRepository.observeOwnerNames().first().map { it.name }
+            newOwnerNames(ownerNames, known).forEach { ownerNameRepository.addOwnerName(it) }
+        }
         return result
     }
 }
