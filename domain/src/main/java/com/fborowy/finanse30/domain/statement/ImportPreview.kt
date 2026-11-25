@@ -75,7 +75,9 @@ data class ImportPreview(
  * [MATCH_DAYS] apart, with no key yet) is linked to it; each entry is used once, by the row
  * closest in date. Other rows get a decision from [rules] or from what the statement suggests. A
  * row whose payee has one of [ownerNames] is money from or to the user's other account, so without
- * a rule it's suggested as a transfer.
+ * a rule it's suggested as a transfer. A row whose other party has an account number in
+ * [accountSources], which maps numbers to their sources, is a transfer to or from that source; an
+ * account number is exact, so this comes before rules.
  */
 fun buildImportPreview(
     sourceId: Long,
@@ -86,6 +88,7 @@ fun buildImportPreview(
     existingTransactions: List<Transaction>,
     existingTransfers: List<Transfer>,
     ownerNames: Collection<String> = emptyList(),
+    accountSources: Map<String, Long> = emptyMap(),
 ): ImportPreview {
     val newRows = rows.filterNot { it.importKey in importedKeys }
     val matches = findMatches(sourceId, newRows, existingTransactions, existingTransfers)
@@ -94,9 +97,11 @@ fun buildImportPreview(
     val previewRows = newRows.mapIndexed { index, row ->
         val rule = rules.matching(row.payee)
         val isOwner = ownerNames.any { containsName(row.payee, it) }
+        // The statement's own account can be on a row too, such as a payment between its sub-accounts.
+        val otherSourceId = row.otherAccount?.let(accountSources::get)?.takeIf { it != sourceId }
         PreviewRow(
             row = row,
-            decision = decide(row, rule?.target, categoryTypes, isOwner),
+            decision = decide(row, rule?.target, categoryTypes, isOwner, otherSourceId),
             match = matches[index],
             rule = rule?.keyword,
             title = rule?.title,
@@ -116,10 +121,12 @@ private fun decide(
     target: PayeeRuleTarget?,
     categoryTypes: Map<Long, TransactionType>,
     isOwner: Boolean,
+    otherSourceId: Long?,
 ): ImportDecision {
     val isOut = row.amountMinor < 0
     return when {
         row.suggestion == RowSuggestion.SKIP -> ImportDecision.Skip
+        otherSourceId != null -> ImportDecision.Transfer(otherSourceId)
         target is PayeeRuleTarget.OwnSource -> ImportDecision.Transfer(target.sourceId)
         row.suggestion == RowSuggestion.TRANSFER -> ImportDecision.Transfer(null)
         // A rule the user made knows better, such as a category for the owner's own business.

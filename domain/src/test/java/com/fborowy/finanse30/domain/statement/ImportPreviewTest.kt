@@ -60,6 +60,31 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `an account number of another Konto makes a row a transfer to it, before any rule`() {
+        val revolutNumber = "22222222222222222222222222"
+        val bankNumber = "11111111111111111111111111"
+        val rules = listOf(PayeeRule(1, "PIOTR", PayeeRuleTarget.Category(grocery.id), null))
+        val rows = listOf(
+            row("a", -50000, payee = "Piotr Zawada", otherAccount = revolutNumber),
+            row("b", 20000, payee = "Piotr Zawada", otherAccount = revolutNumber),
+            row("c", -100, payee = "Piotr", otherAccount = revolutNumber, suggestion = RowSuggestion.SKIP),
+            // The statement's own account on a row isn't a transfer to another Konto.
+            row("d", -300, payee = "Lokata", otherAccount = bankNumber),
+            row("e", -400, payee = "Jan Kowalski", otherAccount = "33333333333333333333333333"),
+        )
+
+        val preview = preview(rows, rules = rules, accountSources = mapOf(revolutNumber to revolut, bankNumber to bank))
+
+        assertEquals(
+            listOf(
+                ImportDecision.Transfer(revolut), ImportDecision.Transfer(revolut), ImportDecision.Skip,
+                ImportDecision.Expense(null), ImportDecision.Expense(null),
+            ),
+            preview.rows.map { it.decision },
+        )
+    }
+
+    @Test
     fun `a payee with the owner's name is suggested as a transfer and keeps its title`() {
         val rows = listOf(
             row("a", 50000, payee = "Piotr Zawada"),
@@ -329,7 +354,8 @@ class ImportPreviewTest {
         transfers: List<Transfer> = emptyList(),
         sourceId: Long = bank,
         ownerNames: List<String> = emptyList(),
-    ) = buildImportPreview(sourceId, rows, importedKeys, rules, categories, transactions, transfers, ownerNames)
+        accountSources: Map<String, Long> = emptyMap(),
+    ) = buildImportPreview(sourceId, rows, importedKeys, rules, categories, transactions, transfers, ownerNames, accountSources)
 
     private fun row(
         key: String,
@@ -339,7 +365,8 @@ class ImportPreviewTest {
         date: LocalDate = nov10,
         currency: String = "PLN",
         suggestion: RowSuggestion = if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
-    ) = StatementRow(date, amountMinor, currency, payee, description, suggestion, key)
+        otherAccount: String? = null,
+    ) = StatementRow(date, amountMinor, currency, payee, description, suggestion, key, otherAccount)
 
     private fun transaction(
         id: Long,
