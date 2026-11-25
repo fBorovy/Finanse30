@@ -141,6 +141,9 @@
     <string name="currencies_in_use">Nie można usunąć %1$s, bo są zapisane wpisy w tej walucie.</string>
     <string name="groups_title">Grupy</string>
     <string name="groups_new">Nowa grupa</string>
+    <string name="owners_title">Właściciel kont</string>
+    <string name="owners_new">Imię i nazwisko</string>
+    <string name="owners_hint">Wpisy, w których druga strona ma to imię i nazwisko, import proponuje jako przelew między Twoimi kontami. Import z BNP dodaje je sam.</string>
     <string name="group_name">Nazwa grupy</string>
     <string name="group_none">Brak</string>
     <string name="group_new">Nowa grupa…</string>

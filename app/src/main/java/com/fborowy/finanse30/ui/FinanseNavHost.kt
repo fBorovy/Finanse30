@@ -32,6 +32,7 @@ import com.fborowy.finanse30.ui.accounts.SOURCE_ID_ARG
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
 import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
 import com.fborowy.finanse30.ui.groups.GroupsScreen
+import com.fborowy.finanse30.ui.owners.OwnersScreen
 import com.fborowy.finanse30.ui.investments.InvestmentsScreen
 import com.fborowy.finanse30.ui.profiles.ProfilesScreen
 import com.fborowy.finanse30.ui.statementimport.ImportScreen
@@ -51,6 +52,7 @@ private object Routes {
     const val CATEGORIES = "categories"
     const val CURRENCIES = "currencies"
     const val GROUPS = "groups"
+    const val OWNERS = "owners"
     const val IMPORT = "import"
     const val PROFILES = "import-profiles"
 
@@ -131,6 +133,7 @@ fun FinanseNavHost() {
                     onOpenCategories = { open(Routes.CATEGORIES) },
                     onOpenCurrencies = { open(Routes.CURRENCIES) },
                     onOpenGroups = { open(Routes.GROUPS) },
+                    onOpenOwners = { open(Routes.OWNERS) },
                     onOpenImport = { open(Routes.IMPORT) },
                     onOpenProfiles = { open(Routes.PROFILES) },
                 )
@@ -170,6 +173,9 @@ fun FinanseNavHost() {
             }
             composable(Routes.GROUPS) {
                 GroupsScreen(onBack = goBack)
+            }
+            composable(Routes.OWNERS) {
+                OwnersScreen(onBack = goBack)
             }
             composable(Routes.IMPORT) {
                 ImportScreen(onBack = goBack, onFinished = goBack)

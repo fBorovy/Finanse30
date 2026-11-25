@@ -65,6 +65,26 @@ class NameEditingAcceptanceTest {
     }
 
     @Test
+    fun anOwnersNameIsAddedOnceAndCanBeDeleted() {
+        val name = named("Anna Testowa")
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.owners_title)).performClick()
+        waitUntilExists(hasText(string(R.string.owners_hint)))
+
+        addName(R.string.owners_new, name)
+        composeRule.onNodeWithText(string(R.string.owners_new)).performTextInput(name.uppercase())
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        waitUntilExists(hasText(string(R.string.error_name_exists)))
+        composeRule.onNodeWithText(string(R.string.owners_new)).performTextReplacement("")
+
+        openItem(name)
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        waitUntilExists(hasText(string(R.string.delete_named_title, name)))
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        waitUntilGone(hasText(name))
+    }
+
+    @Test
     fun anAddedCurrencyCanBeRemovedButTheDefaultOneCannot() {
         composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
         composeRule.onNodeWithText(string(R.string.currencies_title)).performClick()

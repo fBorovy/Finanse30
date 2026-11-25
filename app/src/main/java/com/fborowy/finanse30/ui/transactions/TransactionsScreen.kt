@@ -91,6 +91,7 @@ fun TransactionsScreen(
     onOpenCategories: () -> Unit,
     onOpenCurrencies: () -> Unit,
     onOpenGroups: () -> Unit,
+    onOpenOwners: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenProfiles: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel(),
@@ -180,6 +181,10 @@ fun TransactionsScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.profiles_title)) },
                                     onClick = { openFromMenu(onOpenProfiles) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.owners_title)) },
+                                    onClick = { openFromMenu(onOpenOwners) },
                                 )
                             }
                         }
