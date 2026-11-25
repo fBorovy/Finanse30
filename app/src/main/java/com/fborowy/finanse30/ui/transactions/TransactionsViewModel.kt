@@ -55,14 +55,21 @@ sealed interface ListPeriod {
     data class Custom(override val range: DateRange) : ListPeriod
 }
 
-/** Transactions picked with a long press, to be moved into or out of a group or deleted together. */
+/**
+ * Entries picked with a long press, to be deleted together. Transactions can also be moved into or
+ * out of a group together, when nothing else is picked.
+ */
 data class Selection(
     val transactionIds: Set<Long> = emptySet(),
+    val transferIds: Set<Long> = emptySet(),
+    val balanceEntryIds: Set<Long> = emptySet(),
     val isCreatingGroup: Boolean = false,
     val isConfirmingDelete: Boolean = false,
     val newGroupError: AddNameResult? = null,
 ) {
-    val isActive: Boolean get() = transactionIds.isNotEmpty()
+    val entries: EntryIds get() = EntryIds(transactionIds, transferIds, balanceEntryIds)
+    val isActive: Boolean get() = entries.count > 0
+    val hasOnlyTransactions: Boolean get() = transferIds.isEmpty() && balanceEntryIds.isEmpty()
 }
 
 data class TransactionsUiState(
@@ -221,6 +228,15 @@ class TransactionsViewModel @Inject constructor(
         it.copy(transactionIds = if (current.containsAll(ids)) current - ids.toSet() else current + ids)
     }
 
+    fun toggleTransferSelection(id: Long) = selection.update {
+        it.copy(transferIds = if (id in it.transferIds) it.transferIds - id else it.transferIds + id)
+    }
+
+    /** Selects a balance entry, shown on the list as a correction, or unselects it. */
+    fun toggleBalanceEntrySelection(id: Long) = selection.update {
+        it.copy(balanceEntryIds = if (id in it.balanceEntryIds) it.balanceEntryIds - id else it.balanceEntryIds + id)
+    }
+
     fun clearSelection() {
         selection.value = Selection()
     }
@@ -240,10 +256,10 @@ class TransactionsViewModel @Inject constructor(
     fun cancelDelete() = selection.update { it.copy(isConfirmingDelete = false) }
 
     fun deleteSelection() {
-        val ids = selection.value.transactionIds
-        if (ids.isEmpty()) return
+        val entries = selection.value.entries
+        if (entries.count == 0) return
         viewModelScope.launch {
-            entryRepository.deleteEntries(EntryIds(transactionIds = ids))
+            entryRepository.deleteEntries(entries)
             clearSelection()
         }
     }

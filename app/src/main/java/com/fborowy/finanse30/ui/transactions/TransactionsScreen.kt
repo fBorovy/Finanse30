@@ -3,7 +3,6 @@ package com.fborowy.finanse30.ui.transactions
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -121,10 +120,16 @@ fun TransactionsScreen(
         AlertDialog(
             onDismissRequest = viewModel::cancelDelete,
             title = {
-                val count = selection.transactionIds.size
-                Text(pluralStringResource(R.plurals.delete_transactions_title, count, count))
+                val count = selection.entries.count
+                val title = if (selection.hasOnlyTransactions) R.plurals.delete_transactions_title else R.plurals.delete_entries_title
+                Text(pluralStringResource(title, count, count))
             },
-            text = { Text(stringResource(R.string.delete_transaction_message)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (selection.balanceEntryIds.isNotEmpty()) Text(stringResource(R.string.delete_corrections_note))
+                    Text(stringResource(R.string.delete_transaction_message))
+                }
+            },
             confirmButton = {
                 TextButton(onClick = viewModel::deleteSelection) {
                     Text(stringResource(R.string.action_delete))
@@ -142,7 +147,9 @@ fun TransactionsScreen(
         topBar = {
             if (selection.isActive) {
                 SelectionTopBar(
-                    count = selection.transactionIds.size,
+                    count = selection.entries.count,
+                    // A transfer or a balance entry can't be in a group.
+                    canGroup = selection.hasOnlyTransactions,
                     groups = state.groups,
                     onClose = viewModel::clearSelection,
                     onMoveToGroup = viewModel::moveSelectionToGroup,
@@ -255,16 +262,23 @@ fun TransactionsScreen(
                     state.items.forEach { row ->
                         when (row) {
                             is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
+                                val id = row.transfer.id
                                 TransferRow(
                                     transfer = row.transfer,
-                                    onClick = if (selection.isActive) null else ({ onOpenTransfer(row.transfer.id) }),
+                                    isSelecting = selection.isActive,
+                                    isSelected = id in selection.transferIds,
+                                    onOpen = { onOpenTransfer(id) },
+                                    onToggle = { viewModel.toggleTransferSelection(id) },
                                 )
                             }
                             is TransactionListItem.Correction -> item(key = "b${row.correction.entry.id}") {
-                                val sourceId = row.correction.entry.sourceId
+                                val entry = row.correction.entry
                                 CorrectionRow(
                                     row = row,
-                                    onClick = if (selection.isActive) null else ({ onOpenAccount(sourceId) }),
+                                    isSelecting = selection.isActive,
+                                    isSelected = entry.id in selection.balanceEntryIds,
+                                    onOpen = { onOpenAccount(entry.sourceId) },
+                                    onToggle = { viewModel.toggleBalanceEntrySelection(entry.id) },
                                 )
                             }
                             is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
@@ -609,17 +623,41 @@ private fun SelectableTransactionRow(
 }
 
 /**
- * A transfer between two sources. It can't be grouped, so it isn't selectable, and [onClick] is
- * null while transactions are being selected.
+ * Taps open the entry, or select it while entries are being selected; a long press always selects.
+ * With the checkbox [selectionBox] gives, a row shows it's selectable the same way as a transaction.
  */
 @Composable
-private fun TransferRow(transfer: Transfer, onClick: (() -> Unit)?) {
+private fun Modifier.selectableEntry(isSelecting: Boolean, onOpen: () -> Unit, onToggle: () -> Unit): Modifier =
+    combinedClickable(
+        onLongClickLabel = stringResource(R.string.action_select),
+        onClick = { if (isSelecting) onToggle() else onOpen() },
+        onLongClick = onToggle,
+    )
+
+private fun selectionBox(isSelecting: Boolean, isSelected: Boolean): (@Composable () -> Unit)? =
+    if (isSelecting) {
+        { Checkbox(checked = isSelected, onCheckedChange = null) }
+    } else {
+        null
+    }
+
+/** A transfer between two sources. It can be selected for deleting, but not grouped. */
+@Composable
+private fun TransferRow(
+    transfer: Transfer,
+    isSelecting: Boolean,
+    isSelected: Boolean,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+) {
     val route = stringResource(R.string.transfer_route, transfer.fromSourceName, transfer.toSourceName)
     val date = transfer.date.toDisplayText()
     val color = MaterialTheme.colorScheme.onSurfaceVariant
 
     ListItem(
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        modifier = Modifier.selectableEntry(isSelecting, onOpen, onToggle),
+        colors = selectedColors(isSelected),
+        leadingContent = selectionBox(isSelecting, isSelected),
         headlineContent = { Text(transfer.title ?: route) },
         supportingContent = {
             Text(
@@ -659,14 +697,22 @@ private fun TransferRow(transfer: Transfer, onClick: (() -> Unit)?) {
 
 /**
  * A balance entry, shown as what it added to the calculated balance. Greyed like a transfer,
- * because it isn't in the totals.
+ * because it isn't in the totals. It can be selected for deleting, but not grouped.
  */
 @Composable
-private fun CorrectionRow(row: TransactionListItem.Correction, onClick: (() -> Unit)?) {
+private fun CorrectionRow(
+    row: TransactionListItem.Correction,
+    isSelecting: Boolean,
+    isSelected: Boolean,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit,
+) {
     val correction = row.correction
     val entry = correction.entry
     ListItem(
-        modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
+        modifier = Modifier.selectableEntry(isSelecting, onOpen, onToggle),
+        colors = selectedColors(isSelected),
+        leadingContent = selectionBox(isSelecting, isSelected),
         headlineContent = {
             Text(
                 stringResource(
@@ -694,11 +740,12 @@ private fun selectedColors(isSelected: Boolean) = if (isSelected) {
     ListItemDefaults.colors()
 }
 
-/** Replaces the normal top bar while transactions are selected. */
+/** Replaces the normal top bar while entries are selected. Only transactions can go into a group. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SelectionTopBar(
     count: Int,
+    canGroup: Boolean,
     groups: List<TransactionGroup>,
     onClose: () -> Unit,
     onMoveToGroup: (TransactionGroup?) -> Unit,
@@ -723,7 +770,7 @@ private fun SelectionTopBar(
             IconButton(onClick = onDelete) {
                 Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete))
             }
-            Box {
+            if (canGroup) Box {
                 TextButton(onClick = { isMenuOpen = true }) {
                     Text(stringResource(R.string.action_to_group))
                 }

@@ -324,6 +324,54 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun aTransferAndABalanceCorrectionAreSelectedAndDeletedTogetherButCantBeGrouped() {
+        val account = named("Konto")
+        val title = named("Zasilenie")
+        addSource(account)
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
+        enterText(R.string.field_title_optional, title)
+        enterText(R.string.field_amount, "40")
+        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        waitUntilExists(hasText(account))
+        composeRule.onNodeWithText(account).performClick()
+        tapSave()
+        waitUntilExists(hasText(title))
+
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account)) }.isSuccess
+        }
+        composeRule.onNodeWithText(account).performClick()
+        waitUntilExists(hasContentDescription(string(R.string.balance_add)))
+        composeRule.onNodeWithContentDescription(string(R.string.balance_add)).performClick()
+        composeRule.onNodeWithText(string(R.string.field_balance)).performTextInput("100")
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
+        waitUntilExists(hasText(string(R.string.balance_today)))
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+
+        val correction = hasText(string(R.string.correction_opening_title)) and hasText("$account · ", substring = true)
+        waitUntilExists(correction)
+        composeRule.onNodeWithText(title).performTouchInput { longClick() }
+        composeRule.onNode(correction).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertExists()
+        composeRule.onNodeWithText(string(R.string.action_to_group)).assertDoesNotExist()
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
+        val dialogTitle = composeRule.activity.resources.getQuantityString(R.plurals.delete_entries_title, 2, 2)
+        composeRule.onNodeWithText(dialogTitle).assertExists()
+        composeRule.onNodeWithText(string(R.string.delete_corrections_note)).assertExists()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty() &&
+                composeRule.onAllNodes(correction).fetchSemanticsNodes().isEmpty()
+        }
+        composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertDoesNotExist()
+    }
+
+    @Test
     fun aTransferAppearsInTheListWithoutChangingTotalsAndCanBeEditedAndDeleted() {
         val broker = named("XTB")
         val title = named("Wpłata na XTB")
