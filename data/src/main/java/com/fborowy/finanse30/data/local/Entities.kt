@@ -28,6 +28,24 @@ internal data class TransactionGroupEntity(
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
 )
 
+/** A bank account number of a source. A number belongs to one source and goes with it. */
+@Entity(
+    tableName = "account_numbers",
+    foreignKeys = [
+        ForeignKey(
+            entity = SourceEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["sourceId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index(value = ["sourceId"])],
+)
+internal data class AccountNumberEntity(
+    @PrimaryKey val number: String,
+    val sourceId: Long,
+)
+
 @Entity(tableName = "owner_names", indices = [Index(value = ["name"], unique = true)])
 internal data class OwnerNameEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

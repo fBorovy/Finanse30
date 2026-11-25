@@ -83,6 +83,22 @@ internal interface CurrencyDao {
 }
 
 @Dao
+internal interface AccountNumberDao {
+    @Query("SELECT * FROM account_numbers ORDER BY number")
+    fun observeAll(): Flow<List<AccountNumberEntity>>
+
+    /** Returns -1 if a source already has the number. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(number: AccountNumberEntity): Long
+
+    @Query("DELETE FROM account_numbers WHERE number = :number")
+    suspend fun delete(number: String)
+
+    @Query("UPDATE account_numbers SET sourceId = :toId WHERE sourceId = :fromId")
+    suspend fun moveSource(fromId: Long, toId: Long)
+}
+
+@Dao
 internal interface OwnerNameDao {
     @Query("SELECT * FROM owner_names")
     fun observeAll(): Flow<List<OwnerNameEntity>>

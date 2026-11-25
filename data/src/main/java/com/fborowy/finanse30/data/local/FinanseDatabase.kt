@@ -8,6 +8,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.fborowy.finanse30.data.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.normalizeAccountNumber
 import com.fborowy.finanse30.domain.statement.cleanedImportTitle
 
 @Database(
@@ -23,8 +24,9 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
         BalanceEntryEntity::class,
         RefundLinkEntity::class,
         OwnerNameEntity::class,
+        AccountNumberEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -39,6 +41,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun balanceEntryDao(): BalanceEntryDao
     abstract fun refundLinkDao(): RefundLinkDao
     abstract fun ownerNameDao(): OwnerNameDao
+    abstract fun accountNumberDao(): AccountNumberDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -305,5 +308,36 @@ internal val MIGRATION_12_13 = object : Migration(12, 13) {
                 "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL COLLATE NOCASE)",
         )
         db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_owner_names_name` ON `owner_names` (`name`)")
+    }
+}
+
+/**
+ * Adds the account numbers of sources. MT940 import keys start with the statement's account
+ * number, so a source with entries imported that way gets its number at once.
+ */
+internal val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `account_numbers` (`number` TEXT NOT NULL, `sourceId` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`number`), FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) " +
+                "ON UPDATE NO ACTION ON DELETE CASCADE )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_account_numbers_sourceId` ON `account_numbers` (`sourceId`)")
+        db.query(
+            """
+            SELECT sourceId, importKey FROM transactions WHERE importKey LIKE 'mt940:%'
+            UNION ALL SELECT fromSourceId, fromImportKey FROM transfers WHERE fromImportKey LIKE 'mt940:%'
+            UNION ALL SELECT toSourceId, toImportKey FROM transfers WHERE toImportKey LIKE 'mt940:%'
+            """.trimIndent(),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val number = normalizeAccountNumber(cursor.getString(1).split(':')[1]) ?: continue
+                // A number seen on two sources stays with the first, as a new import would leave it.
+                db.execSQL(
+                    "INSERT OR IGNORE INTO account_numbers (number, sourceId) VALUES (?, ?)",
+                    arrayOf<Any>(number, cursor.getLong(0)),
+                )
+            }
+        }
     }
 }

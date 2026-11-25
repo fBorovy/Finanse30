@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.SeedCallback
+import com.fborowy.finanse30.data.repository.AccountNumberRepositoryImpl
 import com.fborowy.finanse30.data.repository.BalanceRepositoryImpl
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
@@ -18,6 +19,7 @@ import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
 import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
+import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.DateRange
@@ -76,6 +78,7 @@ class FinanseDatabaseTest {
             database.payeeRuleDao(),
             database.balanceEntryDao(),
             database.groupDao(),
+            database.accountNumberDao(),
         )
         categories = CategoryRepositoryImpl(
             database,
@@ -701,6 +704,28 @@ class FinanseDatabaseTest {
         assertTrue(balances.observeBalanceEntries().first().isEmpty())
         assertTrue(imports.getPayeeRules().isEmpty())
         assertTrue(groups.observeGroups().first().isEmpty())
+    }
+
+    @Test
+    fun anAccountNumberBelongsToOneSourceAndMovesWhenItsMergedOrGoesWhenItsDeleted() = runBlocking {
+        val numbers = AccountNumberRepositoryImpl(database.accountNumberDao())
+        val (cash, broker) = twoSources()
+        sources.addSource("Revolut")
+        val revolut = sources.observeSources().first().single { it.name == "Revolut" }
+
+        assertTrue(numbers.addAccountNumber(broker.id, "11111111111111111111111111"))
+        assertFalse(numbers.addAccountNumber(cash.id, "11111111111111111111111111"))
+        assertTrue(numbers.addAccountNumber(revolut.id, "LT123456789012345678"))
+
+        sources.deleteSource(broker.id, replacementId = cash.id)
+        assertEquals(
+            setOf(AccountNumber("11111111111111111111111111", cash.id), AccountNumber("LT123456789012345678", revolut.id)),
+            numbers.observeAccountNumbers().first().toSet(),
+        )
+
+        sources.deleteSource(revolut.id, replacementId = null)
+        numbers.deleteAccountNumber("11111111111111111111111111")
+        assertTrue(numbers.observeAccountNumbers().first().isEmpty())
     }
 
     @Test

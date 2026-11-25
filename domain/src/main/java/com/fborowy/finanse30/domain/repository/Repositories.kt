@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.domain.repository
 
+import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
@@ -88,6 +89,16 @@ interface CurrencyRepository {
 
     /** The currency must be unused. */
     suspend fun removeCurrency(code: String)
+}
+
+/** The bank account numbers of the user's Konta. Each number belongs to one Konto. */
+interface AccountNumberRepository {
+    fun observeAccountNumbers(): Flow<List<AccountNumber>>
+
+    /** [number] must be normalized. Returns false if some Konto already has it. */
+    suspend fun addAccountNumber(sourceId: Long, number: String): Boolean
+
+    suspend fun deleteAccountNumber(number: String)
 }
 
 interface OwnerNameRepository {

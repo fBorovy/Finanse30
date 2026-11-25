@@ -1,6 +1,8 @@
 package com.fborowy.finanse30.data.repository
 
 import androidx.room.withTransaction
+import com.fborowy.finanse30.data.local.AccountNumberDao
+import com.fborowy.finanse30.data.local.AccountNumberEntity
 import com.fborowy.finanse30.data.local.BalanceEntryDao
 import com.fborowy.finanse30.data.local.BalanceEntryEntity
 import com.fborowy.finanse30.data.local.CategoryDao
@@ -29,6 +31,7 @@ import com.fborowy.finanse30.data.local.TransferDao
 import com.fborowy.finanse30.data.local.TransferEntity
 import com.fborowy.finanse30.data.local.TransferRow
 import com.fborowy.finanse30.data.local.TransferUpdate
+import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
@@ -51,6 +54,7 @@ import com.fborowy.finanse30.domain.model.sortedByPolishName
 import com.fborowy.finanse30.domain.model.transfersKeptOnOtherSources
 import com.fborowy.finanse30.domain.money.combinedBalanceEntries
 import com.fborowy.finanse30.domain.money.movementsOf
+import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
@@ -78,6 +82,7 @@ internal class SourceRepositoryImpl @Inject constructor(
     private val payeeRuleDao: PayeeRuleDao,
     private val balanceEntryDao: BalanceEntryDao,
     private val groupDao: GroupDao,
+    private val accountNumberDao: AccountNumberDao,
 ) : SourceRepository {
 
     override fun observeSources(): Flow<List<Source>> =
@@ -105,6 +110,8 @@ internal class SourceRepositoryImpl @Inject constructor(
                 transactionDao.moveSource(id, replacementId)
                 transferDao.moveSource(id, replacementId)
                 payeeRuleDao.moveSource(id, replacementId)
+                // Merged sources are one account now, so it has both one's numbers.
+                accountNumberDao.moveSource(id, replacementId)
             }
             dao.deleteById(id)
         }
@@ -215,6 +222,21 @@ internal class CurrencyRepositoryImpl @Inject constructor(
 
     override suspend fun removeCurrency(code: String) {
         dao.delete(code)
+    }
+}
+
+internal class AccountNumberRepositoryImpl @Inject constructor(
+    private val dao: AccountNumberDao,
+) : AccountNumberRepository {
+
+    override fun observeAccountNumbers(): Flow<List<AccountNumber>> =
+        dao.observeAll().map { rows -> rows.map { AccountNumber(it.number, it.sourceId) } }
+
+    override suspend fun addAccountNumber(sourceId: Long, number: String): Boolean =
+        dao.insert(AccountNumberEntity(number, sourceId)) != INSERT_IGNORED
+
+    override suspend fun deleteAccountNumber(number: String) {
+        dao.delete(number)
     }
 }
 

@@ -17,6 +17,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_9_10
 import com.fborowy.finanse30.data.local.MIGRATION_10_11
 import com.fborowy.finanse30.data.local.MIGRATION_11_12
 import com.fborowy.finanse30.data.local.MIGRATION_12_13
+import com.fborowy.finanse30.data.local.MIGRATION_13_14
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -502,16 +503,52 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To13KeepsTransactions() {
+    fun migrating13To14GivesSourcesTheAccountNumbersOfTheirMt940Imports() {
+        helper.createDatabase(DB_NAME, 13).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO sources (id, name) VALUES (2, 'ING'), (3, 'BNP')")
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, importKey)
+                VALUES (10, 'Żabka', 699, 'PLN', 20000, 2, 1, 'mt940:PL11105000000000000000000001:ref1:-6.99'),
+                       (11, 'Lidl', 1200, 'PLN', 20001, 2, 1, 'mt940:PL11105000000000000000000001:ref2:-12.00'),
+                       (12, 'Biedronka', 500, 'PLN', 20002, 3, 1, 'bnp:46338:-5.00:PLN:x:y'),
+                       (13, 'Kawa', 900, 'PLN', 20003, 1, 1, NULL)
+                """.trimIndent(),
+            )
+            db.execSQL(
+                """
+                INSERT INTO transfers (id, title, epochDay, fromSourceId, sentAmountMinor, sentCurrencyCode,
+                    toSourceId, receivedAmountMinor, receivedCurrencyCode, fromImportKey, toImportKey)
+                VALUES (20, NULL, 20004, 1, 100, 'PLN', 3, 100, 'PLN', NULL, 'mt940:PL22203000000000000000000002:ref3:1.00')
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 14 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 14, true, MIGRATION_13_14).use { db ->
+            db.query("SELECT number, sourceId FROM account_numbers ORDER BY number").use { cursor ->
+                val numbers = generateSequence { if (cursor.moveToNext()) cursor.getString(0) to cursor.getLong(1) else null }.toList()
+                assertEquals(
+                    listOf("11105000000000000000000001" to 2L, "22203000000000000000000002" to 3L),
+                    numbers,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To14KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 13, true,
+            DB_NAME, 14, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
-            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+            MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)
