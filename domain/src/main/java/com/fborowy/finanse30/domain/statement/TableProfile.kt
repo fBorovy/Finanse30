@@ -41,6 +41,8 @@ data class TableProfile(
     val header: List<String>? = null,
     /** Where the account's balance after each row is, if the bank gives it. */
     val balance: BalanceColumns? = null,
+    /** Set for a bank whose card payments are described as [cardPaymentShop] reads them. */
+    val cardPayments: CardPaymentColumns? = null,
 ) {
     init {
         require(amount != null || amountIn != null || amountOut != null) { "Profile $id has no amount column" }
@@ -49,8 +51,16 @@ data class TableProfile(
 
     val columns: List<String>
         get() = listOfNotNull(date, amount, amountIn, amountOut, currency, fee, status, type) +
-            payeeWhenOut + payeeWhenIn + description + requiredFilled + skippedWhenFilled
+            payeeWhenOut + payeeWhenIn + description + requiredFilled + skippedWhenFilled +
+            listOfNotNull(cardPayments?.ownerWhenOut, cardPayments?.ownerWhenIn)
 }
+
+/**
+ * The account owner's side of a payment: the sender's column when money goes out, and the
+ * recipient's when it comes in. The owner's name found there is how a card payment's holder is told
+ * apart from the shop.
+ */
+data class CardPaymentColumns(val ownerWhenOut: String, val ownerWhenIn: String)
 
 /**
  * The column with the balance after each row, and the column with when the row changed it, such
@@ -131,6 +141,7 @@ val BUILT_IN_PROFILES = listOf(
         type = "Typ transakcji",
         suggestionsByType = mapOf("Operacja gotówkowa" to RowSuggestion.TRANSFER),
         balance = BalanceColumns("Saldo po transakcji", "Data zaksięgowania", BalanceColumns.LastRow.FIRST_IN_FILE),
+        cardPayments = CardPaymentColumns(ownerWhenOut = "Nadawca", ownerWhenIn = "Odbiorca"),
     ),
 )
 
@@ -147,17 +158,19 @@ fun List<TableProfile>.matching(header: List<String>): TableProfile? {
 /** Reads [table] with [profile]. Rows that are pending, reversed or can't be read are counted as skipped. */
 fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
     val index = table.header.withIndex().associate { (i, name) -> normalizeColumn(name) to i }
+    fun cellsOf(cells: List<String>): (String?) -> String = { column ->
+        column?.let { index[normalizeColumn(it)] }?.let { cells.getOrNull(it) }.orEmpty().trim()
+    }
+    val owners = profile.cardPayments?.let { columns -> ownerNames(table, columns, profile, ::cellsOf) }.orEmpty()
     var skipped = 0
     val booked = mutableListOf<BookedBalance>()
     val rows = table.rows.mapNotNull { cells ->
-        fun cell(column: String?): String =
-            column?.let { index[normalizeColumn(it)] }?.let { cells.getOrNull(it) }.orEmpty().trim()
-
+        val cell = cellsOf(cells)
         val row = when {
             profile.status != null && cell(profile.status) !in profile.completedStatuses -> null
             profile.requiredFilled.any { cell(it).isEmpty() } -> null
             profile.skippedWhenFilled.any { cell(it).isNotEmpty() } -> null
-            else -> readRow(profile, ::cell)
+            else -> readRow(profile, cell, owners)
         }
         if (row == null) {
             skipped++
@@ -173,6 +186,18 @@ fun readTable(table: Table, profile: TableProfile): StatementReadResult.Read {
         profileId = profile.id,
         balances = profile.balance?.let { lastBalances(booked, it) }.orEmpty(),
     )
+}
+
+/** The names on the owner's side of the rows, as [CardPaymentColumns] finds them. */
+private fun ownerNames(
+    table: Table,
+    columns: CardPaymentColumns,
+    profile: TableProfile,
+    cellsOf: (List<String>) -> (String?) -> String,
+): Set<String> = table.rows.mapNotNullTo(mutableSetOf()) { cells ->
+    val cell = cellsOf(cells)
+    val (amount, _) = readAmount(profile, cell) ?: return@mapNotNullTo null
+    partyName(cell(if (amount < 0) columns.ownerWhenOut else columns.ownerWhenIn)).ifEmpty { null }
 }
 
 /** A read row's balance after it and when it was booked, as written in the file. */
@@ -195,7 +220,7 @@ private fun lastBalances(booked: List<BookedBalance>, columns: BalanceColumns): 
         StatementBalance(date, amount, currency)
     }
 
-private fun readRow(profile: TableProfile, cell: (String?) -> String): StatementRow? {
+private fun readRow(profile: TableProfile, cell: (String?) -> String, owners: Set<String>): StatementRow? {
     val rawDate = cell(profile.date)
     val date = parseBankDate(rawDate) ?: return null
     val (amount, currencyInAmount) = readAmount(profile, cell) ?: return null
@@ -208,7 +233,8 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String): Statement
     val payeeColumns = if (amountMinor < 0) profile.payeeWhenOut else profile.payeeWhenIn
     // The key keeps the cell as the bank wrote it, so rows imported before reading names this way are still found.
     val keyPayee = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }.orEmpty().collapseSpaces()
-    val payee = payeeColumns.map { partyName(cell(it)) }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    val party = payeeColumns.map { partyName(cell(it)) }.firstOrNull { it.isNotEmpty() }.orEmpty()
+    val payee = profile.cardPayments?.let { cardPaymentShop(party, owners) } ?: party
     val description = profile.description.map(cell).filter { it.isNotEmpty() }.joinToString(" ").collapseSpaces()
     val typeSuggestion = profile.type?.let { cell(it) }?.let { type ->
         profile.suggestionsByType.entries.firstOrNull { it.key.equals(type, ignoreCase = true) }?.value

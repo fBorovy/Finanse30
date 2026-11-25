@@ -1,5 +1,7 @@
 package com.fborowy.finanse30.domain.statement
 
+import java.text.Normalizer
+
 private val ACCOUNT_NUMBER = Regex("""[A-Z]{0,2}\d{10,34}""")
 
 /**
@@ -15,3 +17,37 @@ internal fun partyName(cell: String): String =
         .orEmpty()
 
 private fun String.isAccountNumber(): Boolean = ACCOUNT_NUMBER.matches(replace(" ", "").uppercase())
+
+/** "424242------1234 PIOTR ZAWADA RADOM JMP S.A. BIEDRONKA 730 POL 23,45 PLN 2026-09-14". */
+private val CARD_PAYMENT = Regex(
+    """\d{4,6}[-*X]+\d{4}\s+(.+?)\s+[A-Z]{3}\s+-?\d+(?:[.,]\d{1,2})?\s+[A-Z]{3}\s+\d{4}-\d{2}-\d{2}""",
+)
+
+/** How many words of a card holder's name are assumed when it isn't one of the owners' names. */
+private const val HOLDER_WORDS = 2
+
+/**
+ * The shop in a card payment's description as BNP writes it: the card number, the holder's name,
+ * the shop's city and name, then its country, the amount, currency and date. Only the shop's name
+ * is kept, such as "JMP S.A. BIEDRONKA 730". The holder is matched to one of [owners]' names in any
+ * word order, ignoring case and Polish letters, or taken as two words. A city of two words leaves
+ * its second word in front of the shop's name. Returns null for any other text.
+ */
+fun cardPaymentShop(text: String, owners: Collection<String> = emptyList()): String? {
+    val middle = CARD_PAYMENT.matchEntire(text.collapseSpaces())?.groupValues?.get(1) ?: return null
+    val words = middle.split(' ')
+    val holderWords = owners
+        .map { owner -> owner.split(' ').filter { it.isNotEmpty() }.map(::comparable) }
+        .filter { name -> name.isNotEmpty() && words.take(name.size).map(::comparable).sorted() == name.sorted() }
+        .maxOfOrNull { it.size }
+        ?: HOLDER_WORDS
+    // The city comes before the shop, so it goes unless it's all there is.
+    val shopWords = words.drop(holderWords).let { if (it.size > 1) it.drop(1) else it }
+    return shopWords.joinToString(" ").ifEmpty { null }
+}
+
+private val MARKS = Regex("""\p{Mn}+""")
+
+/** "Wiśniewska" and "WISNIEWSKA" compare as the same word, as cards are printed without Polish letters. */
+private fun comparable(word: String): String =
+    Normalizer.normalize(word.uppercase().replace('Ł', 'L'), Normalizer.Form.NFD).replace(MARKS, "")

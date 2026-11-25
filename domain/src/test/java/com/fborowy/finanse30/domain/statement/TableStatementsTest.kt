@@ -154,6 +154,27 @@ class TableStatementsTest {
     }
 
     @Test
+    fun `a BNP card payment is titled by the shop, without the owner who holds the card`() {
+        val header = listOf(
+            "Data transakcji", "Data zaksięgowania", "Data odrzucenia", "Kwota", "Waluta", "Nadawca", "Odbiorca",
+            "Opis", "Produkt", "Typ transakcji", "Kwota zlecenia", "Waluta zlecenia", "Status", "Saldo po transakcji",
+        )
+        val owner = "11222233334444555566667777\nKOWALSKA ANNA MARIA\nUL. DŁUGA 12/3\n00-001 WARSZAWA"
+        val card = "424242------1234 ANNA MARIA KOWALSKA RADOM ZABKA Z1234 K.1 POL 6,99 PLN 2026-11-12"
+        val rows = listOf(
+            listOf(46338, 46339, "", -6.99, "PLN", "11222233334444555566667777", "", card, "Karta", "Transakcja kartą", -6.99, "PLN", "Zrealizowana", 93.01),
+            // Her own transfer from another bank names her, and that name stays.
+            listOf(46337, 46337, "", 100, "PLN", "99888877776666555544443333\nAnna Kowalska", owner, "Przelew", "Konto", "Przelew przychodzący", 100, "PLN", "Zrealizowana", 100),
+        )
+
+        val result = readStatement(xlsx(header, rows)) as StatementReadResult.Read
+
+        assertEquals(listOf("ZABKA Z1234 K.1", "Anna Kowalska"), result.rows.map { it.payee })
+        assertEquals(card, result.rows[0].description)
+        assertTrue(result.rows[0].importKey.contains(":$card:$card"))
+    }
+
+    @Test
     fun `a file without a balance column is read without a balance`() {
         val csv = "Data transakcji;Kwota;Waluta;Odbiorca;Nadawca;Opis;Status;Data zaksięgowania;Data odrzucenia;Typ transakcji\n" +
             "13.11.2026;-2,00;PLN;Kawiarnia;;Kawa;Zrealizowana;13.11.2026;;Transakcja kartą\n"
