@@ -82,7 +82,10 @@ interface GroupRepository {
     /** Returns false if a group with this name already exists. */
     suspend fun addGroup(name: String): Boolean
 
-    /** Moves the transactions with [transactionIds] into the group with [groupId], or out of any group if null. */
+    /**
+     * Moves the transactions with [transactionIds] into the group with [groupId], or out of any group if null.
+     * A group they leave with no transactions in it is deleted.
+     */
     suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?)
 
     /** The name must not be used by another group. */
@@ -108,8 +111,10 @@ interface TransactionRepository {
     /** Returns the new transaction's id. */
     suspend fun addTransaction(input: TransactionInput): Long
 
+    /** If this takes the transaction out of a group that is left with no transactions, the group is deleted. */
     suspend fun updateTransaction(id: Long, input: TransactionInput)
 
+    /** A group left with no transactions is deleted too. */
     suspend fun deleteTransaction(id: Long)
 }
 

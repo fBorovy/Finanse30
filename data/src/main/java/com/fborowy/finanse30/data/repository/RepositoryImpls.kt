@@ -195,7 +195,9 @@ internal class GroupRepositoryImpl @Inject constructor(
         groupDao.insert(TransactionGroupEntity(name = name)) != INSERT_IGNORED
 
     override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) {
-        transactionDao.setGroup(transactionIds, groupId)
+        database.leavingGroups(transactionDao, groupDao, transactionIds) {
+            transactionDao.setGroup(transactionIds, groupId)
+        }
     }
 
     override suspend fun renameGroup(id: Long, name: String) {
@@ -212,8 +214,25 @@ internal class GroupRepositoryImpl @Inject constructor(
     }
 }
 
+/**
+ * Runs [change] on the transactions with [transactionIds], then deletes the groups they were in
+ * that have no transactions left.
+ */
+private suspend fun FinanseDatabase.leavingGroups(
+    transactionDao: TransactionDao,
+    groupDao: GroupDao,
+    transactionIds: Collection<Long>,
+    change: suspend () -> Unit,
+) = withTransaction {
+    val groupIds = transactionDao.findGroupIds(transactionIds)
+    change()
+    if (groupIds.isNotEmpty()) groupDao.deleteEmpty(groupIds)
+}
+
 internal class TransactionRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
     private val dao: TransactionDao,
+    private val groupDao: GroupDao,
 ) : TransactionRepository {
 
     override fun observeTransactions(range: DateRange): Flow<List<Transaction>> =
@@ -230,11 +249,11 @@ internal class TransactionRepositoryImpl @Inject constructor(
         dao.insert(input.toEntity())
 
     override suspend fun updateTransaction(id: Long, input: TransactionInput) {
-        dao.update(input.toUpdate(id))
+        database.leavingGroups(dao, groupDao, listOf(id)) { dao.update(input.toUpdate(id)) }
     }
 
     override suspend fun deleteTransaction(id: Long) {
-        dao.deleteById(id)
+        database.leavingGroups(dao, groupDao, listOf(id)) { dao.deleteById(id) }
     }
 }
 

@@ -79,7 +79,7 @@ class FinanseDatabaseTest {
             database.payeeRuleDao(),
         )
         currencies = CurrencyRepositoryImpl(database.currencyDao())
-        transactions = TransactionRepositoryImpl(database.transactionDao())
+        transactions = TransactionRepositoryImpl(database, database.transactionDao(), database.groupDao())
         groups = GroupRepositoryImpl(database, database.groupDao(), database.transactionDao())
         transfers = TransferRepositoryImpl(database.transferDao())
         balances = BalanceRepositoryImpl(database, database.balanceEntryDao())
@@ -295,6 +295,70 @@ class FinanseDatabaseTest {
         )
 
         assertEquals(trip.id, transactions.getTransaction(saved.id)!!.groupId)
+    }
+
+    @Test
+    fun aGroupIsDeletedWhenItsLastTransactionIsMovedOut() = runBlocking {
+        addThree()
+        groups.addGroup("Wyjazd")
+        groups.addGroup("Wakacje")
+        val (trip, holiday) = groups.observeGroups().first().sortedBy { it.id }
+        val (a, b, c) = allTransactions().sortedBy { it.title }
+        groups.assignToGroup(listOf(a.id, b.id), trip.id)
+        groups.assignToGroup(listOf(c.id), holiday.id)
+
+        groups.assignToGroup(listOf(a.id), null)
+        assertEquals(listOf("Wakacje", "Wyjazd"), groups.observeGroups().first().map { it.name })
+
+        groups.assignToGroup(listOf(b.id, c.id), null)
+        assertTrue(groups.observeGroups().first().isEmpty())
+    }
+
+    @Test
+    fun aGroupIsDeletedWhenItsLastTransactionMovesToAnotherGroupInTheForm() = runBlocking {
+        val source = sources.observeSources().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        groups.addGroup("Wyjazd")
+        groups.addGroup("Wakacje")
+        val (trip, holiday) = groups.observeGroups().first().sortedBy { it.id }
+        val date = LocalDate.of(2026, 11, 5)
+        val id = transactions.addTransaction(TransactionInput("Hotel", 800, "PLN", date, source.id, expense.id, trip.id))
+
+        transactions.updateTransaction(id, TransactionInput("Hotel", 800, "PLN", date, source.id, expense.id, holiday.id))
+
+        assertEquals(listOf("Wakacje"), groups.observeGroups().first().map { it.name })
+    }
+
+    @Test
+    fun deletingTheLastTransactionOfAGroupDeletesItButNotWhileOneIsLeftInAnotherMonth() = runBlocking {
+        val source = sources.observeSources().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        groups.addGroup("Wyjazd")
+        val trip = groups.observeGroups().first().single()
+        val november = transactions.addTransaction(
+            TransactionInput("Hotel", 800, "PLN", LocalDate.of(2026, 11, 5), source.id, expense.id, trip.id),
+        )
+        val december = transactions.addTransaction(
+            TransactionInput("Pociąg", 100, "PLN", LocalDate.of(2026, 12, 1), source.id, expense.id, trip.id),
+        )
+
+        transactions.deleteTransaction(november)
+        assertEquals(listOf("Wyjazd"), groups.observeGroups().first().map { it.name })
+
+        transactions.deleteTransaction(december)
+        assertTrue(groups.observeGroups().first().isEmpty())
+    }
+
+    @Test
+    fun anEmptyGroupIsKeptWhenTransactionsOutsideItChange() = runBlocking {
+        addThree()
+        groups.addGroup("Wyjazd")
+        val (a, b, _) = allTransactions().sortedBy { it.title }
+
+        transactions.deleteTransaction(a.id)
+        groups.assignToGroup(listOf(b.id), null)
+
+        assertEquals(listOf("Wyjazd"), groups.observeGroups().first().map { it.name })
     }
 
     @Test

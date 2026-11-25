@@ -98,6 +98,15 @@ internal interface GroupDao {
     /** Its transactions leave the group, through the foreign key. */
     @Query("DELETE FROM transaction_groups WHERE id = :id")
     suspend fun deleteById(id: Long)
+
+    /** Deletes those of the groups with [ids] that no transaction is in. */
+    @Query(
+        """
+        DELETE FROM transaction_groups
+        WHERE id IN (:ids) AND id NOT IN (SELECT groupId FROM transactions WHERE groupId IS NOT NULL)
+        """,
+    )
+    suspend fun deleteEmpty(ids: Collection<Long>)
 }
 
 @Dao
@@ -159,6 +168,9 @@ internal interface TransactionDao {
 
     @Query("UPDATE transactions SET groupId = :groupId WHERE id IN (:ids)")
     suspend fun setGroup(ids: Collection<Long>, groupId: Long?)
+
+    @Query("SELECT DISTINCT groupId FROM transactions WHERE id IN (:ids) AND groupId IS NOT NULL")
+    suspend fun findGroupIds(ids: Collection<Long>): List<Long>
 
     @Query("SELECT importKey FROM transactions WHERE importKey IN (:keys)")
     suspend fun findImportKeys(keys: List<String>): List<String>
