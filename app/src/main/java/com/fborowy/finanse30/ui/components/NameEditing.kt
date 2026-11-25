@@ -45,6 +45,12 @@ interface NamedItemOperations {
 
     /** Whether entries can be left without a replacement, as transactions can leave a group. */
     val canDeleteWithoutReplacement: Boolean get() = false
+
+    /** Whether the item can be deleted together with its entries, as a source can. */
+    val canDeleteWithEntries: Boolean get() = false
+
+    /** Called when the user chooses to delete [item] with its entries, which the caller confirms first. */
+    fun deleteWithEntries(item: NamedItem) = Unit
 }
 
 /** The dialog open on a list screen, for the item tapped. */
@@ -57,7 +63,8 @@ sealed interface NameDialog {
 
     /**
      * [useCount] entries use the item. With none, deleting just needs confirming. Otherwise they
-     * move to one of [options], or nowhere if [selectedId] is null, which only groups allow.
+     * move to one of [options], or nowhere if [selectedId] is null, which only groups allow, or are
+     * deleted with the item when [deletesEntries], which only sources allow.
      */
     data class ConfirmDelete(
         override val item: NamedItem,
@@ -65,8 +72,10 @@ sealed interface NameDialog {
         val options: List<NamedItem> = emptyList(),
         val canChooseNone: Boolean = false,
         val selectedId: Long? = null,
+        val canDeleteEntries: Boolean = false,
+        val deletesEntries: Boolean = false,
     ) : NameDialog {
-        val canConfirm: Boolean get() = useCount == 0 || selectedId != null || canChooseNone
+        val canConfirm: Boolean get() = useCount == 0 || selectedId != null || canChooseNone || deletesEntries
     }
 }
 
@@ -118,26 +127,38 @@ class NameEditor(
         scope.launch {
             val uses = operations.countUses(item.id)
             val options = items().filter { it.id != item.id }
+            // With only places to move entries to, the first is chosen so that one tap is enough.
+            // Deleting entries can't be undone, so with that choice nothing is chosen for the user.
+            val preselects = !operations.canDeleteWithoutReplacement && !operations.canDeleteWithEntries
             _dialog.value = NameDialog.ConfirmDelete(
                 item = item,
                 useCount = uses,
                 options = options,
                 canChooseNone = operations.canDeleteWithoutReplacement,
-                // Without a "none" option, the first is chosen so that one tap is enough.
-                selectedId = if (operations.canDeleteWithoutReplacement) null else options.firstOrNull()?.id,
+                selectedId = if (preselects) options.firstOrNull()?.id else null,
+                canDeleteEntries = operations.canDeleteWithEntries,
             )
         }
     }
 
     fun selectReplacement(id: Long?) {
         val delete = _dialog.value as? NameDialog.ConfirmDelete ?: return
-        _dialog.value = delete.copy(selectedId = id)
+        _dialog.value = delete.copy(selectedId = id, deletesEntries = false)
+    }
+
+    fun selectDeletingEntries() {
+        val delete = _dialog.value as? NameDialog.ConfirmDelete ?: return
+        _dialog.value = delete.copy(selectedId = null, deletesEntries = true)
     }
 
     fun confirmDelete() {
         val delete = _dialog.value as? NameDialog.ConfirmDelete ?: return
         if (!delete.canConfirm) return
         _dialog.value = null
+        if (delete.deletesEntries && delete.useCount > 0) {
+            operations.deleteWithEntries(delete.item)
+            return
+        }
         val replacementId = delete.selectedId.takeIf { delete.useCount > 0 }
         scope.launch { operations.delete(delete.item.id, replacementId) }
     }
@@ -210,18 +231,28 @@ private fun ConfirmDeleteDialog(dialog: NameDialog.ConfirmDelete, editor: NameEd
         text = {
             when {
                 dialog.useCount == 0 -> Text(stringResource(R.string.delete_unused_message))
-                dialog.options.isEmpty() && !dialog.canChooseNone ->
+                dialog.options.isEmpty() && !dialog.canChooseNone && !dialog.canDeleteEntries ->
                     Text(stringResource(R.string.delete_no_replacement))
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(pluralStringResource(R.plurals.delete_move_entries, dialog.useCount, dialog.useCount))
+                    val question = if (dialog.canDeleteEntries) R.plurals.delete_or_move_entries else R.plurals.delete_move_entries
+                    Text(pluralStringResource(question, dialog.useCount, dialog.useCount))
                     val choices: List<Pair<Long?, String>> =
                         (if (dialog.canChooseNone) listOf(null to stringResource(R.string.group_move_out)) else emptyList()) +
                             dialog.options.map { it.id to it.name }
                     LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
+                        if (dialog.canDeleteEntries) {
+                            item(key = "delete-entries") {
+                                ReplacementRow(
+                                    name = stringResource(R.string.delete_with_entries),
+                                    selected = dialog.deletesEntries,
+                                    onSelect = editor::selectDeletingEntries,
+                                )
+                            }
+                        }
                         items(choices, key = { it.first ?: -1L }) { (id, name) ->
                             ReplacementRow(
                                 name = name,
-                                selected = dialog.selectedId == id,
+                                selected = !dialog.deletesEntries && dialog.selectedId == id,
                                 onSelect = { editor.selectReplacement(id) },
                             )
                         }

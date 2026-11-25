@@ -8,13 +8,18 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
+import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.SourceEntries
+import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.SourceBalances
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.money.parseSignedAmount
 import com.fborowy.finanse30.domain.repository.BalanceRepository
+import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
 import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
@@ -33,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 const val SOURCE_ID_ARG = "sourceId"
@@ -44,6 +50,21 @@ data class EntryDialog(
     val currencyCode: String,
     val isAmountError: Boolean = false,
 )
+
+/**
+ * Confirming that a source is deleted with its entries. Its transfers with other sources stay on
+ * those in the categories chosen here, which are needed only for the directions that have any.
+ */
+data class DeleteWithEntriesDialog(
+    val sourceName: String,
+    val entries: SourceEntries,
+    val expenseCategory: Category? = null,
+    val incomeCategory: Category? = null,
+) {
+    val canConfirm: Boolean
+        get() = (!entries.needsExpenseCategory || expenseCategory != null) &&
+            (!entries.needsIncomeCategory || incomeCategory != null)
+}
 
 data class AccountUiState(
     val isLoading: Boolean = true,
@@ -58,6 +79,9 @@ data class AccountUiState(
     val currencies: List<String> = emptyList(),
     val entryDialog: EntryDialog? = null,
     val nameDialog: NameDialog? = null,
+    val deleteDialog: DeleteWithEntriesDialog? = null,
+    val expenseCategories: List<Category> = emptyList(),
+    val incomeCategories: List<Category> = emptyList(),
 )
 
 @HiltViewModel
@@ -66,12 +90,14 @@ class AccountViewModel @Inject constructor(
     private val sourceRepository: SourceRepository,
     private val balanceRepository: BalanceRepository,
     currencyRepository: CurrencyRepository,
+    categoryRepository: CategoryRepository,
     private val observeBalances: ObserveSourceBalancesUseCase,
     private val renameSource: RenameSourceUseCase,
 ) : ViewModel() {
 
     private val sourceId: Long = checkNotNull(savedStateHandle[SOURCE_ID_ARG])
     private val entryDialog = MutableStateFlow<EntryDialog?>(null)
+    private val deleteDialog = MutableStateFlow<DeleteWithEntriesDialog?>(null)
 
     /** The amount typed in the entry dialog. */
     var entryAmount by mutableStateOf("")
@@ -85,16 +111,34 @@ class AccountViewModel @Inject constructor(
             override suspend fun countUses(id: Long) = sourceRepository.countSourceUses(id)
             override suspend fun delete(id: Long, replacementId: Long?) =
                 sourceRepository.deleteSource(id, replacementId)
+
+            override val canDeleteWithEntries = true
+
+            override fun deleteWithEntries(item: NamedItem) {
+                viewModelScope.launch {
+                    deleteDialog.value = DeleteWithEntriesDialog(item.name, sourceRepository.getSourceEntries(item.id))
+                }
+            }
         },
     )
 
+    private val deletion = combine(
+        deleteDialog,
+        categoryRepository.observeCategories(TransactionType.EXPENSE),
+        categoryRepository.observeCategories(TransactionType.INCOME),
+    ) { dialog, expenses, incomes -> Triple(dialog, expenses, incomes) }
+
     val uiState: StateFlow<AccountUiState> = combine(
-        sourceRepository.observeSources(),
-        observeBalances(),
-        currencyRepository.observeCurrencyCodes(),
-        entryDialog,
-        editor.dialog,
-    ) { sources, balances, currencies, entryDialog, nameDialog ->
+        combine(
+            sourceRepository.observeSources(),
+            observeBalances(),
+            currencyRepository.observeCurrencyCodes(),
+            entryDialog,
+            editor.dialog,
+            ::Screen,
+        ),
+        deletion,
+    ) { (sources, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes) ->
         AccountUiState(
             isLoading = false,
             source = sources.firstOrNull { it.id == sourceId },
@@ -106,8 +150,37 @@ class AccountViewModel @Inject constructor(
             currencies = currencies,
             entryDialog = entryDialog,
             nameDialog = nameDialog,
+            deleteDialog = deleteDialog,
+            expenseCategories = expenses,
+            incomeCategories = incomes,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
+
+    /** What the screen's own flows gave, before the deletion dialog is added. */
+    private data class Screen(
+        val sources: List<Source>,
+        val balances: SourceBalances,
+        val currencies: List<String>,
+        val entryDialog: EntryDialog?,
+        val nameDialog: NameDialog?,
+    )
+
+    fun chooseDeleteExpenseCategory(category: Category) = deleteDialog.update { it?.copy(expenseCategory = category) }
+
+    fun chooseDeleteIncomeCategory(category: Category) = deleteDialog.update { it?.copy(incomeCategory = category) }
+
+    fun confirmDeleteWithEntries() {
+        val dialog = deleteDialog.value ?: return
+        if (!dialog.canConfirm) return
+        deleteDialog.value = null
+        viewModelScope.launch {
+            sourceRepository.deleteSourceWithEntries(sourceId, dialog.expenseCategory?.id, dialog.incomeCategory?.id)
+        }
+    }
+
+    fun dismissDeleteWithEntries() {
+        deleteDialog.value = null
+    }
 
     fun startNewEntry() {
         val state = uiState.value

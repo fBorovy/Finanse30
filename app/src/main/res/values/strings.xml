@@ -242,6 +242,29 @@
         <item quantity="other">Przenieś %d wpisu do:</item>
     </plurals>
     <string name="delete_no_replacement">Wpisy trzeba przenieść, a na liście nie ma nic innego. Najpierw dodaj nową pozycję.</string>
+    <plurals name="delete_or_move_entries">
+        <item quantity="one">Konto ma %d wpis. Usuń go albo przenieś na inne konto:</item>
+        <item quantity="few">Konto ma %d wpisy. Usuń je albo przenieś na inne konto:</item>
+        <item quantity="many">Konto ma %d wpisów. Usuń je albo przenieś na inne konto:</item>
+        <item quantity="other">Konto ma %d wpisu. Usuń je albo przenieś na inne konto:</item>
+    </plurals>
+    <string name="delete_with_entries">Usuń razem z kontem</string>
+    <string name="delete_with_entries_title">Usunąć „%1$s” razem z wpisami?</string>
+    <plurals name="delete_with_entries_transactions">
+        <item quantity="one">Zostanie usunięta %d transakcja.</item>
+        <item quantity="few">Zostaną usunięte %d transakcje.</item>
+        <item quantity="many">Zostanie usuniętych %d transakcji.</item>
+        <item quantity="other">Zostanie usunięte %d transakcji.</item>
+    </plurals>
+    <string name="delete_with_entries_rest">Usunięte zostaną też historia salda i reguły, które kierują wpisy na to konto. Tej operacji nie można cofnąć.</string>
+    <plurals name="delete_with_entries_transfers">
+        <item quantity="one">%d przelew z innym kontem zostanie na nim jako wydatek lub przychód, żeby jego saldo się nie zmieniło.</item>
+        <item quantity="few">%d przelewy z innymi kontami zostaną na nich jako wydatki lub przychody, żeby ich salda się nie zmieniły.</item>
+        <item quantity="many">%d przelewów z innymi kontami zostanie na nich jako wydatki lub przychody, żeby ich salda się nie zmieniły.</item>
+        <item quantity="other">%d przelewu z innymi kontami zostanie na nich jako wydatki lub przychody, żeby ich salda się nie zmieniły.</item>
+    </plurals>
+    <string name="delete_expense_category">Kategoria wydatków</string>
+    <string name="delete_income_category">Kategoria przychodów</string>
     <string name="group_move_out">Bez grupy</string>
 
     <string name="profiles_title">Profile importu</string>

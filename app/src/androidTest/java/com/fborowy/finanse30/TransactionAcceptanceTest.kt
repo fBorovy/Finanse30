@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -274,6 +275,52 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(kept).assertExists()
 
         deleteTransaction(kept)
+    }
+
+    @Test
+    fun anAccountDeletedWithItsEntriesLeavesItsTransferOnCashAsAnExpense() {
+        val account = named("Konto")
+        val title = named("Zasilenie")
+        addSource(account)
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
+        enterText(R.string.field_title_optional, title)
+        enterText(R.string.field_amount, "40")
+        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        waitUntilExists(hasText(account))
+        composeRule.onNodeWithText(account).performClick()
+        tapSave()
+        waitUntilExists(hasText(title))
+
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account)) }.isSuccess
+        }
+        composeRule.onNodeWithText(account).performClick()
+        waitUntilExists(hasContentDescription(string(R.string.balance_add)))
+        composeRule.onNodeWithContentDescription(string(R.string.action_edit)).performClick()
+        waitUntilExists(hasText(string(R.string.name_edit_title)))
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+
+        // Deleting entries can't be undone, so nothing is chosen to begin with.
+        waitUntilExists(hasText(string(R.string.delete_with_entries)))
+        composeRule.onNodeWithText(string(R.string.action_delete)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.delete_with_entries)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+
+        waitUntilExists(hasText(string(R.string.delete_with_entries_title, account)))
+        composeRule.onNodeWithText(string(R.string.action_delete)).assertIsNotEnabled()
+        composeRule.onNodeWithText(string(R.string.delete_expense_category)).performClick()
+        waitUntilExists(hasText(GROCERY))
+        composeRule.onNodeWithText(GROCERY).performClick()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+
+        // The account's screen closes, and the money that left cash stays there as an expense.
+        waitUntilExists(hasText(string(R.string.sources_new)))
+        composeRule.onNodeWithText(account).assertDoesNotExist()
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+        waitUntilExists(hasText(title) and hasText(string(R.string.amount_expense, "40,00", "zł")))
+        deleteTransaction(title)
     }
 
     @Test

@@ -34,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.ui.components.BackTopBar
@@ -69,6 +71,17 @@ fun AccountScreen(
     }
 
     NameDialogs(state.nameDialog, viewModel.editor)
+    state.deleteDialog?.let { dialog ->
+        DeleteWithEntriesDialog(
+            dialog = dialog,
+            expenseCategories = state.expenseCategories,
+            incomeCategories = state.incomeCategories,
+            onExpenseCategoryChange = viewModel::chooseDeleteExpenseCategory,
+            onIncomeCategoryChange = viewModel::chooseDeleteIncomeCategory,
+            onConfirm = viewModel::confirmDeleteWithEntries,
+            onDismiss = viewModel::dismissDeleteWithEntries,
+        )
+    }
     state.entryDialog?.let { dialog ->
         EntryDialog(
             dialog = dialog,
@@ -255,6 +268,76 @@ private fun EntryDialog(
                 }
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
             }
+        },
+    )
+}
+
+/**
+ * Asks before deleting a source with its entries, saying what goes, and asks for the categories
+ * its transfers with other sources get there.
+ */
+@Composable
+private fun DeleteWithEntriesDialog(
+    dialog: DeleteWithEntriesDialog,
+    expenseCategories: List<Category>,
+    incomeCategories: List<Category>,
+    onExpenseCategoryChange: (Category) -> Unit,
+    onIncomeCategoryChange: (Category) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val entries = dialog.entries
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_with_entries_title, dialog.sourceName)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (entries.transactionCount > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.delete_with_entries_transactions,
+                            entries.transactionCount,
+                            entries.transactionCount,
+                        ),
+                    )
+                }
+                Text(stringResource(R.string.delete_with_entries_rest))
+                if (entries.transferCount > 0) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.delete_with_entries_transfers,
+                            entries.transferCount,
+                            entries.transferCount,
+                        ),
+                    )
+                }
+                if (entries.needsExpenseCategory) {
+                    SelectionField(
+                        label = stringResource(R.string.delete_expense_category),
+                        options = expenseCategories,
+                        selected = dialog.expenseCategory,
+                        optionLabel = { it.name },
+                        onSelect = onExpenseCategoryChange,
+                    )
+                }
+                if (entries.needsIncomeCategory) {
+                    SelectionField(
+                        label = stringResource(R.string.delete_income_category),
+                        options = incomeCategories,
+                        selected = dialog.incomeCategory,
+                        optionLabel = { it.name },
+                        onSelect = onIncomeCategoryChange,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = dialog.canConfirm) {
+                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }
