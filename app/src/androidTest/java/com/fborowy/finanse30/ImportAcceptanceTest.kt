@@ -53,6 +53,10 @@ class ImportAcceptanceTest {
     @After
     fun tearDown() = Intents.release()
 
+    // The Konto with a statement's number is chosen for it, so each test's statement has its own,
+    // as the database is shared between tests and runs.
+    private val statementAccount = "611050" + (1..20).joinToString("") { Random.nextInt(10).toString() }
+
     @Test
     fun aStatementIsImportedOnceAndACategoryChosenOnceCoversTheSamePayee() {
         val account = "ING ${Random.nextInt(1000, 10000)}"
@@ -306,7 +310,7 @@ class ImportAcceptanceTest {
         val mmdd = today.format(DateTimeFormatter.ofPattern("MMdd"))
         val text = """
             :20:MT940
-            :25:/PL61105000000000000000000001
+            :25:/PL$statementAccount
             :28C:00001
             :60F:C${yymmdd}PLN100,00
             :61:$yymmdd${mmdd}D${amounts.first}S041${"%011d".format(firstReference)}

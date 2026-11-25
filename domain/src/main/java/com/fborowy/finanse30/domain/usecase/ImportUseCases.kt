@@ -4,6 +4,7 @@ import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
@@ -24,7 +25,8 @@ import kotlinx.coroutines.flow.first
 
 /**
  * Prepares statement rows of one source for the user to check before importing. [ownerNames] are
- * the names the statement gives for its account's owner, used along with those already stored.
+ * the names the statement gives for its account's owner, used along with those already stored. The
+ * stored account numbers tell which rows are transfers to the user's other Konta.
  */
 class PrepareImportUseCase @Inject constructor(
     private val importRepository: ImportRepository,
@@ -32,6 +34,7 @@ class PrepareImportUseCase @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val transferRepository: TransferRepository,
     private val ownerNameRepository: OwnerNameRepository,
+    private val accountNumberRepository: AccountNumberRepository,
 ) {
     suspend operator fun invoke(
         sourceId: Long,
@@ -55,18 +58,21 @@ class PrepareImportUseCase @Inject constructor(
             existingTransactions = transactionRepository.observeTransactions(range).first(),
             existingTransfers = transferRepository.observeTransfers(range).first(),
             ownerNames = ownerNameRepository.observeOwnerNames().first().map { it.name } + ownerNames,
+            accountSources = accountNumberRepository.observeAccountNumbers().first().associate { it.number to it.sourceId },
         )
     }
 }
 
 /**
  * Saves a checked preview, or reports what still has to be fixed. The statement's [ownerNames]
- * not stored yet are stored with it, to recognise transfers in later imports from other banks.
+ * not stored yet are stored with it, to recognise transfers in later imports from other banks, and
+ * so is its [accountNumber] on [sourceId], unless another source has it already.
  */
 class SaveImportUseCase @Inject constructor(
     private val importRepository: ImportRepository,
     private val currencyRepository: CurrencyRepository,
     private val ownerNameRepository: OwnerNameRepository,
+    private val accountNumberRepository: AccountNumberRepository,
 ) {
     suspend operator fun invoke(
         sourceId: Long,
@@ -74,6 +80,7 @@ class SaveImportUseCase @Inject constructor(
         rules: List<NewPayeeRule>,
         balances: List<StatementBalance> = emptyList(),
         ownerNames: Collection<String> = emptyList(),
+        accountNumber: String? = null,
     ): BatchResult {
         val currencies = currencyRepository.observeCurrencyCodes().first().toSet()
         val result = buildImportBatch(sourceId, rows, currencies, rules, balances)
@@ -81,6 +88,8 @@ class SaveImportUseCase @Inject constructor(
             importRepository.saveImport(result.batch)
             val known = ownerNameRepository.observeOwnerNames().first().map { it.name }
             newOwnerNames(ownerNames, known).forEach { ownerNameRepository.addOwnerName(it) }
+            // Kept on the source that has it: importing into another was most likely a slip.
+            accountNumber?.let { accountNumberRepository.addAccountNumber(sourceId, it) }
         }
         return result
     }

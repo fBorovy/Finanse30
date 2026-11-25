@@ -13,6 +13,7 @@ import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
@@ -126,6 +127,7 @@ class ImportViewModel @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val currencyRepository: CurrencyRepository,
     private val importRepository: ImportRepository,
+    private val accountNumberRepository: AccountNumberRepository,
     private val prepareImport: PrepareImportUseCase,
     private val saveImport: SaveImportUseCase,
     private val addSource: AddSourceUseCase,
@@ -138,6 +140,7 @@ class ImportViewModel @Inject constructor(
         val statementRows: List<StatementRow> = emptyList(),
         val balances: List<StatementBalance> = emptyList(),
         val ownerNames: Set<String> = emptySet(),
+        val accountNumber: String? = null,
         val skippedCount: Int = 0,
         val alreadyImportedCount: Int = 0,
         val sourceId: Long? = null,
@@ -287,14 +290,19 @@ class ImportViewModel @Inject constructor(
             statementRows = result.rows,
             balances = result.balances,
             ownerNames = result.ownerNames,
+            accountNumber = result.accountNumber,
             skippedCount = result.skippedCount,
             source = result.source,
             canMatchAgain = result.rows.isEmpty() && result.source != null &&
                 result.profileId.orEmpty().startsWith(CUSTOM_PROFILE_PREFIX),
         )
-        // A source named like the bank, such as "ING" or "mBank osobiste", is most likely it.
-        sourceRepository.observeSources().first()
-            .firstOrNull { it.name.contains(result.bankName, ignoreCase = true) }
+        // The source with the statement's account number is it. Otherwise one named like the bank,
+        // such as "ING" or "mBank osobiste", most likely is.
+        val sources = sourceRepository.observeSources().first()
+        val numberedId = result.accountNumber?.let { number ->
+            accountNumberRepository.observeAccountNumbers().first().firstOrNull { it.number == number }?.sourceId
+        }
+        (sources.firstOrNull { it.id == numberedId } ?: sources.firstOrNull { it.name.contains(result.bankName, ignoreCase = true) })
             ?.let(::onSourceChange)
     }
 
@@ -510,6 +518,7 @@ class ImportViewModel @Inject constructor(
                 rulesToSave(current.rows),
                 current.balances,
                 current.ownerNames,
+                current.accountNumber,
             )
             session.update { state ->
                 when (result) {
