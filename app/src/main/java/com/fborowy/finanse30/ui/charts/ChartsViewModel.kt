@@ -81,7 +81,7 @@ class ChartsViewModel @Inject constructor(
         transactionRepository.observeAllTransactions(),
         transferRepository.observeAllTransfers(),
         balanceRepository.observeBalanceEntries(),
-        refundRepository.observeLinks(EVERY_DAY),
+        refundRepository.observeLinks(DateRange.EVERY_DAY),
     ) { transactions, transfers, entries, links ->
         ChartData(
             transactions = transactions,
@@ -153,9 +153,6 @@ class ChartsViewModel @Inject constructor(
     )
 
     private companion object {
-        /** Every refund link, whatever the dates of its entries. */
-        val EVERY_DAY = DateRange(LocalDate.of(1, 1, 1), LocalDate.of(9999, 12, 31))
-
         /** From the first day of the earliest month shown to [today]. */
         fun rangeOf(period: ChartPeriod, firstDate: LocalDate?, today: LocalDate): DateRange {
             val thisMonth = YearMonth.from(today)

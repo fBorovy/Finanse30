@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The days the list shows: a whole month, or a range the user picked. */
+/** The days the list shows: a whole month, a range the user picked, or everything. */
 sealed interface ListPeriod {
     val range: DateRange
 
@@ -53,6 +53,10 @@ sealed interface ListPeriod {
     }
 
     data class Custom(override val range: DateRange) : ListPeriod
+
+    data object All : ListPeriod {
+        override val range: DateRange get() = DateRange.EVERY_DAY
+    }
 }
 
 /**
@@ -200,6 +204,8 @@ class TransactionsViewModel @Inject constructor(
     fun showCurrentMonth() = showMonth(YearMonth.now())
 
     fun showRange(range: DateRange) = setPeriod(ListPeriod.Custom(range))
+
+    fun showAll() = setPeriod(ListPeriod.All)
 
     fun setSort(sort: TransactionSort) = options.update { it.copy(sort = sort) }
 

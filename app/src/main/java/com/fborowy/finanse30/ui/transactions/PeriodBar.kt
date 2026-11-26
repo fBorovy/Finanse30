@@ -52,6 +52,7 @@ fun PeriodBar(
     onCurrentMonth: () -> Unit,
     onMonthChosen: (YearMonth) -> Unit,
     onRangeChosen: (DateRange) -> Unit,
+    onAllChosen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +100,13 @@ fun PeriodBar(
                             dialog = PeriodDialog.RANGE
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.period_all)) },
+                        onClick = {
+                            isMenuOpen = false
+                            onAllChosen()
+                        },
+                    )
                 }
             }
         }
@@ -112,10 +120,12 @@ fun PeriodBar(
         }
     }
 
+    // The whole history starts in year 1, so the dialogs open at this month instead.
+    val shownRange = if (period is ListPeriod.All) DateRange.month(YearMonth.now()) else period.range
     when (dialog) {
         PeriodDialog.NONE -> Unit
         PeriodDialog.MONTH -> MonthPickerDialog(
-            initial = (period as? ListPeriod.Month)?.month ?: YearMonth.from(period.range.from),
+            initial = (period as? ListPeriod.Month)?.month ?: YearMonth.from(shownRange.from),
             onDismiss = { dialog = PeriodDialog.NONE },
             onMonthChosen = {
                 dialog = PeriodDialog.NONE
@@ -123,7 +133,7 @@ fun PeriodBar(
             },
         )
         PeriodDialog.RANGE -> RangePickerDialog(
-            initial = period.range,
+            initial = shownRange,
             onDismiss = { dialog = PeriodDialog.NONE },
             onRangeChosen = {
                 dialog = PeriodDialog.NONE
@@ -145,6 +155,7 @@ private fun ListPeriod.label(): String = when (this) {
         range.from.toDisplayText(),
         range.to.toDisplayText(),
     )
+    ListPeriod.All -> stringResource(R.string.period_all)
 }
 
 @Composable

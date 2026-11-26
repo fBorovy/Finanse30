@@ -219,6 +219,7 @@ fun TransactionsScreen(
                 onCurrentMonth = viewModel::showCurrentMonth,
                 onMonthChosen = viewModel::showMonth,
                 onRangeChosen = viewModel::showRange,
+                onAllChosen = viewModel::showAll,
                 modifier = Modifier.padding(horizontal = 4.dp),
             )
             Row(

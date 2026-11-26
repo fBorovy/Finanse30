@@ -161,6 +161,22 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun theWholeHistoryListsEverythingWithoutMonthArrows() {
+        val title = named("Kawa")
+        addExpense(title, "1")
+        waitUntilExists(hasText(title))
+
+        composeRule.onNodeWithText(monthLabel(YearMonth.now())).performClick()
+        composeRule.onNodeWithText(string(R.string.period_all)).performClick()
+
+        waitUntilExists(hasText(string(R.string.period_all)))
+        composeRule.onNodeWithContentDescription(string(R.string.period_previous_month)).assertDoesNotExist()
+        composeRule.onNodeWithContentDescription(string(R.string.period_next_month)).assertDoesNotExist()
+        waitUntilExists(hasText(title))
+        deleteTransaction(title)
+    }
+
+    @Test
     fun expensesInANewGroupShowAsOneRowThatExpandsToShowThem() {
         val group = named("Wyjazd")
         val first = named("Hotel")
