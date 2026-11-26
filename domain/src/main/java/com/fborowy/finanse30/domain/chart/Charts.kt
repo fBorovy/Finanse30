@@ -58,36 +58,29 @@ fun incomeAndExpenses(
     }
 }
 
-/** What was spent in one category; [categoryId] and [name] are null for the categories put together as "other". */
-data class CategorySpending(val categoryId: Long?, val name: String?, val amountMinor: Long)
+/** What was spent in one category. */
+data class CategorySpending(val categoryId: Long, val name: String, val amountMinor: Long)
 
 /**
- * Expenses in [currencyCode] within [range] per category, largest first, counted less what was
- * paid back. Categories past the first [maxCategories] are added up into one last entry with a
- * null id. Categories that count nothing are left out. Throws [ArithmeticException] if a sum overflows.
+ * Expenses in [currencyCode] within [range] per category, largest first and by name when equal,
+ * counted less what was paid back. Every category is listed, except those that count nothing.
+ * Throws [ArithmeticException] if a sum overflows.
  */
 fun spendingByCategory(
     transactions: List<Transaction>,
     refunds: Refunds,
     currencyCode: String,
     range: DateRange,
-    maxCategories: Int = 8,
-): List<CategorySpending> {
-    require(maxCategories > 0)
-    val byCategory = transactions
+): List<CategorySpending> =
+    transactions
         .filter { it.type == TransactionType.EXPENSE && it.currencyCode == currencyCode && it.date in range }
         .groupBy { it.categoryId }
         .map { (id, items) ->
             CategorySpending(id, items.first().categoryName, items.fold(0L) { sum, it -> Math.addExact(sum, refunds.countedAmount(it)) })
         }
         .filter { it.amountMinor > 0 }
-        .sortedByPolishName { checkNotNull(it.name) }
+        .sortedByPolishName { it.name }
         .sortedByDescending { it.amountMinor }
-    // A single category past the limit is shown under its own name rather than as "other".
-    if (byCategory.size <= maxCategories + 1) return byCategory
-    val rest = byCategory.drop(maxCategories).fold(0L) { sum, it -> Math.addExact(sum, it.amountMinor) }
-    return byCategory.take(maxCategories) + CategorySpending(null, null, rest)
-}
 
 /** The balance at the end of each step. [amountsMinor] is empty when no source has a balance in the currency. */
 data class BalanceSeries(val amountsMinor: List<Long>)

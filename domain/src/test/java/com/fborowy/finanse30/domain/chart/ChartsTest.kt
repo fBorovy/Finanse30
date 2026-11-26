@@ -121,30 +121,24 @@ class ChartsTest {
     }
 
     @Test
-    fun `categories past the limit are added up as other`() {
-        val transactions = (1L..5L).map { transaction(it, TransactionType.EXPENSE, it * 100, day(11, 5), category = it) }
+    fun `every category is listed, however many there are`() {
+        val transactions = (1L..12L).map { transaction(it, TransactionType.EXPENSE, it * 100, day(11, 5), category = it) }
 
-        val result = spendingByCategory(transactions, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)), maxCategories = 3)
+        val result = spendingByCategory(transactions, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)))
 
-        assertEquals(
-            listOf(
-                CategorySpending(5, "Kategoria 5", 500),
-                CategorySpending(4, "Kategoria 4", 400),
-                CategorySpending(3, "Kategoria 3", 300),
-                CategorySpending(null, null, 300),
-            ),
-            result,
-        )
+        assertEquals((12L downTo 1L).toList(), result.map { it.categoryId })
     }
 
     @Test
-    fun `one category past the limit keeps its name`() {
-        val transactions = (1L..4L).map { transaction(it, TransactionType.EXPENSE, it * 100, day(11, 5), category = it) }
+    fun `categories with the same amount go by name`() {
+        val transactions = listOf(
+            transaction(1, TransactionType.EXPENSE, 100, day(11, 5), category = 2),
+            transaction(2, TransactionType.EXPENSE, 100, day(11, 5), category = 1),
+        )
 
-        val result = spendingByCategory(transactions, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)), maxCategories = 3)
+        val result = spendingByCategory(transactions, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)))
 
-        assertEquals(4, result.size)
-        assertEquals(CategorySpending(1, "Kategoria 1", 100), result.last())
+        assertEquals(listOf("Kategoria 1", "Kategoria 2"), result.map { it.name })
     }
 
     // balanceSeries

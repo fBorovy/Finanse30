@@ -290,7 +290,7 @@ private fun incomeAndExpensesSummary(state: ChartsUiState): String? {
 private fun categoriesSummary(state: ChartsUiState): String? {
     val top = state.categories.firstOrNull() ?: return null
     val share = (top.amountMinor * 100.0 / state.categories.sumOf { it.amountMinor }).roundToInt()
-    return stringResource(R.string.charts_category_summary, top.name ?: stringResource(R.string.charts_category_other), share)
+    return stringResource(R.string.charts_category_summary, top.name, share)
 }
 
 /** The balance at the end of the period. */
@@ -514,7 +514,6 @@ private fun CategoryBars(categories: List<CategorySpending>, currency: String) {
     val total = categories.sumOf { it.amountMinor }
     val largest = categories.maxOf { it.amountMinor }
     val resources = LocalContext.current.resources
-    val otherName = stringResource(R.string.charts_category_other)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         categories.forEach { category ->
             val percent = (category.amountMinor * 100.0 / total).roundToInt()
@@ -524,7 +523,7 @@ private fun CategoryBars(categories: List<CategorySpending>, currency: String) {
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        category.name ?: otherName,
+                        category.name,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -544,10 +543,7 @@ private fun CategoryBars(categories: List<CategorySpending>, currency: String) {
                         Modifier
                             .fillMaxWidth(category.amountMinor.toFloat() / largest)
                             .fillMaxHeight()
-                            .background(
-                                if (category.categoryId == null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.tertiary,
-                                RoundedCornerShape(4.dp),
-                            ),
+                            .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(4.dp)),
                     )
                 }
             }
