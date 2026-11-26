@@ -28,6 +28,7 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -274,12 +275,20 @@ fun NameListContent(
                 singleLine = true,
                 label = { Text(newNameLabel) },
                 isError = errorText != null,
-                supportingText = (errorText ?: hint)?.let { { Text(it) } },
+                supportingText = errorText?.let { { Text(it) } },
                 modifier = Modifier.weight(1f),
             )
             Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
                 Text(stringResource(R.string.action_add))
             }
+        }
+        if (hint != null) {
+            Text(
+                hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         LazyColumn(modifier = Modifier.weight(1f)) {
             items(items, key = { it.id }) { item ->
