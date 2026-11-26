@@ -67,6 +67,7 @@ import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.marker.rememberDefaultCartesianMarker
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.cartesian.rememberFadingEdges
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
 import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
@@ -374,6 +375,8 @@ private fun StepChart(
                     startAxis = VerticalAxis.rememberStart(valueFormatter = remember { wholeUnitsFormatter() }),
                     bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = bottomFormatter),
                     marker = marker,
+                    // Shows on a side only when there is more to scroll to there.
+                    fadingEdges = rememberFadingEdges(),
                 ),
                 modelProducer = modelProducer,
                 scrollState = rememberVicoScrollState(initialScroll = Scroll.Absolute.End),
