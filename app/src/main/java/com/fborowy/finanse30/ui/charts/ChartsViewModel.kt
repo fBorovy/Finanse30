@@ -3,20 +3,21 @@ package com.fborowy.finanse30.ui.charts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.chart.BalanceSeries
-import com.fborowy.finanse30.domain.chart.CategorySpending
+import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.chart.StepTotals
 import com.fborowy.finanse30.domain.chart.balanceSeries
 import com.fborowy.finanse30.domain.chart.incomeAndExpenses
 import com.fborowy.finanse30.domain.chart.investmentSeries
-import com.fborowy.finanse30.domain.chart.spendingByCategory
 import com.fborowy.finanse30.domain.chart.stepsOf
+import com.fborowy.finanse30.domain.chart.totalsByCategory
 import com.fborowy.finanse30.domain.list.fromSource
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.SourceBalances
@@ -61,7 +62,8 @@ data class ChartsUiState(
     /** The days the charts cover, one entry per point. */
     val steps: List<DateRange> = emptyList(),
     val incomeAndExpenses: List<StepTotals> = emptyList(),
-    val categories: List<CategorySpending> = emptyList(),
+    val expenseCategories: List<CategoryTotal> = emptyList(),
+    val incomeCategories: List<CategoryTotal> = emptyList(),
     val balance: BalanceSeries = BalanceSeries(emptyList()),
     /** Null when there's no investment account, or the chosen Konto isn't one, so the chart isn't shown. */
     val investments: InvestmentSeries? = null,
@@ -109,6 +111,7 @@ class ChartsViewModel @Inject constructor(
         val steps = stepsOf(rangeOf(current, data.firstDate, today), current.step)
         val transactions = data.transactions.fromSource(current.sourceId)
         val chosenSource = sources.firstOrNull { it.id == current.sourceId }
+        val period = DateRange(steps.first().from, steps.last().to)
         ChartsUiState(
             isLoading = false,
             settings = current,
@@ -116,12 +119,8 @@ class ChartsViewModel @Inject constructor(
             sources = sources,
             steps = steps,
             incomeAndExpenses = incomeAndExpenses(transactions, data.refunds, current.currencyCode, steps),
-            categories = spendingByCategory(
-                transactions,
-                data.refunds,
-                current.currencyCode,
-                DateRange(steps.first().from, steps.last().to),
-            ),
+            expenseCategories = totalsByCategory(transactions, TransactionType.EXPENSE, data.refunds, current.currencyCode, period),
+            incomeCategories = totalsByCategory(transactions, TransactionType.INCOME, data.refunds, current.currencyCode, period),
             balance = balanceSeries(
                 data.balances,
                 chosenSource?.let { listOf(it.id) } ?: sources.map { it.id },

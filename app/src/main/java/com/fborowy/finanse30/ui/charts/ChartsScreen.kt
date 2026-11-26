@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
-import com.fborowy.finanse30.domain.chart.CategorySpending
+import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.model.DateRange
@@ -134,8 +134,13 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                         }
                     }
                     item {
-                        ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state)) {
-                            CategoryBars(state.categories, currency)
+                        ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state.expenseCategories)) {
+                            CategoryBars(state.expenseCategories, stringResource(R.string.charts_categories_empty), currency)
+                        }
+                    }
+                    item {
+                        ChartCard(stringResource(R.string.charts_income_categories), categoriesSummary(state.incomeCategories)) {
+                            CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency)
                         }
                     }
                     item {
@@ -287,9 +292,9 @@ private fun incomeAndExpensesSummary(state: ChartsUiState): String? {
 
 /** The largest category with its share, such as "Zakupy spożywcze 76%". */
 @Composable
-private fun categoriesSummary(state: ChartsUiState): String? {
-    val top = state.categories.firstOrNull() ?: return null
-    val share = (top.amountMinor * 100.0 / state.categories.sumOf { it.amountMinor }).roundToInt()
+private fun categoriesSummary(categories: List<CategoryTotal>): String? {
+    val top = categories.firstOrNull() ?: return null
+    val share = (top.amountMinor * 100.0 / categories.sumOf { it.amountMinor }).roundToInt()
     return stringResource(R.string.charts_category_summary, top.name, share)
 }
 
@@ -506,9 +511,9 @@ private fun Legend(series: List<Series>) {
 
 /** Each category's spending as a bar as long as its share of the largest one. */
 @Composable
-private fun CategoryBars(categories: List<CategorySpending>, currency: String) {
+private fun CategoryBars(categories: List<CategoryTotal>, emptyText: String, currency: String) {
     if (categories.isEmpty()) {
-        EmptyText(stringResource(R.string.charts_categories_empty))
+        EmptyText(emptyText)
         return
     }
     val total = categories.sumOf { it.amountMinor }

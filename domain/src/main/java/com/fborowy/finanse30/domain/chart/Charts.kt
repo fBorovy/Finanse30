@@ -58,25 +58,27 @@ fun incomeAndExpenses(
     }
 }
 
-/** What was spent in one category. */
-data class CategorySpending(val categoryId: Long, val name: String, val amountMinor: Long)
+/** What was spent, or came in, in one category. */
+data class CategoryTotal(val categoryId: Long, val name: String, val amountMinor: Long)
 
 /**
- * Expenses in [currencyCode] within [range] per category, largest first and by name when equal,
- * counted less what was paid back. Every category is listed, except those that count nothing.
- * Throws [ArithmeticException] if a sum overflows.
+ * Expenses or incomes ([type]) in [currencyCode] within [range] per category, largest first and by
+ * name when equal, counted as in the list's totals: an expense less what was paid back, an income
+ * less what it paid back. Every category is listed, except those that count nothing. Throws
+ * [ArithmeticException] if a sum overflows.
  */
-fun spendingByCategory(
+fun totalsByCategory(
     transactions: List<Transaction>,
+    type: TransactionType,
     refunds: Refunds,
     currencyCode: String,
     range: DateRange,
-): List<CategorySpending> =
+): List<CategoryTotal> =
     transactions
-        .filter { it.type == TransactionType.EXPENSE && it.currencyCode == currencyCode && it.date in range }
+        .filter { it.type == type && it.currencyCode == currencyCode && it.date in range }
         .groupBy { it.categoryId }
         .map { (id, items) ->
-            CategorySpending(id, items.first().categoryName, items.fold(0L) { sum, it -> Math.addExact(sum, refunds.countedAmount(it)) })
+            CategoryTotal(id, items.first().categoryName, items.fold(0L) { sum, it -> Math.addExact(sum, refunds.countedAmount(it)) })
         }
         .filter { it.amountMinor > 0 }
         .sortedByPolishName { it.name }

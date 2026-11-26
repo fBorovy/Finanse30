@@ -84,11 +84,11 @@ class ChartsTest {
         assertEquals(listOf(StepTotals(steps[0], 0, 0), StepTotals(steps[1], 5000, 0)), result)
     }
 
-    // spendingByCategory
+    // totalsByCategory
 
     @Test
     fun `categories are largest first, without incomes, other currencies or other days`() {
-        val result = spendingByCategory(
+        val result = totalsByCategory(
             listOf(
                 transaction(1, TransactionType.EXPENSE, 1000, day(11, 5), category = 1),
                 transaction(2, TransactionType.EXPENSE, 3000, day(11, 6), category = 2),
@@ -97,34 +97,55 @@ class ChartsTest {
                 transaction(5, TransactionType.EXPENSE, 9000, day(11, 7), category = 1, currency = "EUR"),
                 transaction(6, TransactionType.EXPENSE, 9000, day(10, 31), category = 1),
             ),
+            TransactionType.EXPENSE,
             Refunds.NONE,
             "PLN",
             range(day(11, 1), day(11, 30)),
         )
 
-        assertEquals(listOf(CategorySpending(2, "Kategoria 2", 3000), CategorySpending(1, "Kategoria 1", 1500)), result)
+        assertEquals(listOf(CategoryTotal(2, "Kategoria 2", 3000), CategoryTotal(1, "Kategoria 1", 1500)), result)
     }
 
     @Test
     fun `a category fully paid back is left out`() {
-        val result = spendingByCategory(
+        val result = totalsByCategory(
             listOf(
                 transaction(1, TransactionType.EXPENSE, 1000, day(11, 5), category = 1),
                 transaction(2, TransactionType.INCOME, 1000, day(11, 6), category = 3),
             ),
+            TransactionType.EXPENSE,
             Refunds(listOf(RefundLink(incomeId = 2, expenseId = 1, amountMinor = 1000))),
             "PLN",
             range(day(11, 1), day(11, 30)),
         )
 
-        assertEquals(emptyList<CategorySpending>(), result)
+        assertEquals(emptyList<CategoryTotal>(), result)
+    }
+
+    @Test
+    fun `incomes per category count only what didn't pay back an expense`() {
+        val result = totalsByCategory(
+            listOf(
+                transaction(1, TransactionType.EXPENSE, 1000, day(11, 5), category = 1),
+                transaction(2, TransactionType.INCOME, 5000, day(11, 6), category = 3),
+                transaction(3, TransactionType.INCOME, 2000, day(11, 7), category = 4),
+                transaction(4, TransactionType.INCOME, 1500, day(11, 8), category = 4),
+            ),
+            TransactionType.INCOME,
+            Refunds(listOf(RefundLink(incomeId = 2, expenseId = 1, amountMinor = 1000))),
+            "PLN",
+            range(day(11, 1), day(11, 30)),
+        )
+
+        // 50 zł came in under category 3, but 10 zł of it paid back the expense.
+        assertEquals(listOf(CategoryTotal(3, "Kategoria 3", 4000), CategoryTotal(4, "Kategoria 4", 3500)), result)
     }
 
     @Test
     fun `every category is listed, however many there are`() {
         val transactions = (1L..12L).map { transaction(it, TransactionType.EXPENSE, it * 100, day(11, 5), category = it) }
 
-        val result = spendingByCategory(transactions, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)))
+        val result = totalsByCategory(transactions, TransactionType.EXPENSE, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)))
 
         assertEquals((12L downTo 1L).toList(), result.map { it.categoryId })
     }
@@ -136,7 +157,7 @@ class ChartsTest {
             transaction(2, TransactionType.EXPENSE, 100, day(11, 5), category = 1),
         )
 
-        val result = spendingByCategory(transactions, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)))
+        val result = totalsByCategory(transactions, TransactionType.EXPENSE, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)))
 
         assertEquals(listOf("Kategoria 1", "Kategoria 2"), result.map { it.name })
     }

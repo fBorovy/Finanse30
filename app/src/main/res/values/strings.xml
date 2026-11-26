@@ -351,6 +351,8 @@
     <string name="charts_income_and_expenses_empty">Brak przychodów i wydatków w tym okresie.</string>
     <string name="charts_categories">Wydatki według kategorii</string>
     <string name="charts_categories_empty">Brak wydatków w tym okresie.</string>
+    <string name="charts_income_categories">Przychody według kategorii</string>
+    <string name="charts_income_categories_empty">Brak przychodów w tym okresie.</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Saldo</string>
     <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>
