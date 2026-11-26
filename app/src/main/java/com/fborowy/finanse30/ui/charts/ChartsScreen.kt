@@ -1,7 +1,9 @@
 package com.fborowy.finanse30.ui.charts
 
 import android.content.res.Resources
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -36,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +56,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.chart.CategorySpending
 import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.SegmentedSelector
 import com.fborowy.finanse30.ui.components.SourceFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
+import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
@@ -115,23 +121,23 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                     Controls(state, viewModel)
                 }
                 item {
-                    ChartCard(stringResource(R.string.charts_income_and_expenses)) {
+                    ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
                         IncomeAndExpensesChart(state, labels, currency)
                     }
                 }
                 item {
-                    ChartCard(stringResource(R.string.charts_categories)) {
+                    ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state)) {
                         CategoryBars(state.categories, currency)
                     }
                 }
                 item {
-                    ChartCard(stringResource(R.string.charts_balance)) {
+                    ChartCard(stringResource(R.string.charts_balance), balanceSummary(state, currency)) {
                         BalanceChart(state, labels, currency)
                     }
                 }
-                if (state.investments != null) {
+                state.investments?.let { investments ->
                     item {
-                        ChartCard(stringResource(R.string.charts_investments)) {
+                        ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.settings.currencyCode)) {
                             InvestmentsChart(state, labels, currency)
                         }
                     }
@@ -198,14 +204,77 @@ private fun CurrencyChip(codes: List<String>, selected: String, onChoose: (Strin
     }
 }
 
+/**
+ * A card that shows only its [title] and [summary] until tapped, so the screen opens as a short
+ * list of headers. It stays open while the app runs, and every launch starts with all closed.
+ */
 @Composable
-private fun ChartCard(title: String, content: @Composable () -> Unit) {
+private fun ChartCard(title: String, summary: String?, content: @Composable () -> Unit) {
+    var isOpen by rememberSaveable { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            content()
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(
+                    onClickLabel = stringResource(if (isOpen) R.string.charts_collapse else R.string.charts_expand),
+                    onClick = { isOpen = !isOpen },
+                )
+                .padding(16.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (summary != null) {
+                    Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Icon(
+                if (isOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                contentDescription = null,
+            )
+        }
+        AnimatedVisibility(visible = isOpen) {
+            Column(
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                content()
+            }
         }
     }
+}
+
+/** "+19 600,00 zł · −1 655,00 zł" for the whole period, or null when there is neither. */
+@Composable
+private fun incomeAndExpensesSummary(state: ChartsUiState): String? {
+    val income = state.incomeAndExpenses.sumOf { it.incomeMinor }
+    val expenses = state.incomeAndExpenses.sumOf { it.expenseMinor }
+    if (income == 0L && expenses == 0L) return null
+    val code = state.settings.currencyCode
+    return differenceText(income, code) + stringResource(R.string.amounts_separator) + differenceText(-expenses, code)
+}
+
+/** The largest category with its share, such as "Zakupy spożywcze 76%". */
+@Composable
+private fun categoriesSummary(state: ChartsUiState): String? {
+    val top = state.categories.firstOrNull() ?: return null
+    val share = (top.amountMinor * 100.0 / state.categories.sumOf { it.amountMinor }).roundToInt()
+    return stringResource(R.string.charts_category_summary, top.name ?: stringResource(R.string.charts_category_other), share)
+}
+
+/** The balance at the end of the period. */
+@Composable
+private fun balanceSummary(state: ChartsUiState, currency: String): String? {
+    val balance = state.balance.amountsMinor.lastOrNull() ?: return null
+    return LocalContext.current.resources.amountText(balance, currency)
+}
+
+/** The gain at the end of the period: value less net money put in. */
+@Composable
+private fun investmentsSummary(investments: InvestmentSeries, currencyCode: String): String? {
+    val value = investments.valuesMinor.lastOrNull() ?: return null
+    val gain = Math.subtractExact(value, investments.contributionsMinor.last())
+    return stringResource(R.string.charts_investments_gain_summary, differenceText(gain, currencyCode))
 }
 
 /** A short label under each point, and a longer one for the marker. */
