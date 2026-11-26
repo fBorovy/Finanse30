@@ -490,6 +490,8 @@ class FinanseDatabaseTest {
         val date = LocalDate.of(2026, 11, 15)
         transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", date, revolut.id, expense.id, null))
         transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 100, "PLN", revolut.id, 100, "PLN"))
+        // Paid with a fee, so it changed the merged account's balance and stays.
+        transfers.addTransfer(TransferInput("Z opłatą", date, revolut.id, 500, "PLN", cash.id, 490, "PLN"))
         transfers.addTransfer(TransferInput("Inwestycja", date, revolut.id, 200, "PLN", broker.id, 200, "PLN"))
         imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("REVOLUT", PayeeRuleTarget.OwnSource(revolut.id)))))
 
@@ -498,7 +500,8 @@ class FinanseDatabaseTest {
         assertEquals(listOf("Gotówka", "XTB"), sources.observeSources().first().map { it.name })
         assertEquals(cash.id, allTransactions().single().sourceId)
         assertEquals(
-            mapOf("Doładowanie" to (cash.id to cash.id), "Inwestycja" to (cash.id to broker.id)),
+            // The top-up moved money within what is one account now, so it goes.
+            mapOf("Z opłatą" to (cash.id to cash.id), "Inwestycja" to (cash.id to broker.id)),
             allTransfers().associate { it.title to (it.fromSourceId to it.toSourceId) },
         )
         assertEquals(PayeeRuleTarget.OwnSource(cash.id), imports.getPayeeRules().single().target)
@@ -712,9 +715,9 @@ class FinanseDatabaseTest {
         sources.addSource("Revolut")
         val revolut = sources.observeSources().first().single { it.name == "Revolut" }
         val date = LocalDate.of(2026, 11, 15)
-        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 10000, "PLN", revolut.id, 10000, "PLN"))
+        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 10000, "PLN", revolut.id, 9900, "PLN"))
         transfers.addTransfer(TransferInput("Wpłata", date, cash.id, 700, "PLN", broker.id, 700, "PLN"))
-        // Merging Revolut into cash leaves its top-up as a transfer from cash to itself.
+        // Merging Revolut into cash leaves its top-up, paid with a fee, as a transfer from cash to itself.
         sources.deleteSource(revolut.id, replacementId = cash.id)
 
         assertEquals(SourceEntries(transactionCount = 0, transfersInCount = 0, transfersOutCount = 1), sources.getSourceEntries(cash.id))

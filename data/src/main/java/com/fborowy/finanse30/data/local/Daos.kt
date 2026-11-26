@@ -351,6 +351,16 @@ internal interface TransferDao {
 
     @Query("DELETE FROM transfers WHERE fromSourceId = :sourceId OR toSourceId = :sourceId")
     suspend fun deleteBySource(sourceId: Long)
+
+    /** Transfers either way between the two sources that arrive as they were sent, in amount and currency. */
+    @Query(
+        """
+        DELETE FROM transfers
+        WHERE ((fromSourceId = :firstId AND toSourceId = :secondId) OR (fromSourceId = :secondId AND toSourceId = :firstId))
+            AND sentAmountMinor = receivedAmountMinor AND sentCurrencyCode = receivedCurrencyCode
+        """,
+    )
+    suspend fun deleteUnchangedBetween(firstId: Long, secondId: Long)
 }
 
 @Dao

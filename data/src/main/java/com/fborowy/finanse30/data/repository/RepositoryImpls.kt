@@ -107,6 +107,9 @@ internal class SourceRepositoryImpl @Inject constructor(
         database.withTransaction {
             if (replacementId != null) {
                 combineBalanceHistories(keptId = replacementId, removedId = id)
+                // Money moved between the two stays within one account now. Transfers that changed
+                // its amount or currency stay, going to the same account, as they change its balance.
+                transferDao.deleteUnchangedBetween(id, replacementId)
                 transactionDao.moveSource(id, replacementId)
                 transferDao.moveSource(id, replacementId)
                 payeeRuleDao.moveSource(id, replacementId)
