@@ -118,7 +118,8 @@ internal class SourceRepositoryImpl @Inject constructor(
     }
 
     override suspend fun getSourceEntries(id: Long): SourceEntries {
-        val transfers = transferDao.getBySources(listOf(id))
+        // Transfers from the source to itself go with it, so they need no category.
+        val transfers = transferDao.getBySources(listOf(id)).filter { it.fromSourceId != it.toSourceId }
         return SourceEntries(
             transactionCount = transactionDao.countBySource(id),
             transfersInCount = transfers.count { it.toSourceId == id },

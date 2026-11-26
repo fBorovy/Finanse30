@@ -707,6 +707,27 @@ class FinanseDatabaseTest {
     }
 
     @Test
+    fun aSourceWithTransfersToItselfCanBeDeletedWithItsEntries() = runBlocking {
+        val (cash, broker) = twoSources()
+        sources.addSource("Revolut")
+        val revolut = sources.observeSources().first().single { it.name == "Revolut" }
+        val date = LocalDate.of(2026, 11, 15)
+        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 10000, "PLN", revolut.id, 10000, "PLN"))
+        transfers.addTransfer(TransferInput("Wpłata", date, cash.id, 700, "PLN", broker.id, 700, "PLN"))
+        // Merging Revolut into cash leaves its top-up as a transfer from cash to itself.
+        sources.deleteSource(revolut.id, replacementId = cash.id)
+
+        assertEquals(SourceEntries(transactionCount = 0, transfersInCount = 0, transfersOutCount = 1), sources.getSourceEntries(cash.id))
+
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        sources.deleteSourceWithEntries(cash.id, expenseCategoryId = null, incomeCategoryId = income.id)
+
+        assertEquals(listOf("XTB"), sources.observeSources().first().map { it.name })
+        assertEquals(listOf(Triple("Wpłata", broker.id, TransactionType.INCOME)), allTransactions().map { Triple(it.title, it.sourceId, it.type) })
+        assertTrue(allTransfers().isEmpty())
+    }
+
+    @Test
     fun anAccountNumberBelongsToOneSourceAndMovesWhenItsMergedOrGoesWhenItsDeleted() = runBlocking {
         val numbers = AccountNumberRepositoryImpl(database.accountNumberDao())
         val (cash, broker) = twoSources()

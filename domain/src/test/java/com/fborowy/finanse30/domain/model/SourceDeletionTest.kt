@@ -51,6 +51,20 @@ class SourceDeletionTest {
         )
     }
 
+    @Test
+    fun `a transfer from the source to itself goes with it and needs no category`() {
+        // A merge turns transfers between the two sources into transfers from the kept one to itself.
+        val kept = transfersKeptOnOtherSources(
+            sourceId = bank,
+            sourceName = "BNP",
+            transfers = listOf(transfer(1, from = bank, to = bank, title = "Z Revolut", sent = 50000)),
+            expenseCategoryId = null,
+            incomeCategoryId = null,
+        )
+
+        assertEquals(emptyList<KeptTransfer>(), kept)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `a category is needed for each direction there are transfers in`() {
         transfersKeptOnOtherSources(

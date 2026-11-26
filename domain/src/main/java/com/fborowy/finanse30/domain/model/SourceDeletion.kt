@@ -20,7 +20,8 @@ data class KeptTransfer(val input: TransactionInput, val importKey: String?)
  * [transfers] between the source with [sourceId] and others, as the others' transactions, so that
  * deleting the source leaves their balances as they were. Money sent to it is an expense in
  * [expenseCategoryId], and money received from it an income in [incomeCategoryId]. Each keeps the
- * transfer's date, amount and import key, and its title or else [sourceName].
+ * transfer's date, amount and import key, and its title or else [sourceName]. A transfer from the
+ * source to itself goes with it.
  */
 fun transfersKeptOnOtherSources(
     sourceId: Long,
@@ -30,6 +31,8 @@ fun transfersKeptOnOtherSources(
     incomeCategoryId: Long?,
 ): List<KeptTransfer> = transfers.mapNotNull { transfer ->
     val title = transfer.title?.takeIf { it.isNotBlank() } ?: sourceName
+    // A transfer from the source to itself, left by a merge, never reached another source.
+    if (transfer.fromSourceId == transfer.toSourceId) return@mapNotNull null
     when (sourceId) {
         transfer.toSourceId -> KeptTransfer(
             TransactionInput(
