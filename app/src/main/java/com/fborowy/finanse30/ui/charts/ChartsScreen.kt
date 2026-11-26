@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -60,6 +61,7 @@ import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
 import com.fborowy.finanse30.ui.components.SourceFilterChip
@@ -113,34 +115,39 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
         if (state.isLoading) return@Scaffold
         val labels = stepLabels(state.steps, state.settings.step)
         val currency = currencyLabel(state.settings.currencyCode)
+        val listState = rememberLazyListState()
         ProvideVicoTheme(rememberM3VicoTheme()) {
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+            HideOnScrollLayout(
+                listState = listState,
                 modifier = Modifier.fillMaxSize().padding(padding),
+                header = { Controls(state, viewModel, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) },
             ) {
-                item {
-                    Controls(state, viewModel)
-                }
-                item {
-                    ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
-                        IncomeAndExpensesChart(state, labels, currency)
-                    }
-                }
-                item {
-                    ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state)) {
-                        CategoryBars(state.categories, currency)
-                    }
-                }
-                item {
-                    ChartCard(stringResource(R.string.charts_balance), balanceSummary(state, currency)) {
-                        BalanceChart(state, labels, currency)
-                    }
-                }
-                state.investments?.let { investments ->
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
                     item {
-                        ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.settings.currencyCode)) {
-                            InvestmentsChart(state, labels, currency)
+                        ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
+                            IncomeAndExpensesChart(state, labels, currency)
+                        }
+                    }
+                    item {
+                        ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state)) {
+                            CategoryBars(state.categories, currency)
+                        }
+                    }
+                    item {
+                        ChartCard(stringResource(R.string.charts_balance), balanceSummary(state, currency)) {
+                            BalanceChart(state, labels, currency)
+                        }
+                    }
+                    state.investments?.let { investments ->
+                        item {
+                            ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.settings.currencyCode)) {
+                                InvestmentsChart(state, labels, currency)
+                            }
                         }
                     }
                 }
@@ -150,8 +157,8 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
 }
 
 @Composable
-private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier: Modifier = Modifier) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),

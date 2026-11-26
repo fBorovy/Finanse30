@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -262,38 +263,49 @@ fun NameListContent(
         Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(R.string.action_edit))
     },
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val errorText = when (error) {
-            AddNameResult.BLANK_NAME -> stringResource(R.string.error_name_blank)
-            AddNameResult.ALREADY_EXISTS -> stringResource(R.string.error_name_exists)
-            AddNameResult.ADDED, null -> null
-        }
-        Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            OutlinedTextField(
-                value = newName,
-                onValueChange = onNewNameChange,
-                singleLine = true,
-                label = { Text(newNameLabel) },
-                isError = errorText != null,
-                supportingText = errorText?.let { { Text(it) } },
-                modifier = Modifier.weight(1f),
-            )
-            Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
-                Text(stringResource(R.string.action_add))
+    val errorText = when (error) {
+        AddNameResult.BLANK_NAME -> stringResource(R.string.error_name_blank)
+        AddNameResult.ALREADY_EXISTS -> stringResource(R.string.error_name_exists)
+        AddNameResult.ADDED, null -> null
+    }
+    val listState = rememberLazyListState()
+    HideOnScrollLayout(
+        listState = listState,
+        modifier = modifier,
+        header = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    OutlinedTextField(
+                        value = newName,
+                        onValueChange = onNewNameChange,
+                        singleLine = true,
+                        label = { Text(newNameLabel) },
+                        isError = errorText != null,
+                        supportingText = errorText?.let { { Text(it) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
+                        Text(stringResource(R.string.action_add))
+                    }
+                }
+                if (hint != null) {
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
-        }
-        if (hint != null) {
-            Text(
-                hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        LazyColumn(modifier = Modifier.weight(1f)) {
+        },
+    ) {
+        LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
             items(items, key = { it.id }) { item ->
                 ListItem(
                     headlineContent = { Text(item.name) },

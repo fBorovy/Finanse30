@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -73,6 +74,7 @@ import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.SourceFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
@@ -211,39 +213,44 @@ fun TransactionsScreen(
             }
         },
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
-            PeriodBar(
-                period = state.period,
-                onPrevious = viewModel::showPrevious,
-                onNext = viewModel::showNext,
-                onCurrentMonth = viewModel::showCurrentMonth,
-                onMonthChosen = viewModel::showMonth,
-                onYearChosen = viewModel::showYear,
-                onRangeChosen = viewModel::showRange,
-                onAllChosen = viewModel::showAll,
-                modifier = Modifier.padding(horizontal = 4.dp),
-            )
-            Row(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SourceFilterChip(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
-                KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
-            }
-            val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
-            val showsIncomes = state.kinds.shows(EntryKind.INCOME)
-            if (showsExpenses || showsIncomes) {
-                Totals(
-                    totals = state.totals,
-                    showsExpenses = showsExpenses,
-                    showsIncomes = showsIncomes,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        val listState = rememberLazyListState()
+        HideOnScrollLayout(
+            listState = listState,
+            alwaysShowDivider = true,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            header = {
+                PeriodBar(
+                    period = state.period,
+                    onPrevious = viewModel::showPrevious,
+                    onNext = viewModel::showNext,
+                    onCurrentMonth = viewModel::showCurrentMonth,
+                    onMonthChosen = viewModel::showMonth,
+                    onYearChosen = viewModel::showYear,
+                    onRangeChosen = viewModel::showRange,
+                    onAllChosen = viewModel::showAll,
+                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
-            }
-            HorizontalDivider()
-
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SourceFilterChip(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
+                    KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
+                }
+                val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
+                val showsIncomes = state.kinds.shows(EntryKind.INCOME)
+                if (showsExpenses || showsIncomes) {
+                    Totals(
+                        totals = state.totals,
+                        showsExpenses = showsExpenses,
+                        showsIncomes = showsIncomes,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
+            },
+        ) {
             if (!state.isLoading && state.items.isEmpty()) {
                 Box(
                     contentAlignment = Alignment.Center,
@@ -261,7 +268,7 @@ fun TransactionsScreen(
                     )
                 }
             } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                     state.items.forEach { row ->
                         when (row) {
                             is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
