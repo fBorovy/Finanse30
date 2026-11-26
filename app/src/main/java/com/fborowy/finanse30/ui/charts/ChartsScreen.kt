@@ -61,6 +61,7 @@ import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
@@ -169,6 +170,12 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier:
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
             SourceFilterChip(state.sources, state.settings.sourceId, viewModel::chooseSource)
+            CategoryFilterChip(
+                expenseCategories = state.expenseCategoryOptions,
+                incomeCategories = state.incomeCategoryOptions,
+                selectedIds = state.settings.categoryIds,
+                onChoose = viewModel::chooseCategories,
+            )
             if (state.currencyCodes.size > 1) {
                 CurrencyChip(state.currencyCodes, state.settings.currencyCode, viewModel::chooseCurrency)
             }
@@ -385,6 +392,13 @@ private fun BalanceChart(state: ChartsUiState, labels: StepLabels, currency: Str
         )
         StepChart(layer, isColumns = false, series, labels, currency)
     }
+    IgnoresCategoriesNote(state)
+}
+
+/** A balance is all of an account's money, so the category filter doesn't apply to it. */
+@Composable
+private fun IgnoresCategoriesNote(state: ChartsUiState) {
+    if (state.settings.categoryIds.isNotEmpty()) NoteText(stringResource(R.string.charts_ignores_categories))
 }
 
 @Composable
@@ -411,6 +425,7 @@ private fun InvestmentsChart(state: ChartsUiState, labels: StepLabels, currency:
     if (investments.accountsWithoutValue > 0) {
         NoteText(pluralStringResource(R.plurals.investments_without_value, investments.accountsWithoutValue, investments.accountsWithoutValue))
     }
+    IgnoresCategoriesNote(state)
 }
 
 /**

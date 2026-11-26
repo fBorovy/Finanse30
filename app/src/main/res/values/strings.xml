@@ -365,6 +365,7 @@
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Saldo</string>
     <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>
+    <string name="charts_ignores_categories">Ten wykres nie uwzględnia filtra kategorii.</string>
     <string name="charts_investments">Inwestycje: wartość i wpłaty</string>
     <string name="charts_investments_value">Wartość</string>
     <string name="charts_investments_net">Wpłacono netto</string>
