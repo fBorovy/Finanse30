@@ -74,6 +74,7 @@ import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.NewGroupDialog
+import com.fborowy.finanse30.ui.components.SourceFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
@@ -226,7 +227,7 @@ fun TransactionsScreen(
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                SourceFilter(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
+                SourceFilterChip(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
                 KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
             }
             val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
@@ -386,39 +387,6 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
                 onClick = { onToggle(kind) },
                 label = { Text(stringResource(label), maxLines = 1) },
             )
-        }
-    }
-}
-
-/** A chip narrowing the list to one source, chosen from a menu. With none chosen, the list shows every source. */
-@Composable
-private fun SourceFilter(sources: List<Source>, selectedId: Long?, onChoose: (Long?) -> Unit) {
-    var isOpen by remember { mutableStateOf(false) }
-    val selected = sources.firstOrNull { it.id == selectedId }
-    Box {
-        FilterChip(
-            selected = selected != null,
-            onClick = { isOpen = true },
-            label = { Text(selected?.name ?: stringResource(R.string.filter_all_sources), maxLines = 1) },
-            trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
-        )
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.filter_all_sources)) },
-                onClick = {
-                    isOpen = false
-                    onChoose(null)
-                },
-            )
-            sources.forEach { source ->
-                DropdownMenuItem(
-                    text = { Text(source.name) },
-                    onClick = {
-                        isOpen = false
-                        onChoose(source.id)
-                    },
-                )
-            }
         }
     }
 }
