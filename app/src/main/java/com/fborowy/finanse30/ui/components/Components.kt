@@ -1,5 +1,7 @@
 package com.fborowy.finanse30.ui.components
 
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -29,6 +31,8 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.TransactionType
@@ -113,7 +118,18 @@ fun <T> SegmentedSelector(
                 onClick = { onSelect(value) },
                 enabled = isEnabled(value),
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                label = { Text(stringResource(label)) },
+                // The fill already marks the chosen option, so the check icon only takes room.
+                icon = {},
+                label = {
+                    // One line always: on a narrow screen or with a large font the text shrinks to fit.
+                    val style = LocalTextStyle.current
+                    BasicText(
+                        text = stringResource(label),
+                        style = style.copy(color = LocalContentColor.current),
+                        maxLines = 1,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
+                    )
+                },
             )
         }
     }
