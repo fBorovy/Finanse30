@@ -331,4 +331,31 @@
     <string name="investments_picker_hint">Nowe konto dodasz w zakładce Konta.</string>
 
     <string name="profile_delete_message">Zaimportowane wpisy zostaną. Przy następnym imporcie z tego banku trzeba będzie znowu dopasować kolumny.</string>
+
+    <string name="charts_title">Wykresy</string>
+    <string name="charts_period_six_months">6 mies.</string>
+    <string name="charts_period_twelve_months">12 mies.</string>
+    <string name="charts_period_all">Wszystko</string>
+    <string name="charts_step_day">Dni</string>
+    <string name="charts_step_week">Tygodnie</string>
+    <string name="charts_step_month">Miesiące</string>
+    <string name="charts_income_and_expenses">Przychody i wydatki</string>
+    <string name="charts_income_and_expenses_empty">Brak przychodów i wydatków w tym okresie.</string>
+    <string name="charts_categories">Wydatki według kategorii</string>
+    <string name="charts_categories_empty">Brak wydatków w tym okresie.</string>
+    <string name="charts_category_other">Inne</string>
+    <string name="charts_category_share">%1$s · %2$s%%</string>
+    <string name="charts_balance">Saldo</string>
+    <string name="charts_balance_empty">Podaj stan konta w zakładce Konta, żeby zobaczyć saldo w tej walucie.</string>
+    <plurals name="charts_sources_without_balance">
+        <item quantity="one">Pominięto %d konto bez podanego stanu</item>
+        <item quantity="few">Pominięto %d konta bez podanego stanu</item>
+        <item quantity="many">Pominięto %d kont bez podanego stanu</item>
+        <item quantity="other">Pominięto %d konta bez podanego stanu</item>
+    </plurals>
+    <string name="charts_investments">Inwestycje: wartość i wpłaty</string>
+    <string name="charts_investments_value">Wartość</string>
+    <string name="charts_investments_net">Wpłacono netto</string>
+    <string name="charts_investments_empty">Żadne konto inwestycyjne nie ma podanego stanu w tej walucie.</string>
+    <string name="charts_marker_line">%1$s: %2$s</string>
 </resources>

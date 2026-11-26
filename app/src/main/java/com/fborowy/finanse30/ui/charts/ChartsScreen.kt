@@ -1,0 +1,464 @@
+package com.fborowy.finanse30.ui.charts
+
+import android.content.res.Resources
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.chart.CategorySpending
+import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.SegmentedSelector
+import com.fborowy.finanse30.ui.components.SourceFilterChip
+import com.fborowy.finanse30.ui.components.currencyLabel
+import com.fborowy.finanse30.ui.components.toDisplayText
+import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
+import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
+import com.patrykandpatrick.vico.compose.cartesian.layer.dashed
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
+import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
+import com.patrykandpatrick.vico.compose.cartesian.marker.rememberDefaultCartesianMarker
+import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
+import com.patrykandpatrick.vico.compose.common.ProvideVicoTheme
+import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
+import com.patrykandpatrick.vico.compose.common.component.rememberShapeComponent
+import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
+import com.patrykandpatrick.vico.compose.common.fill
+import com.patrykandpatrick.vico.compose.common.insets
+import com.patrykandpatrick.vico.compose.common.shape.rounded
+import com.patrykandpatrick.vico.compose.m3.common.rememberM3VicoTheme
+import com.patrykandpatrick.vico.core.cartesian.Scroll
+import com.patrykandpatrick.vico.core.cartesian.Zoom
+import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
+import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
+import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.core.cartesian.data.CartesianValueFormatter
+import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
+import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
+import com.patrykandpatrick.vico.core.cartesian.layer.CartesianLayer
+import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
+import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
+import com.patrykandpatrick.vico.core.cartesian.marker.DefaultCartesianMarker
+import com.patrykandpatrick.vico.core.common.shape.CorneredShape
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.charts_title)) }) }) { padding ->
+        if (state.isLoading) return@Scaffold
+        val labels = stepLabels(state.steps, state.settings.step)
+        val currency = currencyLabel(state.settings.currencyCode)
+        ProvideVicoTheme(rememberM3VicoTheme()) {
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                item {
+                    Controls(state, viewModel)
+                }
+                item {
+                    ChartCard(stringResource(R.string.charts_income_and_expenses)) {
+                        IncomeAndExpensesChart(state, labels, currency)
+                    }
+                }
+                item {
+                    ChartCard(stringResource(R.string.charts_categories)) {
+                        CategoryBars(state.categories, currency)
+                    }
+                }
+                item {
+                    ChartCard(stringResource(R.string.charts_balance)) {
+                        BalanceChart(state, labels, currency)
+                    }
+                }
+                if (state.investments != null) {
+                    item {
+                        ChartCard(stringResource(R.string.charts_investments)) {
+                            InvestmentsChart(state, labels, currency)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        ) {
+            SourceFilterChip(state.sources, state.settings.sourceId, viewModel::chooseSource)
+            if (state.currencyCodes.size > 1) {
+                CurrencyChip(state.currencyCodes, state.settings.currencyCode, viewModel::chooseCurrency)
+            }
+        }
+        SegmentedSelector(
+            options = listOf(
+                ChartPeriod.SIX_MONTHS to R.string.charts_period_six_months,
+                ChartPeriod.TWELVE_MONTHS to R.string.charts_period_twelve_months,
+                ChartPeriod.ALL to R.string.charts_period_all,
+            ),
+            selected = state.settings.period,
+            onSelect = viewModel::choosePeriod,
+        )
+        SegmentedSelector(
+            options = listOf(
+                ChartStep.DAY to R.string.charts_step_day,
+                ChartStep.WEEK to R.string.charts_step_week,
+                ChartStep.MONTH to R.string.charts_step_month,
+            ),
+            selected = state.settings.step,
+            onSelect = viewModel::chooseStep,
+        )
+    }
+}
+
+@Composable
+private fun CurrencyChip(codes: List<String>, selected: String, onChoose: (String) -> Unit) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(
+            selected = true,
+            onClick = { isOpen = true },
+            label = { Text(selected, maxLines = 1) },
+            trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
+        )
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            codes.forEach { code ->
+                DropdownMenuItem(
+                    text = { Text(code) },
+                    onClick = {
+                        isOpen = false
+                        onChoose(code)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChartCard(title: String, content: @Composable () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+/** A short label under each point, and a longer one for the marker. */
+private class StepLabels(val short: List<String>, val full: List<String>)
+
+@Composable
+private fun stepLabels(steps: List<DateRange>, step: ChartStep): StepLabels {
+    val monthNames = stringArrayResource(R.array.months)
+    val shortMonthNames = stringArrayResource(R.array.months_short)
+    val rangeFormat = stringResource(R.string.period_range)
+    val monthFormat = stringResource(R.string.period_month)
+    // Keyed on the steps only: the arrays are new objects on each call, and new labels reset the chart.
+    return remember(steps, step) {
+        StepLabels(
+            short = steps.map {
+                when (step) {
+                    ChartStep.DAY, ChartStep.WEEK -> "%02d.%02d".format(it.from.dayOfMonth, it.from.monthValue)
+                    ChartStep.MONTH -> "${shortMonthNames[it.from.monthValue - 1]} ${it.from.year % 100}"
+                }
+            },
+            full = steps.map {
+                when (step) {
+                    ChartStep.DAY -> it.from.toDisplayText()
+                    ChartStep.WEEK -> rangeFormat.format(it.from.toDisplayText(), it.to.toDisplayText())
+                    ChartStep.MONTH -> monthFormat.format(monthNames[it.from.monthValue - 1], it.from.year)
+                }
+            },
+        )
+    }
+}
+
+/** "1 200,00 zł", or with a minus sign when negative. */
+private fun Resources.amountText(amountMinor: Long, currency: String): String =
+    getString(
+        if (amountMinor < 0) R.string.amount_negative else R.string.amount_plain,
+        formatAmount(amountMinor.absoluteValue),
+        currency,
+    )
+
+/** One series of a chart: its name, color and value at each step. */
+private class Series(val name: String, val color: Color, val amountsMinor: List<Long>)
+
+@Composable
+private fun IncomeAndExpensesChart(state: ChartsUiState, labels: StepLabels, currency: String) {
+    val series = listOf(
+        Series(stringResource(R.string.totals_incomes), MaterialTheme.colorScheme.primary, state.incomeAndExpenses.map { it.incomeMinor }),
+        Series(stringResource(R.string.totals_expenses), MaterialTheme.colorScheme.tertiary, state.incomeAndExpenses.map { it.expenseMinor }),
+    )
+    if (series.all { s -> s.amountsMinor.all { it == 0L } }) {
+        EmptyText(stringResource(R.string.charts_income_and_expenses_empty))
+        return
+    }
+    val layer = rememberColumnCartesianLayer(
+        columnProvider = ColumnCartesianLayer.ColumnProvider.series(
+            series.map { rememberLineComponent(fill(it.color), thickness = 8.dp, shape = CorneredShape.rounded(topLeft = 2.dp, topRight = 2.dp)) },
+        ),
+    )
+    StepChart(layer, isColumns = true, series, labels, currency)
+}
+
+@Composable
+private fun BalanceChart(state: ChartsUiState, labels: StepLabels, currency: String) {
+    val balance = state.balance
+    if (balance.amountsMinor.isEmpty()) {
+        EmptyText(stringResource(R.string.charts_balance_empty))
+    } else {
+        val series = listOf(Series(stringResource(R.string.charts_balance), MaterialTheme.colorScheme.primary, balance.amountsMinor))
+        val layer = rememberLineCartesianLayer(
+            lineProvider = LineCartesianLayer.LineProvider.series(
+                LineCartesianLayer.rememberLine(LineCartesianLayer.LineFill.single(fill(series[0].color))),
+            ),
+        )
+        StepChart(layer, isColumns = false, series, labels, currency)
+    }
+    if (balance.sourcesWithoutBalance > 0) {
+        NoteText(pluralStringResource(R.plurals.charts_sources_without_balance, balance.sourcesWithoutBalance, balance.sourcesWithoutBalance))
+    }
+}
+
+@Composable
+private fun InvestmentsChart(state: ChartsUiState, labels: StepLabels, currency: String) {
+    val investments = checkNotNull(state.investments)
+    if (investments.valuesMinor.isEmpty()) {
+        EmptyText(stringResource(R.string.charts_investments_empty))
+    } else {
+        val series = listOf(
+            Series(stringResource(R.string.charts_investments_value), MaterialTheme.colorScheme.primary, investments.valuesMinor),
+            Series(stringResource(R.string.charts_investments_net), MaterialTheme.colorScheme.tertiary, investments.contributionsMinor),
+        )
+        val layer = rememberLineCartesianLayer(
+            lineProvider = LineCartesianLayer.LineProvider.series(
+                LineCartesianLayer.rememberLine(LineCartesianLayer.LineFill.single(fill(series[0].color))),
+                LineCartesianLayer.rememberLine(
+                    LineCartesianLayer.LineFill.single(fill(series[1].color)),
+                    stroke = LineCartesianLayer.LineStroke.dashed(),
+                ),
+            ),
+        )
+        StepChart(layer, isColumns = false, series, labels, currency)
+    }
+    if (investments.accountsWithoutValue > 0) {
+        NoteText(pluralStringResource(R.plurals.investments_without_value, investments.accountsWithoutValue, investments.accountsWithoutValue))
+    }
+}
+
+/**
+ * A chart with one point per step, scrolled to the newest. Pressing it shows the step and each
+ * series' exact amount. Amounts are drawn in whole units; the marker uses the exact minor units.
+ */
+@Composable
+private fun StepChart(
+    layer: CartesianLayer<*>,
+    isColumns: Boolean,
+    series: List<Series>,
+    labels: StepLabels,
+    currency: String,
+) {
+    val modelProducer = remember { CartesianChartModelProducer() }
+    val values = series.map { s -> s.amountsMinor.map { it / 100.0 } }
+    LaunchedEffect(values, isColumns) {
+        modelProducer.runTransaction {
+            if (isColumns) {
+                columnSeries { values.forEach { series(it) } }
+            } else {
+                lineSeries { values.forEach { series(it) } }
+            }
+        }
+    }
+
+    val resources = LocalContext.current.resources
+    val markerFormatter = remember(series, labels, currency) {
+        DefaultCartesianMarker.ValueFormatter { _, targets ->
+            val index = targets.first().x.roundToInt()
+            buildString {
+                append(labels.full.getOrElse(index) { "" })
+                series.forEach { s ->
+                    val amount = s.amountsMinor.getOrNull(index) ?: return@forEach
+                    append('\n')
+                    append(resources.getString(R.string.charts_marker_line, s.name, resources.amountText(amount, currency)))
+                }
+            }
+        }
+    }
+    val marker = rememberDefaultCartesianMarker(
+        label = rememberTextComponent(
+            color = MaterialTheme.colorScheme.inverseOnSurface,
+            lineCount = series.size + 1,
+            padding = insets(8.dp, 4.dp),
+            background = rememberShapeComponent(fill(MaterialTheme.colorScheme.inverseSurface), CorneredShape.rounded(all = 4.dp)),
+        ),
+        valueFormatter = markerFormatter,
+        labelPosition = DefaultCartesianMarker.LabelPosition.AroundPoint,
+        guideline = rememberLineComponent(fill(MaterialTheme.colorScheme.outlineVariant), thickness = 1.dp),
+    )
+    val bottomFormatter = remember(labels) {
+        CartesianValueFormatter { _, x, _ -> labels.short.getOrElse(x.roundToInt()) { " " } }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A new period or step starts zoomed and scrolled to the newest point again.
+        key(labels) {
+            CartesianChartHost(
+                chart = rememberCartesianChart(
+                    layer,
+                    startAxis = VerticalAxis.rememberStart(valueFormatter = remember { wholeUnitsFormatter() }),
+                    bottomAxis = HorizontalAxis.rememberBottom(valueFormatter = bottomFormatter),
+                    marker = marker,
+                ),
+                modelProducer = modelProducer,
+                scrollState = rememberVicoScrollState(initialScroll = Scroll.Absolute.End),
+                // Fits every point when they can be told apart at half size; otherwise scrolls.
+                zoomState = rememberVicoZoomState(initialZoom = remember { Zoom.max(Zoom.fixed(0.5f), Zoom.Content) }),
+                modifier = Modifier.fillMaxWidth().height(220.dp),
+            )
+        }
+        if (series.size > 1) Legend(series)
+    }
+}
+
+/** Axis labels in whole units with spaces between thousands, such as "12 000". */
+private fun wholeUnitsFormatter(): CartesianValueFormatter {
+    val format = DecimalFormat("#,##0;−#,##0", DecimalFormatSymbols().apply { groupingSeparator = ' ' })
+    return CartesianValueFormatter { _, value, _ -> format.format(value) }
+}
+
+@Composable
+private fun Legend(series: List<Series>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        series.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(10.dp).background(s.color, CircleShape))
+                Text(s.name, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** Each category's spending as a bar as long as its share of the largest one. */
+@Composable
+private fun CategoryBars(categories: List<CategorySpending>, currency: String) {
+    if (categories.isEmpty()) {
+        EmptyText(stringResource(R.string.charts_categories_empty))
+        return
+    }
+    val total = categories.sumOf { it.amountMinor }
+    val largest = categories.maxOf { it.amountMinor }
+    val resources = LocalContext.current.resources
+    val otherName = stringResource(R.string.charts_category_other)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        categories.forEach { category ->
+            val percent = (category.amountMinor * 100.0 / total).roundToInt()
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        category.name ?: otherName,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        stringResource(R.string.charts_category_share, resources.amountText(category.amountMinor, currency), percent),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(category.amountMinor.toFloat() / largest)
+                            .fillMaxHeight()
+                            .background(
+                                if (category.categoryId == null) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.tertiary,
+                                RoundedCornerShape(4.dp),
+                            ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyText(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun NoteText(text: String) {
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}

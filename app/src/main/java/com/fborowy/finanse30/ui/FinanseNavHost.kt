@@ -30,6 +30,7 @@ import com.fborowy.finanse30.ui.accounts.AccountScreen
 import com.fborowy.finanse30.ui.accounts.AccountsScreen
 import com.fborowy.finanse30.ui.accounts.SOURCE_ID_ARG
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
+import com.fborowy.finanse30.ui.charts.ChartsScreen
 import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
 import com.fborowy.finanse30.ui.groups.GroupsScreen
 import com.fborowy.finanse30.ui.owners.OwnersScreen
@@ -45,6 +46,7 @@ private object Routes {
     const val TRANSACTIONS = "transactions"
     const val ACCOUNTS = "accounts"
     const val INVESTMENTS = "investments"
+    const val CHARTS = "charts"
     const val ACCOUNT = "account/{$SOURCE_ID_ARG}"
     const val ADD_TRANSACTION = "add-transaction"
     const val EDIT_TRANSACTION = "edit-transaction/{$TRANSACTION_ID_ARG}"
@@ -71,6 +73,7 @@ private enum class Tab(
     TRANSACTIONS(Routes.TRANSACTIONS, R.string.transactions_title, icon = Icons.AutoMirrored.Filled.List),
     ACCOUNTS(Routes.ACCOUNTS, R.string.accounts_title, iconRes = R.drawable.ic_accounts),
     INVESTMENTS(Routes.INVESTMENTS, R.string.investments_title, iconRes = R.drawable.ic_investments),
+    CHARTS(Routes.CHARTS, R.string.charts_title, iconRes = R.drawable.ic_charts),
 }
 
 @Composable
@@ -143,6 +146,9 @@ fun FinanseNavHost() {
             }
             composable(Routes.INVESTMENTS) {
                 InvestmentsScreen(onOpenAccount = { open(Routes.account(it)) })
+            }
+            composable(Routes.CHARTS) {
+                ChartsScreen()
             }
             composable(
                 route = Routes.ACCOUNT,
