@@ -44,7 +44,8 @@ sealed interface TransactionListItem {
 
 /**
  * Makes one row for each group, each transaction outside a group, each transfer and each balance
- * correction, ordered by [sort]. [sourceNames] names the sources of [corrections].
+ * correction that changes the balance, ordered by [sort]. A correction with no difference only
+ * confirms the balance, so it has no row. [sourceNames] names the sources of [corrections].
  *
  * When sorting by date, a group sits where its first transaction in that order would. When
  * sorting by amount, it's compared by the sum of its amounts, whatever their currency and type,
@@ -88,7 +89,7 @@ fun buildListItems(
     }
     val correctionRows = if (kinds.shows(EntryKind.CORRECTION)) {
         corrections
-            .filter { sourceId == null || it.entry.sourceId == sourceId }
+            .filter { (sourceId == null || it.entry.sourceId == sourceId) && it.differenceMinor != 0L }
             .map { TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty()) }
     } else {
         emptyList()

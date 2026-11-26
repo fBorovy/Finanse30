@@ -108,6 +108,19 @@ class TransactionListItemsTest {
         )
     }
 
+    @Test
+    fun `a correction with no difference only confirms the balance and gets no row`() {
+        val confirmed = BalanceCorrection(
+            BalanceEntry(id = 10, sourceId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
+            isFirst = false,
+            differenceMinor = 0,
+        )
+
+        val items = buildListItems(emptyList(), emptyList(), TransactionSort.NEWEST, listOf(confirmed), kinds = setOf(EntryKind.CORRECTION))
+
+        assertEquals(emptyList<TransactionListItem>(), items)
+    }
+
     private val deposit = transfer(id = 1, day = 3, sentAmountMinor = 1500)
     private val correction = BalanceCorrection(
         BalanceEntry(id = 9, sourceId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
