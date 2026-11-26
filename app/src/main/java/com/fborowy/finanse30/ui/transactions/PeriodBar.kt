@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
@@ -79,6 +80,7 @@ fun PeriodBar(
             Box {
                 TextButton(onClick = { isMenuOpen = true }) {
                     Text(text = period.label(), style = MaterialTheme.typography.titleMedium)
+                    Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
                 }
                 DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
                     DropdownMenuItem(
