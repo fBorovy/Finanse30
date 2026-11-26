@@ -202,6 +202,7 @@
     <string name="import_balance_saved">Zapisano stan konta</string>
     <string name="import_nothing_read">Nie odczytano żadnej operacji. Kolumny mogły zostać źle dopasowane.</string>
     <string name="import_match_again">Dopasuj kolumny ponownie</string>
+    <string name="import_same_period_hint">Importuj wyciągi ze wszystkich kont za ten sam okres. Przelewy między kontami połączą się same, a salda będą się zgadzać.</string>
     <string name="match_intro">Nie znamy jeszcze układu tego wyciągu. Wskaż, co jest w której kolumnie, a zapamiętamy to na następny raz.</string>
     <string name="match_bank_name">Nazwa banku</string>
     <string name="match_header_row">Wiersz z nazwami kolumn</string>

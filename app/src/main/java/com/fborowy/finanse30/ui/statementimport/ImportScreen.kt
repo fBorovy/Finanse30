@@ -227,6 +227,12 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
                         // The save bar stays when a balance can be saved, so say that's all it does.
                         if (state.hasAnythingToSave) Text(stringResource(R.string.import_only_balance))
                     }
+                    // Balances go wrong for a while when one account's statements reach further than another's.
+                    Text(
+                        stringResource(R.string.import_same_period_hint),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     state.balances.forEach { balance ->
                         val amount = amountsText(listOf(CurrencyAmount(balance.currencyCode, balance.amountMinor)))
                         Text(stringResource(R.string.import_balance, amount, balance.date.toDisplayText()))
