@@ -293,7 +293,7 @@
     <string name="balance_missing_hint">Wpisz stan konta, np. z aplikacji banku, albo zacznij od zera, jeśli przed pierwszym wpisem konto było puste. Dalej aplikacja policzy go sama z wpisów.</string>
     <string name="balance_start_at_zero">Konto zaczynało od zera</string>
     <string name="account_numbers_title">Numery rachunków</string>
-    <string name="account_numbers_empty">Import zapisuje numer z wyciągu sam. Jeśli bank go nie podaje, jak Revolut, wpisz go tutaj, żeby przelewy z innych kont były rozpoznawane.</string>
+    <string name="account_numbers_empty">Import zapisuje numer z wyciągu sam. Jeśli bank go nie podaje, wpisz go tutaj, żeby przelewy z innych kont były rozpoznawane.</string>
     <string name="account_number_add">Dodaj numer rachunku</string>
     <string name="account_number_label">Numer rachunku</string>
     <string name="account_number_delete">Usuń numer %1$s</string>
