@@ -322,9 +322,11 @@ private fun StepChart(
     labels: StepLabels,
     currency: String,
 ) {
-    val modelProducer = remember { CartesianChartModelProducer() }
+    // A new period or step gets a new model, so the chart's first model is the new one and it
+    // opens zoomed and scrolled to the newest point.
+    val modelProducer = remember(labels) { CartesianChartModelProducer() }
     val values = series.map { s -> s.amountsMinor.map { it / 100.0 } }
-    LaunchedEffect(values, isColumns) {
+    LaunchedEffect(modelProducer, values, isColumns) {
         modelProducer.runTransaction {
             if (isColumns) {
                 columnSeries { values.forEach { series(it) } }
