@@ -112,6 +112,12 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
                 .map { (_, code) -> CurrencyAmount(code, checkNotNull(balance(sourceId, code, date))) },
         )
 
+    /** Whether the source has an entry in [currencyCode], so its balance in it is known. */
+    fun hasEntry(sourceId: Long, currencyCode: String): Boolean = (sourceId to currencyCode) in entriesByAccount
+
+    /** Whether any money moved into or out of the source in [currencyCode]. */
+    fun hasMovements(sourceId: Long, currencyCode: String): Boolean = (sourceId to currencyCode) in movementsByAccount
+
     /** The date of the source's newest entry in any currency, or null if it has none. */
     fun latestEntryDate(sourceId: Long): LocalDate? =
         entriesByAccount.filterKeys { it.first == sourceId }.values.mapNotNull { it.lastOrNull()?.date }.maxOrNull()
