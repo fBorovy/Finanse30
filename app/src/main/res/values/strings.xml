@@ -283,6 +283,12 @@
     <string name="accounts_hint">Konto to każde miejsce z pieniędzmi: rachunek w banku, gotówka, skarbonka albo konto maklerskie.</string>
     <string name="account_is_investment">Konto inwestycyjne</string>
     <string name="balance_today">Stan konta dziś</string>
+    <plurals name="balance_unconfirmed_transfers">
+        <item quantity="one">Saldo obejmuje %d przelew z wyciągu innego konta. Zaimportuj wyciąg tego konta za ten okres, żeby go potwierdzić.</item>
+        <item quantity="few">Saldo obejmuje %d przelewy z wyciągów innych kont. Zaimportuj wyciąg tego konta za ten okres, żeby je potwierdzić.</item>
+        <item quantity="many">Saldo obejmuje %d przelewów z wyciągów innych kont. Zaimportuj wyciąg tego konta za ten okres, żeby je potwierdzić.</item>
+        <item quantity="other">Saldo obejmuje %d przelewu z wyciągów innych kont. Zaimportuj wyciąg tego konta za ten okres, żeby je potwierdzić.</item>
+    </plurals>
     <string name="balance_missing">Podaj stan konta</string>
     <string name="balance_missing_hint">Wpisz stan konta, np. z aplikacji banku, albo zacznij od zera, jeśli przed pierwszym wpisem konto było puste. Dalej aplikacja policzy go sama z wpisów.</string>
     <string name="balance_start_at_zero">Konto zaczynało od zera</string>

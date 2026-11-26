@@ -118,6 +118,25 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
     /** Whether any money moved into or out of the source in [currencyCode]. */
     fun hasMovements(sourceId: Long, currencyCode: String): Boolean = (sourceId to currencyCode) in movementsByAccount
 
+    /**
+     * [transfers] to or from [sourceId] that only the other source's statement recorded, dated after
+     * [sourceId]'s newest entry in the currency of its side. They change its balance today, but its
+     * own statement hasn't confirmed them, so its balance may be missing what else happened then.
+     */
+    fun unconfirmedTransfers(sourceId: Long, transfers: List<Transfer>): List<Transfer> =
+        transfers.filter { transfer ->
+            val currencyCode = when {
+                transfer.fromSourceId == transfer.toSourceId -> null
+                transfer.toSourceId == sourceId && transfer.toImportKey == null && transfer.fromImportKey != null ->
+                    transfer.receivedCurrencyCode
+                transfer.fromSourceId == sourceId && transfer.fromImportKey == null && transfer.toImportKey != null ->
+                    transfer.sentCurrencyCode
+                else -> null
+            }
+            val latest = currencyCode?.let { entriesByAccount[sourceId to it]?.last()?.date }
+            latest != null && transfer.date.isAfter(latest)
+        }
+
     /** The date of the source's newest entry in any currency, or null if it has none. */
     fun latestEntryDate(sourceId: Long): LocalDate? =
         entriesByAccount.filterKeys { it.first == sourceId }.values.mapNotNull { it.lastOrNull()?.date }.maxOrNull()

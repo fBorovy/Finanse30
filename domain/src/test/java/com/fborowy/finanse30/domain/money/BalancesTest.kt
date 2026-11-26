@@ -267,6 +267,40 @@ class BalancesTest {
         assertEquals(listOf(BalanceEntryInput(XTB, NOV_21, 0, "PLN")), balances.openingAtZero(XTB, NOV_21))
     }
 
+    @Test
+    fun `a transfer only the other account's statement recorded, after the newest entry, is unconfirmed`() {
+        val imported = transfer(from = XTB, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN")
+            .copy(id = 1, fromImportKey = "xtb-1")
+        val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())
+
+        assertEquals(listOf(imported), balances.unconfirmedTransfers(ING, listOf(imported)))
+        // The other side imported it, so for that side it's confirmed.
+        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(XTB, listOf(imported)))
+    }
+
+    @Test
+    fun `a transfer is confirmed by this account's statement, by hand entry on both sides, or by a later entry`() {
+        val bothImported = transfer(from = XTB, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN")
+            .copy(id = 1, fromImportKey = "xtb-1", toImportKey = "ing-1")
+        val typed = transfer(from = XTB, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN").copy(id = 2)
+        val beforeEntry = transfer(from = XTB, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN")
+            .copy(id = 3, fromImportKey = "xtb-3", date = NOV_21.minusDays(2))
+        val toItself = transfer(from = ING, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN")
+            .copy(id = 4, fromImportKey = "ing-4")
+        val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())
+
+        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(ING, listOf(bothImported, typed, beforeEntry, toItself)))
+    }
+
+    @Test
+    fun `without an entry in the currency of its side a transfer isn't flagged, as there's no balance yet`() {
+        val imported = transfer(from = XTB, sent = 1000, to = ING, received = 25000, receivedCurrency = "EUR")
+            .copy(id = 1, fromImportKey = "xtb-1")
+        val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())
+
+        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(ING, listOf(imported)))
+    }
+
     private fun entry(date: LocalDate, amount: Long, currency: String = "PLN", source: Long = ING) =
         BalanceEntry(id = 0, sourceId = source, date = date, amountMinor = amount, currencyCode = currency)
 

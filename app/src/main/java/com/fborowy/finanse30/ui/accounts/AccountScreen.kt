@@ -132,7 +132,7 @@ fun AccountScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "balance") { BalanceCard(state.balances, onStartAtZero = viewModel::startAtZero) }
+            item(key = "balance") { BalanceCard(state.balances, state.unconfirmedTransferCount, onStartAtZero = viewModel::startAtZero) }
             item(key = "investment") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -201,7 +201,7 @@ fun AccountScreen(
 }
 
 @Composable
-private fun BalanceCard(balances: List<CurrencyAmount>, onStartAtZero: () -> Unit) {
+private fun BalanceCard(balances: List<CurrencyAmount>, unconfirmedTransferCount: Int, onStartAtZero: () -> Unit) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
@@ -217,6 +217,12 @@ private fun BalanceCard(balances: List<CurrencyAmount>, onStartAtZero: () -> Uni
                     Text(stringResource(R.string.balance_missing_hint), style = MaterialTheme.typography.bodyMedium)
                 } else {
                     Text(amountsText(balances), style = MaterialTheme.typography.headlineSmall)
+                    if (unconfirmedTransferCount > 0) {
+                        Text(
+                            pluralStringResource(R.plurals.balance_unconfirmed_transfers, unconfirmedTransferCount, unconfirmedTransferCount),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                 }
             }
             if (balances.isEmpty()) {

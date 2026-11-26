@@ -25,6 +25,7 @@ import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
 import com.fborowy.finanse30.domain.usecase.RenameSourceUseCase
 import com.fborowy.finanse30.ui.components.NameDialog
@@ -88,6 +89,11 @@ data class AccountUiState(
     /** This source's account numbers, normalized. */
     val accountNumbers: List<String> = emptyList(),
     val numberDialog: NumberDialog? = null,
+    /**
+     * How many transfers change today's balance that only another account's statement recorded, so
+     * this account's own statement for that time is probably not imported yet.
+     */
+    val unconfirmedTransferCount: Int = 0,
 )
 
 /** Why a typed account number wasn't added. */
@@ -109,6 +115,7 @@ class AccountViewModel @Inject constructor(
     currencyRepository: CurrencyRepository,
     categoryRepository: CategoryRepository,
     private val accountNumberRepository: AccountNumberRepository,
+    transferRepository: TransferRepository,
     private val observeBalances: ObserveSourceBalancesUseCase,
     private val renameSource: RenameSourceUseCase,
 ) : ViewModel() {
@@ -164,7 +171,8 @@ class AccountViewModel @Inject constructor(
             ::Screen,
         ),
         extras,
-    ) { (sources, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog) ->
+        transferRepository.observeAllTransfers(),
+    ) { (sources, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog), transfers ->
         AccountUiState(
             isLoading = false,
             source = sources.firstOrNull { it.id == sourceId },
@@ -181,6 +189,7 @@ class AccountViewModel @Inject constructor(
             incomeCategories = incomes,
             accountNumbers = numbers.filter { it.sourceId == sourceId }.map { it.number },
             numberDialog = numberDialog,
+            unconfirmedTransferCount = balances.unconfirmedTransfers(sourceId, transfers).size,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
 
