@@ -41,34 +41,36 @@ import com.fborowy.finanse30.ui.components.toDatePickerMillis
 import com.fborowy.finanse30.ui.components.toDisplayText
 import java.time.YearMonth
 
-private enum class PeriodDialog { NONE, MONTH, RANGE }
+private enum class PeriodDialog { NONE, MONTH, YEAR, RANGE }
 
-/** Shows the period the list covers, with arrows to move by a month and a menu to pick another. */
+/** Shows the period the list covers, with arrows to move by a month or a year and a menu to pick another. */
 @Composable
 fun PeriodBar(
     period: ListPeriod,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
     onCurrentMonth: () -> Unit,
     onMonthChosen: (YearMonth) -> Unit,
+    onYearChosen: (Int) -> Unit,
     onRangeChosen: (DateRange) -> Unit,
     onAllChosen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
     var dialog by rememberSaveable { mutableStateOf(PeriodDialog.NONE) }
-    val isMonth = period is ListPeriod.Month
+    val isYear = period is ListPeriod.Year
+    val hasArrows = period is ListPeriod.Month || isYear
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
         modifier = modifier.fillMaxWidth(),
     ) {
-        if (isMonth) {
-            IconButton(onClick = onPreviousMonth) {
+        if (hasArrows) {
+            IconButton(onClick = onPrevious) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                    contentDescription = stringResource(R.string.period_previous_month),
+                    contentDescription = stringResource(if (isYear) R.string.period_previous_year else R.string.period_previous_month),
                 )
             }
         }
@@ -94,6 +96,13 @@ fun PeriodBar(
                         },
                     )
                     DropdownMenuItem(
+                        text = { Text(stringResource(R.string.period_pick_year)) },
+                        onClick = {
+                            isMenuOpen = false
+                            dialog = PeriodDialog.YEAR
+                        },
+                    )
+                    DropdownMenuItem(
                         text = { Text(stringResource(R.string.period_pick_range)) },
                         onClick = {
                             isMenuOpen = false
@@ -110,11 +119,11 @@ fun PeriodBar(
                 }
             }
         }
-        if (isMonth) {
-            IconButton(onClick = onNextMonth) {
+        if (hasArrows) {
+            IconButton(onClick = onNext) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = stringResource(R.string.period_next_month),
+                    contentDescription = stringResource(if (isYear) R.string.period_next_year else R.string.period_next_month),
                 )
             }
         }
@@ -130,6 +139,14 @@ fun PeriodBar(
             onMonthChosen = {
                 dialog = PeriodDialog.NONE
                 onMonthChosen(it)
+            },
+        )
+        PeriodDialog.YEAR -> YearPickerDialog(
+            initial = shownRange.from.year,
+            onDismiss = { dialog = PeriodDialog.NONE },
+            onYearChosen = {
+                dialog = PeriodDialog.NONE
+                onYearChosen(it)
             },
         )
         PeriodDialog.RANGE -> RangePickerDialog(
@@ -155,7 +172,52 @@ private fun ListPeriod.label(): String = when (this) {
         range.from.toDisplayText(),
         range.to.toDisplayText(),
     )
+    is ListPeriod.Year -> year.toString()
     ListPeriod.All -> stringResource(R.string.period_all)
+}
+
+@Composable
+private fun YearPickerDialog(
+    initial: Int,
+    onDismiss: () -> Unit,
+    onYearChosen: (Int) -> Unit,
+) {
+    var year by rememberSaveable { mutableIntStateOf(initial) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = { onYearChosen(year) }) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+        title = { YearStepper(year, onChange = { year = it }) },
+    )
+}
+
+/** The year between arrows that move it back or forward by one. */
+@Composable
+private fun YearStepper(year: Int, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onChange(year - 1) }) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                contentDescription = stringResource(R.string.period_previous_year),
+            )
+        }
+        Text(
+            text = year.toString(),
+            modifier = Modifier.weight(1f),
+            textAlign = TextAlign.Center,
+        )
+        IconButton(onClick = { onChange(year + 1) }) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = stringResource(R.string.period_next_year),
+            )
+        }
+    }
 }
 
 @Composable
@@ -173,27 +235,7 @@ private fun MonthPickerDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { year-- }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                        contentDescription = stringResource(R.string.period_previous_year),
-                    )
-                }
-                Text(
-                    text = year.toString(),
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                )
-                IconButton(onClick = { year++ }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = stringResource(R.string.period_next_year),
-                    )
-                }
-            }
-        },
+        title = { YearStepper(year, onChange = { year = it }) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 (1..12).chunked(3).forEach { row ->

@@ -27,6 +27,11 @@ class DateRangeTest {
     }
 
     @Test
+    fun `a year covers 1 January to 31 December`() {
+        assertEquals(DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)), DateRange.year(2026))
+    }
+
+    @Test
     fun `february in a leap year ends on the 29th`() {
         assertEquals(LocalDate.of(2028, 2, 29), DateRange.month(YearMonth.of(2028, 2)).to)
     }

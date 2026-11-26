@@ -177,6 +177,30 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun aChosenYearIsShownWholeAndTheArrowsMoveByAYear() {
+        val title = named("Kawa")
+        val year = YearMonth.now().year
+        addExpense(title, "1")
+        waitUntilExists(hasText(title))
+
+        composeRule.onNodeWithText(monthLabel(YearMonth.now())).performClick()
+        composeRule.onNodeWithText(string(R.string.period_pick_year)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_ok)).performClick()
+
+        waitUntilExists(hasText(year.toString()))
+        waitUntilExists(hasText(title))
+        composeRule.onNodeWithContentDescription(string(R.string.period_previous_year)).performClick()
+        waitUntilExists(hasText((year - 1).toString()))
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty()
+        }
+
+        composeRule.onNodeWithContentDescription(string(R.string.period_next_year)).performClick()
+        waitUntilExists(hasText(title))
+        deleteTransaction(title)
+    }
+
+    @Test
     fun expensesInANewGroupShowAsOneRowThatExpandsToShowThem() {
         val group = named("Wyjazd")
         val first = named("Hotel")

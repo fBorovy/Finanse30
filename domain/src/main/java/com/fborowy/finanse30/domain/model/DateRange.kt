@@ -16,5 +16,7 @@ data class DateRange(val from: LocalDate, val to: LocalDate) {
         val EVERY_DAY = DateRange(LocalDate.of(1, 1, 1), LocalDate.of(9999, 12, 31))
 
         fun month(month: YearMonth): DateRange = DateRange(month.atDay(1), month.atEndOfMonth())
+
+        fun year(year: Int): DateRange = DateRange(LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31))
     }
 }

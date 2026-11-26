@@ -59,6 +59,7 @@
     <string name="period_next_year">Następny rok</string>
     <string name="period_current_month">Bieżący miesiąc</string>
     <string name="period_pick_month">Wybierz miesiąc</string>
+    <string name="period_pick_year">Wybierz rok</string>
     <string name="period_pick_range">Własny zakres</string>
     <string name="period_all">Cała historia</string>
     <string-array name="months">

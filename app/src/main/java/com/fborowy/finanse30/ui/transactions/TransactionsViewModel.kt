@@ -44,12 +44,16 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The days the list shows: a whole month, a range the user picked, or everything. */
+/** The days the list shows: a whole month or year, a range the user picked, or everything. */
 sealed interface ListPeriod {
     val range: DateRange
 
     data class Month(val month: YearMonth) : ListPeriod {
         override val range: DateRange get() = DateRange.month(month)
+    }
+
+    data class Year(val year: Int) : ListPeriod {
+        override val range: DateRange get() = DateRange.year(year)
     }
 
     data class Custom(override val range: DateRange) : ListPeriod
@@ -195,15 +199,17 @@ class TransactionsViewModel @Inject constructor(
         TransactionsUiState(period = period.value),
     )
 
-    fun showPreviousMonth() = shiftMonth(-1)
+    fun showPrevious() = shift(-1)
 
-    fun showNextMonth() = shiftMonth(1)
+    fun showNext() = shift(1)
 
     fun showMonth(month: YearMonth) = setPeriod(ListPeriod.Month(month))
 
     fun showCurrentMonth() = showMonth(YearMonth.now())
 
     fun showRange(range: DateRange) = setPeriod(ListPeriod.Custom(range))
+
+    fun showYear(year: Int) = setPeriod(ListPeriod.Year(year))
 
     fun showAll() = setPeriod(ListPeriod.All)
 
@@ -304,8 +310,12 @@ class TransactionsViewModel @Inject constructor(
         clearSelection()
     }
 
-    private fun shiftMonth(months: Long) {
-        val current = period.value
-        if (current is ListPeriod.Month) setPeriod(ListPeriod.Month(current.month.plusMonths(months)))
+    /** Moves a month or a year back or forward, by [steps] of its own length. */
+    private fun shift(steps: Int) {
+        when (val current = period.value) {
+            is ListPeriod.Month -> setPeriod(ListPeriod.Month(current.month.plusMonths(steps.toLong())))
+            is ListPeriod.Year -> setPeriod(ListPeriod.Year(current.year + steps))
+            is ListPeriod.Custom, ListPeriod.All -> Unit
+        }
     }
 }

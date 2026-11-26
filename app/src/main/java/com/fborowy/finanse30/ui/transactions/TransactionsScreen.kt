@@ -214,10 +214,11 @@ fun TransactionsScreen(
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             PeriodBar(
                 period = state.period,
-                onPreviousMonth = viewModel::showPreviousMonth,
-                onNextMonth = viewModel::showNextMonth,
+                onPrevious = viewModel::showPrevious,
+                onNext = viewModel::showNext,
                 onCurrentMonth = viewModel::showCurrentMonth,
                 onMonthChosen = viewModel::showMonth,
+                onYearChosen = viewModel::showYear,
                 onRangeChosen = viewModel::showRange,
                 onAllChosen = viewModel::showAll,
                 modifier = Modifier.padding(horizontal = 4.dp),
