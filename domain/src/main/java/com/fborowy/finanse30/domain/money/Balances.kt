@@ -127,8 +127,11 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
      * [transfers] to or from [sourceId] that only the other source's statement recorded, dated after
      * [sourceId]'s newest entry in the currency of its side. They change its balance today, but its
      * own statement hasn't confirmed them, so its balance may be missing what else happened then.
+     *
+     * Without an entry in that currency every such transfer counts, but only for a source with a bank
+     * account number ([hasAccountNumber]). Cash has no statement to confirm them with.
      */
-    fun unconfirmedTransfers(sourceId: Long, transfers: List<Transfer>): List<Transfer> =
+    fun unconfirmedTransfers(sourceId: Long, transfers: List<Transfer>, hasAccountNumber: Boolean): List<Transfer> =
         transfers.filter { transfer ->
             val currencyCode = when {
                 transfer.fromSourceId == transfer.toSourceId -> null
@@ -139,7 +142,11 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
                 else -> null
             }
             val latest = currencyCode?.let { entriesByAccount[sourceId to it]?.last()?.date }
-            latest != null && transfer.date.isAfter(latest)
+            when {
+                currencyCode == null -> false
+                latest == null -> hasAccountNumber
+                else -> transfer.date.isAfter(latest)
+            }
         }
 
     /** The date of the source's newest entry in any currency, or null if it has none. */

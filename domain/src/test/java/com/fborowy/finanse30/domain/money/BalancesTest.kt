@@ -266,9 +266,9 @@ class BalancesTest {
             .copy(id = 1, fromImportKey = "xtb-1")
         val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())
 
-        assertEquals(listOf(imported), balances.unconfirmedTransfers(ING, listOf(imported)))
+        assertEquals(listOf(imported), balances.unconfirmedTransfers(ING, listOf(imported), hasAccountNumber = true))
         // The other side imported it, so for that side it's confirmed.
-        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(XTB, listOf(imported)))
+        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(XTB, listOf(imported), hasAccountNumber = true))
     }
 
     @Test
@@ -282,16 +282,34 @@ class BalancesTest {
             .copy(id = 4, fromImportKey = "ing-4")
         val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())
 
-        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(ING, listOf(bothImported, typed, beforeEntry, toItself)))
+        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(ING, listOf(bothImported, typed, beforeEntry, toItself), hasAccountNumber = true))
     }
 
     @Test
-    fun `without an entry in the currency of its side a transfer isn't flagged`() {
+    fun `without an entry in the currency of its side a bank account's transfer is flagged, whatever its date`() {
         val imported = transfer(from = XTB, sent = 1000, to = ING, received = 25000, receivedCurrency = "EUR")
+            .copy(id = 1, fromImportKey = "xtb-1", date = NOV_21.minusDays(30))
+        val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())
+
+        assertEquals(listOf(imported), balances.unconfirmedTransfers(ING, listOf(imported), hasAccountNumber = true))
+    }
+
+    @Test
+    fun `without an entry a Konto with no account number, such as cash, isn't flagged`() {
+        val imported = transfer(from = XTB, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN")
+            .copy(id = 1, fromImportKey = "xtb-1")
+        val balances = SourceBalances(emptyList(), emptyList())
+
+        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(ING, listOf(imported), hasAccountNumber = false))
+    }
+
+    @Test
+    fun `with an entry the account number doesn't matter`() {
+        val imported = transfer(from = XTB, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN")
             .copy(id = 1, fromImportKey = "xtb-1")
         val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())
 
-        assertEquals(emptyList<Transfer>(), balances.unconfirmedTransfers(ING, listOf(imported)))
+        assertEquals(listOf(imported), balances.unconfirmedTransfers(ING, listOf(imported), hasAccountNumber = false))
     }
 
     private fun entry(date: LocalDate, amount: Long, currency: String = "PLN", source: Long = ING) =

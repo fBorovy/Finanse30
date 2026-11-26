@@ -173,6 +173,7 @@ class AccountViewModel @Inject constructor(
         extras,
         transferRepository.observeAllTransfers(),
     ) { (sources, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog), transfers ->
+        val ownNumbers = numbers.filter { it.sourceId == sourceId }.map { it.number }
         AccountUiState(
             isLoading = false,
             source = sources.firstOrNull { it.id == sourceId },
@@ -187,9 +188,9 @@ class AccountViewModel @Inject constructor(
             deleteDialog = deleteDialog,
             expenseCategories = expenses,
             incomeCategories = incomes,
-            accountNumbers = numbers.filter { it.sourceId == sourceId }.map { it.number },
+            accountNumbers = ownNumbers,
             numberDialog = numberDialog,
-            unconfirmedTransferCount = balances.unconfirmedTransfers(sourceId, transfers).size,
+            unconfirmedTransferCount = balances.unconfirmedTransfers(sourceId, transfers, ownNumbers.isNotEmpty()).size,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
 
