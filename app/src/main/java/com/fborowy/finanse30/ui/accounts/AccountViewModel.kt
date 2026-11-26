@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
@@ -13,11 +14,13 @@ import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.SourceEntries
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.normalizeAccountNumber
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.SourceBalances
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.money.parseSignedAmount
+import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
@@ -82,7 +85,21 @@ data class AccountUiState(
     val deleteDialog: DeleteWithEntriesDialog? = null,
     val expenseCategories: List<Category> = emptyList(),
     val incomeCategories: List<Category> = emptyList(),
+    /** This source's account numbers, normalized. */
+    val accountNumbers: List<String> = emptyList(),
+    val numberDialog: NumberDialog? = null,
 )
+
+/** Why a typed account number wasn't added. */
+sealed interface NumberError {
+    data object NotANumber : NumberError
+
+    /** The Konto named [sourceName] has it already. */
+    data class Taken(val sourceName: String) : NumberError
+}
+
+/** Adding an account number by hand. The text typed lives in the ViewModel. */
+data class NumberDialog(val error: NumberError? = null)
 
 @HiltViewModel
 class AccountViewModel @Inject constructor(
@@ -91,6 +108,7 @@ class AccountViewModel @Inject constructor(
     private val balanceRepository: BalanceRepository,
     currencyRepository: CurrencyRepository,
     categoryRepository: CategoryRepository,
+    private val accountNumberRepository: AccountNumberRepository,
     private val observeBalances: ObserveSourceBalancesUseCase,
     private val renameSource: RenameSourceUseCase,
 ) : ViewModel() {
@@ -98,6 +116,11 @@ class AccountViewModel @Inject constructor(
     private val sourceId: Long = checkNotNull(savedStateHandle[SOURCE_ID_ARG])
     private val entryDialog = MutableStateFlow<EntryDialog?>(null)
     private val deleteDialog = MutableStateFlow<DeleteWithEntriesDialog?>(null)
+    private val numberDialog = MutableStateFlow<NumberDialog?>(null)
+
+    /** The account number typed in the number dialog. */
+    var newNumber by mutableStateOf("")
+        private set
 
     /** The amount typed in the entry dialog. */
     var entryAmount by mutableStateOf("")
@@ -122,11 +145,14 @@ class AccountViewModel @Inject constructor(
         },
     )
 
-    private val deletion = combine(
+    private val extras = combine(
         deleteDialog,
         categoryRepository.observeCategories(TransactionType.EXPENSE),
         categoryRepository.observeCategories(TransactionType.INCOME),
-    ) { dialog, expenses, incomes -> Triple(dialog, expenses, incomes) }
+        accountNumberRepository.observeAccountNumbers(),
+        numberDialog,
+        ::Extras,
+    )
 
     val uiState: StateFlow<AccountUiState> = combine(
         combine(
@@ -137,8 +163,8 @@ class AccountViewModel @Inject constructor(
             editor.dialog,
             ::Screen,
         ),
-        deletion,
-    ) { (sources, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes) ->
+        extras,
+    ) { (sources, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog) ->
         AccountUiState(
             isLoading = false,
             source = sources.firstOrNull { it.id == sourceId },
@@ -153,10 +179,12 @@ class AccountViewModel @Inject constructor(
             deleteDialog = deleteDialog,
             expenseCategories = expenses,
             incomeCategories = incomes,
+            accountNumbers = numbers.filter { it.sourceId == sourceId }.map { it.number },
+            numberDialog = numberDialog,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
 
-    /** What the screen's own flows gave, before the deletion dialog is added. */
+    /** What the screen's own flows gave, before the rest is added. */
     private data class Screen(
         val sources: List<Source>,
         val balances: SourceBalances,
@@ -164,6 +192,51 @@ class AccountViewModel @Inject constructor(
         val entryDialog: EntryDialog?,
         val nameDialog: NameDialog?,
     )
+
+    /** Deleting with entries, and the account numbers. */
+    private data class Extras(
+        val deleteDialog: DeleteWithEntriesDialog?,
+        val expenseCategories: List<Category>,
+        val incomeCategories: List<Category>,
+        val numbers: List<AccountNumber>,
+        val numberDialog: NumberDialog?,
+    )
+
+    fun startNewNumber() {
+        newNumber = ""
+        numberDialog.value = NumberDialog()
+    }
+
+    fun onNewNumberChange(value: String) {
+        newNumber = value
+        numberDialog.update { it?.copy(error = null) }
+    }
+
+    /** Adds the typed number, unless it isn't one or another Konto has it. */
+    fun addNumber() {
+        val number = normalizeAccountNumber(newNumber)
+        if (number == null) {
+            numberDialog.update { it?.copy(error = NumberError.NotANumber) }
+            return
+        }
+        viewModelScope.launch {
+            if (accountNumberRepository.addAccountNumber(sourceId, number)) {
+                numberDialog.value = null
+                return@launch
+            }
+            val ownerId = accountNumberRepository.observeAccountNumbers().first().firstOrNull { it.number == number }?.sourceId
+            val owner = uiState.value.allSources.firstOrNull { it.id == ownerId }?.name.orEmpty()
+            numberDialog.update { it?.copy(error = NumberError.Taken(owner)) }
+        }
+    }
+
+    fun dismissNumber() {
+        numberDialog.value = null
+    }
+
+    fun deleteNumber(number: String) {
+        viewModelScope.launch { accountNumberRepository.deleteAccountNumber(number) }
+    }
 
     fun chooseDeleteExpenseCategory(category: Category) = deleteDialog.update { it?.copy(expenseCategory = category) }
 

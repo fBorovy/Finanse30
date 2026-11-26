@@ -27,6 +27,7 @@ import androidx.test.espresso.intent.Intents
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.fborowy.finanse30.domain.model.formatAccountNumber
 import java.io.File
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -56,6 +57,35 @@ class ImportAcceptanceTest {
     // The Konto with a statement's number is chosen for it, so each test's statement has its own,
     // as the database is shared between tests and runs.
     private val statementAccount = "611050" + (1..20).joinToString("") { Random.nextInt(10).toString() }
+
+    @Test
+    fun anAccountNumberTypedOnAKontoMakesItTheOneAStatementWithThatNumberIsImportedInto() {
+        val account = "Osobiste ${Random.nextInt(1000, 10000)}"
+        addSource(account)
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account)) }.isSuccess
+        }
+        composeRule.onNodeWithText(account).performClick()
+        waitUntilExists(hasText(string(R.string.account_numbers_empty)))
+
+        composeRule.onNodeWithText(string(R.string.account_number_add)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.account_number_label)).performTextInput("123")
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        waitUntilExists(hasText(string(R.string.error_account_number)))
+        composeRule.onNodeWithText(string(R.string.account_number_label)).performTextReplacement("PL $statementAccount")
+        composeRule.onNodeWithText(string(R.string.action_add)).performClick()
+        waitUntilExists(hasText(formatAccountNumber(statementAccount)))
+
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
+        answerFilePickerWith(statementFile(uniquePayee()))
+        openImport()
+
+        // The Konto isn't named like the bank, but it has the statement's number.
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        waitUntilExists(hasText(account))
+    }
 
     @Test
     fun aStatementIsImportedOnceAndACategoryChosenOnceCoversTheSamePayee() {
