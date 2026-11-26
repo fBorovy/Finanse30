@@ -349,9 +349,6 @@ private fun BalanceChart(state: ChartsUiState, labels: StepLabels, currency: Str
         )
         StepChart(layer, isColumns = false, series, labels, currency)
     }
-    if (balance.sourcesWithoutBalance > 0) {
-        NoteText(pluralStringResource(R.plurals.charts_sources_without_balance, balance.sourcesWithoutBalance, balance.sourcesWithoutBalance))
-    }
 }
 
 @Composable

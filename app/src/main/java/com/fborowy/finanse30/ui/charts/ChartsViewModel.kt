@@ -60,7 +60,7 @@ data class ChartsUiState(
     val steps: List<DateRange> = emptyList(),
     val incomeAndExpenses: List<StepTotals> = emptyList(),
     val categories: List<CategorySpending> = emptyList(),
-    val balance: BalanceSeries = BalanceSeries(emptyList(), 0),
+    val balance: BalanceSeries = BalanceSeries(emptyList()),
     /** Null when there's no investment account, or the chosen Konto isn't one, so the chart isn't shown. */
     val investments: InvestmentSeries? = null,
 )

@@ -317,15 +317,6 @@ class AccountViewModel @Inject constructor(
         entryDialog.value = null
     }
 
-    /** Starts the balance at 0 before the account's first entry, so it's counted from its entries. */
-    fun startAtZero() {
-        viewModelScope.launch {
-            observeBalances().first().openingAtZero(sourceId, LocalDate.now()).forEach {
-                balanceRepository.saveBalanceEntry(null, it)
-            }
-        }
-    }
-
     fun editName() {
         val source = uiState.value.source ?: return
         editor.open(NamedItem(source.id, source.name))

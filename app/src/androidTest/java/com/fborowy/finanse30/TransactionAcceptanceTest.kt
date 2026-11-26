@@ -411,7 +411,7 @@ class TransactionAcceptanceTest {
         val totalsBefore = totalsText()
 
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
-        waitUntilExists(hasText(account) and hasText(string(R.string.balance_missing)))
+        waitUntilExists(hasText(account) and hasText(string(R.string.amount_plain, "0,00", "zł")))
         composeRule.onNodeWithText(account).performClick()
         waitUntilExists(hasText(string(R.string.balance_history_empty)))
 
@@ -490,7 +490,7 @@ class TransactionAcceptanceTest {
     }
 
     @Test
-    fun anAccountStartedAtZeroCountsItsBalanceFromItsEntries() {
+    fun anAccountWithoutABalanceCountsItsBalanceFromZero() {
         val account = named("ING inwestycje")
         val title = named("Wpłata")
         addSource(account)
@@ -507,10 +507,8 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account))
         composeRule.onNodeWithText(account).performClick()
-        waitUntilExists(hasText(string(R.string.balance_missing)))
-        composeRule.onNodeWithText(string(R.string.balance_start_at_zero)).performClick()
         waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, "250,00", "zł")))
-        composeRule.onNodeWithText(string(R.string.balance_start_at_zero)).assertDoesNotExist()
+        waitUntilExists(hasText(string(R.string.balance_history_empty)))
 
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()

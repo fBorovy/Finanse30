@@ -290,8 +290,6 @@
         <item quantity="other">Saldo obejmuje %d przelewu z wyciągów innych kont. Zaimportuj wyciąg tego konta za ten okres, żeby je potwierdzić.</item>
     </plurals>
     <string name="balance_missing">Podaj stan konta</string>
-    <string name="balance_missing_hint">Wpisz stan konta, np. z aplikacji banku, albo zacznij od zera, jeśli przed pierwszym wpisem konto było puste. Dalej aplikacja policzy go sama z wpisów.</string>
-    <string name="balance_start_at_zero">Konto zaczynało od zera</string>
     <string name="account_numbers_title">Numery rachunków</string>
     <string name="account_numbers_empty">Import zapisuje numer z wyciągu sam. Jeśli bank go nie podaje, wpisz go tutaj, żeby przelewy z innych kont były rozpoznawane.</string>
     <string name="account_number_add">Dodaj numer rachunku</string>
@@ -353,13 +351,7 @@
     <string name="charts_category_other">Inne</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Saldo</string>
-    <string name="charts_balance_empty">Podaj stan konta w zakładce Konta, żeby zobaczyć saldo w tej walucie.</string>
-    <plurals name="charts_sources_without_balance">
-        <item quantity="one">Pominięto %d konto bez podanego stanu</item>
-        <item quantity="few">Pominięto %d konta bez podanego stanu</item>
-        <item quantity="many">Pominięto %d kont bez podanego stanu</item>
-        <item quantity="other">Pominięto %d konta bez podanego stanu</item>
-    </plurals>
+    <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>
     <string name="charts_investments">Inwestycje: wartość i wpłaty</string>
     <string name="charts_investments_value">Wartość</string>
     <string name="charts_investments_net">Wpłacono netto</string>

@@ -32,10 +32,9 @@ fun movementsOf(transactions: List<Transaction>, transfers: List<Transfer>): Lis
  * The balance entries [keptSourceId] should have after [removedSourceId]'s movements move to it,
  * so that its balance is the two sources' balances added together.
  *
- * In each currency where both sources have entries, there is one entry on every day either of
- * them had one, worth the sum of both balances that day. Where only one of them has entries,
- * its entries are kept as they are, because the other's balance isn't known. [entries] and
- * [movements] may include other sources, which are ignored.
+ * In each currency either source has entries in, there is one entry on every day either of them
+ * had one, worth the sum of both balances that day. A source without entries in the currency is
+ * counted from 0. [entries] and [movements] may include other sources, which are ignored.
  */
 fun combinedBalanceEntries(
     keptSourceId: Long,
@@ -47,16 +46,11 @@ fun combinedBalanceEntries(
     val relevant = entries.filter { it.sourceId in ids }
     val balances = SourceBalances(relevant, movements.filter { it.sourceId in ids })
     return relevant.groupBy { it.currencyCode }.flatMap { (currencyCode, inCurrency) ->
-        val bothHaveEntries = inCurrency.map { it.sourceId }.toSet() == ids
         inCurrency.map { it.date }.distinct().sorted().map { date ->
-            val amount = if (bothHaveEntries) {
-                Math.addExact(
-                    checkNotNull(balances.balance(keptSourceId, currencyCode, date)),
-                    checkNotNull(balances.balance(removedSourceId, currencyCode, date)),
-                )
-            } else {
-                inCurrency.single { it.date == date }.amountMinor
-            }
+            val amount = Math.addExact(
+                balances.balance(keptSourceId, currencyCode, date),
+                balances.balance(removedSourceId, currencyCode, date),
+            )
             BalanceEntryInput(keptSourceId, date, amount, currencyCode)
         }
     }
@@ -78,7 +72,8 @@ data class BalanceCorrection(
  * Balances of every source, calculated from the user's balance entries and movements. An entry is
  * the balance at the end of its day, so movements on that day are already in it. The balance on
  * another day counts forward from the latest entry before it, or back from the earliest entry if
- * there is none, so movements added for the past don't change a balance after an entry.
+ * there is none, so movements added for the past don't change a balance after an entry. A source
+ * without entries in a currency held nothing in it before its movements.
  *
  * Throws [ArithmeticException] rather than returning a wrong balance if a sum overflows.
  */
@@ -90,11 +85,11 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
     private val movementsByAccount: Map<Pair<Long, String>, List<Movement>> =
         movements.groupBy { it.sourceId to it.currencyCode }
 
-    /** The balance at the end of [date], or null if the source has no entry in this currency. */
-    fun balance(sourceId: Long, currencyCode: String, date: LocalDate): Long? {
+    /** The balance at the end of [date]. */
+    fun balance(sourceId: Long, currencyCode: String, date: LocalDate): Long {
         val key = sourceId to currencyCode
-        val entries = entriesByAccount[key] ?: return null
         val movements = movementsByAccount[key].orEmpty()
+        val entries = entriesByAccount[key] ?: return movements.filter { !it.date.isAfter(date) }.sumOf()
         val before = entries.lastOrNull { !it.date.isAfter(date) }
         return if (before != null) {
             Math.addExact(before.amountMinor, sumBetween(movements, after = before.date, upTo = date))
@@ -104,12 +99,22 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
         }
     }
 
+    /**
+     * The balance in each currency the source has an entry or movements in, default currency first.
+     * A source with neither has 0 in the default currency.
+     */
+    fun balances(sourceId: Long, date: LocalDate): List<CurrencyAmount> {
+        val codes = (entriesByAccount.keys + movementsByAccount.keys).filter { it.first == sourceId }.map { it.second }
+        if (codes.isEmpty()) return listOf(CurrencyAmount(DEFAULT_CURRENCY_CODE, 0))
+        return sumByCurrency(codes.distinct().map { CurrencyAmount(it, balance(sourceId, it, date)) })
+    }
+
     /** The balance in each currency the source has an entry in, default currency first. */
-    fun balances(sourceId: Long, date: LocalDate): List<CurrencyAmount> =
+    fun enteredBalances(sourceId: Long, date: LocalDate): List<CurrencyAmount> =
         sumByCurrency(
             entriesByAccount.keys
                 .filter { it.first == sourceId }
-                .map { (_, code) -> CurrencyAmount(code, checkNotNull(balance(sourceId, code, date))) },
+                .map { (_, code) -> CurrencyAmount(code, balance(sourceId, code, date)) },
         )
 
     /** Whether the source has an entry in [currencyCode], so its balance in it is known. */
@@ -155,24 +160,6 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
                 BalanceCorrection(entry, isFirst = index == 0, Math.subtractExact(entry.amountMinor, calculated))
             }
         }
-
-    /**
-     * Entries of 0 that start counting [sourceId]'s balance from its movements, for an account that
-     * held nothing before them. There is one for each currency the source has movements in but no
-     * entry, dated the day before its first movement in it. A source with no movements and no
-     * entries gets one in the default currency dated [today].
-     */
-    fun openingAtZero(sourceId: Long, today: LocalDate): List<BalanceEntryInput> {
-        val hasEntries = entriesByAccount.keys.any { it.first == sourceId }
-        val firstDays = movementsByAccount
-            .filterKeys { it.first == sourceId && it !in entriesByAccount }
-            .map { (key, movements) -> key.second to movements.minOf { it.date } }
-        return if (firstDays.isEmpty() && !hasEntries) {
-            listOf(BalanceEntryInput(sourceId, today, 0, DEFAULT_CURRENCY_CODE))
-        } else {
-            firstDays.sortedBy { it.first }.map { (code, first) -> BalanceEntryInput(sourceId, first.minusDays(1), 0, code) }
-        }
-    }
 
     private fun sumBetween(movements: List<Movement>, after: LocalDate, upTo: LocalDate): Long =
         movements.filter { it.date.isAfter(after) && !it.date.isAfter(upTo) }.sumOf()

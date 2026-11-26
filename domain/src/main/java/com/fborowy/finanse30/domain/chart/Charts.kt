@@ -89,16 +89,13 @@ fun spendingByCategory(
     return byCategory.take(maxCategories) + CategorySpending(null, null, rest)
 }
 
-/**
- * The balance at the end of each step. [amountsMinor] is empty when no source has a balance in
- * the currency. [sourcesWithoutBalance] counts the sources left out because they have movements in
- * the currency but no balance entry, so their balance isn't known.
- */
-data class BalanceSeries(val amountsMinor: List<Long>, val sourcesWithoutBalance: Int)
+/** The balance at the end of each step. [amountsMinor] is empty when no source has a balance in the currency. */
+data class BalanceSeries(val amountsMinor: List<Long>)
 
 /**
- * The balances of [sourceIds] added up in [currencyCode] at the end of each of [steps]. Throws
- * [ArithmeticException] if a sum overflows.
+ * The balances of [sourceIds] added up in [currencyCode] at the end of each of [steps]. A source
+ * with entries or movements in the currency has a balance in it. Throws [ArithmeticException] if a
+ * sum overflows.
  */
 fun balanceSeries(
     balances: SourceBalances,
@@ -106,16 +103,15 @@ fun balanceSeries(
     currencyCode: String,
     steps: List<DateRange>,
 ): BalanceSeries {
-    val known = sourceIds.filter { balances.hasEntry(it, currencyCode) }
-    val unknown = sourceIds.count { it !in known && balances.hasMovements(it, currencyCode) }
-    val amounts = if (known.isEmpty()) {
+    val counted = sourceIds.filter { balances.hasEntry(it, currencyCode) || balances.hasMovements(it, currencyCode) }
+    val amounts = if (counted.isEmpty()) {
         emptyList()
     } else {
         steps.map { step ->
-            known.fold(0L) { sum, id -> Math.addExact(sum, checkNotNull(balances.balance(id, currencyCode, step.to))) }
+            counted.fold(0L) { sum, id -> Math.addExact(sum, balances.balance(id, currencyCode, step.to)) }
         }
     }
-    return BalanceSeries(amounts, unknown)
+    return BalanceSeries(amounts)
 }
 
 /**

@@ -71,7 +71,7 @@ fun summarizeInvestments(
         val paidIn = sumByCurrency(transfers.filter { it.toSourceId == source.id }.map { it.received() })
         val withdrawn = sumByCurrency(transfers.filter { it.fromSourceId == source.id }.map { it.sent() })
         val net = sumByCurrency(paidIn + withdrawn.map { it.negated() })
-        val value = balances.balances(source.id, today)
+        val value = balances.enteredBalances(source.id, today)
         InvestmentAccount(
             source = source,
             paidIn = paidIn,

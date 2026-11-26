@@ -32,12 +32,41 @@ class BalancesTest {
     }
 
     @Test
-    fun `a source without an entry has no balance`() {
-        val balances = SourceBalances(emptyList(), listOf(Movement(ING, NOV_21, 1000, "PLN")))
+    fun `a source without an entry counts its balance from zero`() {
+        val balances = SourceBalances(
+            emptyList(),
+            listOf(
+                Movement(ING, LocalDate.of(2026, 11, 3), 1000, "PLN"),
+                Movement(ING, NOV_21, -300, "PLN"),
+                Movement(ING, LocalDate.of(2026, 11, 25), -200, "PLN"),
+                Movement(ING, NOV_21, 50, "EUR"),
+            ),
+        )
 
-        assertNull(balances.balance(ING, "PLN", NOV_21))
-        assertEquals(emptyList<CurrencyAmount>(), balances.balances(ING, NOV_21))
+        assertEquals(0L, balances.balance(ING, "PLN", LocalDate.of(2026, 11, 2)))
+        assertEquals(700L, balances.balance(ING, "PLN", NOV_21))
+        assertEquals(listOf(CurrencyAmount("PLN", 700), CurrencyAmount("EUR", 50)), balances.balances(ING, NOV_21))
+        assertEquals(emptyList<CurrencyAmount>(), balances.enteredBalances(ING, NOV_21))
         assertNull(balances.latestEntryDate(ING))
+    }
+
+    @Test
+    fun `a source with no entries and no movements has zero in the default currency`() {
+        val balances = SourceBalances(emptyList(), emptyList())
+
+        assertEquals(listOf(CurrencyAmount("PLN", 0)), balances.balances(XTB, NOV_21))
+        assertEquals(emptyList<CurrencyAmount>(), balances.enteredBalances(XTB, NOV_21))
+    }
+
+    @Test
+    fun `entered balances leave out currencies without an entry`() {
+        val balances = SourceBalances(
+            listOf(entry(NOV_21, 5000)),
+            listOf(Movement(ING, NOV_21, 100, "PLN"), Movement(ING, NOV_21, 200, "EUR")),
+        )
+
+        assertEquals(listOf(CurrencyAmount("PLN", 5000)), balances.enteredBalances(ING, NOV_21))
+        assertEquals(listOf(CurrencyAmount("PLN", 5000), CurrencyAmount("EUR", 200)), balances.balances(ING, NOV_21))
     }
 
     @Test
@@ -181,14 +210,14 @@ class BalancesTest {
         val before = SourceBalances(entries, movements)
         listOf(LocalDate.of(2026, 10, 31), LocalDate.of(2026, 11, 7), LocalDate.of(2026, 11, 30)).forEach { day ->
             assertEquals(
-                Math.addExact(before.balance(cash, "PLN", day)!!, before.balance(jar, "PLN", day)!!),
+                Math.addExact(before.balance(cash, "PLN", day), before.balance(jar, "PLN", day)),
                 merged.balance(cash, "PLN", day),
             )
         }
     }
 
     @Test
-    fun `when only one source has entries in a currency they are kept as they are`() {
+    fun `when only one source has entries in a currency the other counts from zero`() {
         val kept = 10L
         val removed = 11L
         val entries = listOf(
@@ -196,14 +225,19 @@ class BalancesTest {
             entry(LocalDate.of(2026, 11, 3), 5000, "EUR", source = removed),
             entry(LocalDate.of(2026, 11, 9), 6000, "EUR", source = removed),
         )
+        val movements = listOf(
+            Movement(kept, LocalDate.of(2026, 11, 2), 100, "EUR"),
+            Movement(kept, LocalDate.of(2026, 11, 5), 50, "EUR"),
+            Movement(removed, LocalDate.of(2026, 10, 30), -2000, "PLN"),
+        )
 
-        val combined = combinedBalanceEntries(kept, removed, entries, listOf(Movement(kept, LocalDate.of(2026, 11, 2), 100, "EUR")))
+        val combined = combinedBalanceEntries(kept, removed, entries, movements)
 
         assertEquals(
             listOf(
-                BalanceEntryInput(kept, LocalDate.of(2026, 11, 1), 30000, "PLN"),
-                BalanceEntryInput(kept, LocalDate.of(2026, 11, 3), 5000, "EUR"),
-                BalanceEntryInput(kept, LocalDate.of(2026, 11, 9), 6000, "EUR"),
+                BalanceEntryInput(kept, LocalDate.of(2026, 11, 1), 28000, "PLN"),
+                BalanceEntryInput(kept, LocalDate.of(2026, 11, 3), 5100, "EUR"),
+                BalanceEntryInput(kept, LocalDate.of(2026, 11, 9), 6150, "EUR"),
             ),
             combined,
         )
@@ -211,7 +245,9 @@ class BalancesTest {
 
     @Test
     fun `merging sources without entries gives no entries`() {
-        assertEquals(emptyList<BalanceEntryInput>(), combinedBalanceEntries(10, 11, emptyList(), emptyList()))
+        val movements = listOf(Movement(10, NOV_21, 100, "PLN"), Movement(11, NOV_21, 200, "PLN"))
+
+        assertEquals(emptyList<BalanceEntryInput>(), combinedBalanceEntries(10, 11, emptyList(), movements))
     }
 
     @Test
@@ -222,49 +258,6 @@ class BalancesTest {
         )
 
         assertThrows(ArithmeticException::class.java) { balances.balance(ING, "PLN", LocalDate.of(2026, 11, 30)) }
-    }
-
-    @Test
-    fun `starting at zero dates an entry the day before the first movement in each currency`() {
-        val movements = listOf(
-            Movement(XTB, LocalDate.of(2026, 11, 10), 50000, "PLN"),
-            Movement(XTB, LocalDate.of(2026, 11, 3), 20000, "PLN"),
-            Movement(XTB, LocalDate.of(2026, 11, 5), 1000, "EUR"),
-            Movement(ING, LocalDate.of(2026, 11, 1), -20000, "PLN"),
-        )
-        val balances = SourceBalances(emptyList(), movements)
-
-        val opening = balances.openingAtZero(XTB, NOV_21)
-
-        assertEquals(
-            listOf(
-                BalanceEntryInput(XTB, LocalDate.of(2026, 11, 4), 0, "EUR"),
-                BalanceEntryInput(XTB, LocalDate.of(2026, 11, 2), 0, "PLN"),
-            ),
-            opening,
-        )
-        val started = SourceBalances(opening.map { entry(it.date, it.amountMinor, it.currencyCode, XTB) }, movements)
-        assertEquals(
-            listOf(CurrencyAmount("PLN", 70000), CurrencyAmount("EUR", 1000)),
-            started.balances(XTB, NOV_21),
-        )
-    }
-
-    @Test
-    fun `starting at zero skips currencies that already have an entry`() {
-        val balances = SourceBalances(
-            listOf(entry(NOV_21, 5000)),
-            listOf(Movement(ING, NOV_21, 100, "PLN"), Movement(ING, NOV_21, 200, "EUR")),
-        )
-
-        assertEquals(listOf(BalanceEntryInput(ING, NOV_21.minusDays(1), 0, "EUR")), balances.openingAtZero(ING, NOV_21))
-    }
-
-    @Test
-    fun `a source with no movements starts at zero today in the default currency`() {
-        val balances = SourceBalances(emptyList(), emptyList())
-
-        assertEquals(listOf(BalanceEntryInput(XTB, NOV_21, 0, "PLN")), balances.openingAtZero(XTB, NOV_21))
     }
 
     @Test
@@ -293,7 +286,7 @@ class BalancesTest {
     }
 
     @Test
-    fun `without an entry in the currency of its side a transfer isn't flagged, as there's no balance yet`() {
+    fun `without an entry in the currency of its side a transfer isn't flagged`() {
         val imported = transfer(from = XTB, sent = 1000, to = ING, received = 25000, receivedCurrency = "EUR")
             .copy(id = 1, fromImportKey = "xtb-1")
         val balances = SourceBalances(listOf(entry(NOV_21.minusDays(1), 0)), emptyList())

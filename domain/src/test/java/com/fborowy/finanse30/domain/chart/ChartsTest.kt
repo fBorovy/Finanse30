@@ -155,7 +155,7 @@ class ChartsTest {
     private val ike = Source(4, "IKE", isInvestment = true)
 
     @Test
-    fun `balance at each step's end adds up the sources and skips those without an entry`() {
+    fun `balance at each step's end adds up the sources, counting those without an entry from zero`() {
         val steps = stepsOf(range(day(11, 1), day(11, 3)), ChartStep.DAY)
         val balances = SourceBalances(
             entries = listOf(entry(bank.id, 10000, day(10, 31)), entry(cash.id, 2000, day(11, 3))),
@@ -171,7 +171,8 @@ class ChartsTest {
 
         val result = balanceSeries(balances, listOf(bank.id, cash.id, xtb.id, ike.id), "PLN", steps)
 
-        assertEquals(BalanceSeries(listOf(12500, 11000, 11000), sourcesWithoutBalance = 1), result)
+        // XTB has no entry, so its 5 zł expense counts from 0.
+        assertEquals(BalanceSeries(listOf(12500, 10500, 10500)), result)
     }
 
     @Test
@@ -180,7 +181,7 @@ class ChartsTest {
 
         val result = balanceSeries(balances, listOf(bank.id), "EUR", stepsOf(range(day(11, 1), day(11, 3)), ChartStep.DAY))
 
-        assertEquals(BalanceSeries(emptyList(), 0), result)
+        assertEquals(BalanceSeries(emptyList()), result)
     }
 
     // investmentSeries

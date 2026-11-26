@@ -107,16 +107,11 @@ fun AccountsScreen(
             onAdd = viewModel::add,
             onItemClick = { onOpenAccount(it.id) },
             trailing = { item ->
-                val balances = state.balances[item.id].orEmpty()
-                if (balances.isEmpty()) {
-                    Text(
-                        stringResource(R.string.balance_missing),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else {
-                    Text(amountsText(balances), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
-                }
+                Text(
+                    amountsText(state.balances[item.id].orEmpty()),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.End,
+                )
             },
             modifier = Modifier
                 .fillMaxSize()
