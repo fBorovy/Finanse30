@@ -343,6 +343,7 @@
     <string name="charts_period_six_months">6 mies.</string>
     <string name="charts_period_twelve_months">12 mies.</string>
     <string name="charts_period_all">Wszystko</string>
+    <string name="charts_period_custom">Zakres</string>
     <string name="charts_step_day">Dni</string>
     <string name="charts_step_week">Tygodnie</string>
     <string name="charts_step_month">Miesiące</string>

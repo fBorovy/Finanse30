@@ -49,6 +49,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -59,6 +60,7 @@ import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
 import com.fborowy.finanse30.ui.components.SourceFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
@@ -159,15 +161,37 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel) {
                 CurrencyChip(state.currencyCodes, state.settings.currencyCode, viewModel::chooseCurrency)
             }
         }
+        var isPickingRange by rememberSaveable { mutableStateOf(false) }
         SegmentedSelector(
             options = listOf(
                 ChartPeriod.SIX_MONTHS to R.string.charts_period_six_months,
                 ChartPeriod.TWELVE_MONTHS to R.string.charts_period_twelve_months,
                 ChartPeriod.ALL to R.string.charts_period_all,
+                ChartPeriod.CUSTOM to R.string.charts_period_custom,
             ),
             selected = state.settings.period,
-            onSelect = viewModel::choosePeriod,
+            // The range is picked first; tapping "Zakres" again lets it be changed.
+            onSelect = { if (it == ChartPeriod.CUSTOM) isPickingRange = true else viewModel.choosePeriod(it) },
         )
+        val customRange = state.settings.customRange
+        if (state.settings.period == ChartPeriod.CUSTOM && customRange != null) {
+            Text(
+                stringResource(R.string.period_range, customRange.from.toDisplayText(), customRange.to.toDisplayText()),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
+        if (isPickingRange && state.steps.isNotEmpty()) {
+            RangePickerDialog(
+                initial = DateRange(state.steps.first().from, state.steps.last().to),
+                onDismiss = { isPickingRange = false },
+                onRangeChosen = {
+                    isPickingRange = false
+                    viewModel.chooseRange(it)
+                },
+            )
+        }
         SegmentedSelector(
             options = listOf(
                 ChartStep.DAY to R.string.charts_step_day,

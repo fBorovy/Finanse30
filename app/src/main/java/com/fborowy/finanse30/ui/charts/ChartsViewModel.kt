@@ -40,8 +40,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
-/** How far back the charts reach. */
-enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL }
+/** How far back the charts reach, or [CUSTOM] for the days in [ChartSettings.customRange]. */
+enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
 
 /** What the user picked above the charts. [sourceId] null means every Konto. */
 data class ChartSettings(
@@ -49,6 +49,8 @@ data class ChartSettings(
     val period: ChartPeriod = ChartPeriod.TWELVE_MONTHS,
     val step: ChartStep = ChartStep.MONTH,
     val sourceId: Long? = null,
+    /** Set together with [ChartPeriod.CUSTOM]. */
+    val customRange: DateRange? = null,
 )
 
 data class ChartsUiState(
@@ -104,7 +106,7 @@ class ChartsViewModel @Inject constructor(
             sourceId = chosen.sourceId?.takeIf { id -> sources.any { it.id == id } },
         )
         val today = LocalDate.now()
-        val steps = stepsOf(rangeOf(current.period, data.firstDate, today), current.step)
+        val steps = stepsOf(rangeOf(current, data.firstDate, today), current.step)
         val transactions = data.transactions.fromSource(current.sourceId)
         val chosenSource = sources.firstOrNull { it.id == current.sourceId }
         ChartsUiState(
@@ -140,6 +142,8 @@ class ChartsViewModel @Inject constructor(
 
     fun choosePeriod(period: ChartPeriod) = settings.update { it.copy(period = period) }
 
+    fun chooseRange(range: DateRange) = settings.update { it.copy(period = ChartPeriod.CUSTOM, customRange = range) }
+
     fun chooseStep(step: ChartStep) = settings.update { it.copy(step = step) }
 
     fun chooseSource(sourceId: Long?) = settings.update { it.copy(sourceId = sourceId) }
@@ -153,13 +157,14 @@ class ChartsViewModel @Inject constructor(
     )
 
     private companion object {
-        /** From the first day of the earliest month shown to [today]. */
-        fun rangeOf(period: ChartPeriod, firstDate: LocalDate?, today: LocalDate): DateRange {
+        /** The picked range, or from the first day of the earliest month shown to [today]. */
+        fun rangeOf(settings: ChartSettings, firstDate: LocalDate?, today: LocalDate): DateRange {
             val thisMonth = YearMonth.from(today)
-            val firstMonth = when (period) {
+            val firstMonth = when (settings.period) {
                 ChartPeriod.SIX_MONTHS -> thisMonth.minusMonths(5)
                 ChartPeriod.TWELVE_MONTHS -> thisMonth.minusMonths(11)
                 ChartPeriod.ALL -> firstDate?.let { minOf(YearMonth.from(it), thisMonth) } ?: thisMonth
+                ChartPeriod.CUSTOM -> return checkNotNull(settings.customRange)
             }
             return DateRange(firstMonth.atDay(1), today)
         }

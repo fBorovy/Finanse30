@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import java.time.LocalDate
@@ -357,4 +360,43 @@ fun NewNameDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     )
+}
+
+/** Asks for a range of days, starting at [initial]. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RangePickerDialog(
+    initial: DateRange,
+    onDismiss: () -> Unit,
+    onRangeChosen: (DateRange) -> Unit,
+) {
+    val state = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = initial.from.toDatePickerMillis(),
+        initialSelectedEndDateMillis = initial.to.toDatePickerMillis(),
+    )
+    val start = state.selectedStartDateMillis
+    val end = state.selectedEndDateMillis
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                enabled = start != null && end != null,
+                onClick = {
+                    if (start != null && end != null) {
+                        onRangeChosen(
+                            DateRange(datePickerMillisToLocalDate(start), datePickerMillisToLocalDate(end)),
+                        )
+                    }
+                },
+            ) {
+                Text(stringResource(R.string.action_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    ) {
+        DateRangePicker(state = state, modifier = Modifier.weight(1f).padding(top = 8.dp))
+    }
 }

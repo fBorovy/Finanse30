@@ -5,24 +5,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,8 +32,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DateRange
-import com.fborowy.finanse30.ui.components.datePickerMillisToLocalDate
-import com.fborowy.finanse30.ui.components.toDatePickerMillis
+import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.toDisplayText
 import java.time.YearMonth
 
@@ -261,42 +255,4 @@ private fun MonthPickerDialog(
             }
         },
     )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RangePickerDialog(
-    initial: DateRange,
-    onDismiss: () -> Unit,
-    onRangeChosen: (DateRange) -> Unit,
-) {
-    val state = rememberDateRangePickerState(
-        initialSelectedStartDateMillis = initial.from.toDatePickerMillis(),
-        initialSelectedEndDateMillis = initial.to.toDatePickerMillis(),
-    )
-    val start = state.selectedStartDateMillis
-    val end = state.selectedEndDateMillis
-
-    DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(
-                enabled = start != null && end != null,
-                onClick = {
-                    if (start != null && end != null) {
-                        onRangeChosen(
-                            DateRange(datePickerMillisToLocalDate(start), datePickerMillisToLocalDate(end)),
-                        )
-                    }
-                },
-            ) {
-                Text(stringResource(R.string.action_ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-        },
-    ) {
-        DateRangePicker(state = state, modifier = Modifier.weight(1f).padding(top = 8.dp))
-    }
 }
