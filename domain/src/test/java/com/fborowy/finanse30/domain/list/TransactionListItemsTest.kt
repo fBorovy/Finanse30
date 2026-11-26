@@ -212,6 +212,53 @@ class TransactionListItemsTest {
         assertEquals(emptyList<String>(), ofSource(3, EntryKind.TRANSFER).labels())
     }
 
+    // Category 1 has every transaction above; these two are in category 2.
+    private val cinema = transaction(id = 12, day = 8, amountMinor = 3000, categoryId = 2)
+    private val museum = transaction(id = 13, day = 9, amountMinor = 1500, group = trip, categoryId = 2)
+
+    private fun inCategories(vararg categoryIds: Long, kinds: Set<EntryKind> = emptySet()) = buildListItems(
+        transactions + cinema + museum,
+        listOf(deposit),
+        TransactionSort.NEWEST,
+        listOf(correction),
+        kinds = kinds,
+        categoryIds = categoryIds.toSet(),
+    )
+
+    @Test
+    fun `no category picked shows every row`() {
+        assertEquals(listOf("group 7", "12", "4", "transfer 1", "correction 9", "1"), inCategories().labels())
+    }
+
+    @Test
+    fun `picking categories shows only their transactions, without transfers and corrections`() {
+        assertEquals(listOf("group 7", "12"), inCategories(2).labels())
+        assertEquals(listOf("group 7", "12", "4", "1"), inCategories(1, 2).labels())
+    }
+
+    @Test
+    fun `a group keeps and totals only its transactions in the picked categories`() {
+        val group = inCategories(2).first() as TransactionListItem.Group
+
+        assertEquals(listOf(museum), group.transactions)
+        assertEquals(listOf(CurrencyAmount("PLN", 1500)), group.totals.expenses)
+    }
+
+    @Test
+    fun `categories and kinds narrow the list together`() {
+        assertEquals(emptyList<String>(), inCategories(2, kinds = setOf(EntryKind.INCOME)).labels())
+        assertEquals(emptyList<String>(), inCategories(2, kinds = setOf(EntryKind.TRANSFER)).labels())
+    }
+
+    @Test
+    fun `inCategories keeps the transactions of the picked categories, or all when none are picked`() {
+        val all = transactions + cinema + museum
+
+        assertEquals(listOf(cinema, museum), all.inCategories(setOf(2)))
+        assertEquals(emptyList<Transaction>(), all.inCategories(setOf(3)))
+        assertEquals(all, all.inCategories(emptySet()))
+    }
+
     @Test
     fun `fromSource keeps the transactions of the picked source, or all when none is picked`() {
         val all = transactions + bankShopping + bankHotel
@@ -280,6 +327,7 @@ class TransactionListItemsTest {
         type: TransactionType = TransactionType.EXPENSE,
         currencyCode: String = "PLN",
         sourceId: Long = 1,
+        categoryId: Long = 1,
     ) = Transaction(
         id = id,
         title = "T$id",
@@ -289,7 +337,7 @@ class TransactionListItemsTest {
         date = LocalDate.of(2026, 11, day),
         sourceId = sourceId,
         sourceName = "Gotówka",
-        categoryId = 1,
+        categoryId = categoryId,
         categoryName = "Rozrywka",
         groupId = group?.id,
         groupName = group?.name,

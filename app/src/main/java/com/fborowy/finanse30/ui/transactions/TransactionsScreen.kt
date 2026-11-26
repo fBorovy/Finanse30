@@ -74,6 +74,7 @@ import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.SourceFilterChip
@@ -237,6 +238,12 @@ fun TransactionsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SourceFilterChip(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
+                    CategoryFilterChip(
+                        expenseCategories = state.expenseCategories,
+                        incomeCategories = state.incomeCategories,
+                        selectedIds = state.categoryIds,
+                        onChoose = viewModel::chooseCategories,
+                    )
                     KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
                 }
                 val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
@@ -258,7 +265,7 @@ fun TransactionsScreen(
                 ) {
                     Text(
                         stringResource(
-                            if (state.kinds.isEmpty() && state.sourceId == null) {
+                            if (state.kinds.isEmpty() && state.sourceId == null && state.categoryIds.isEmpty()) {
                                 R.string.transactions_empty
                             } else {
                                 R.string.transactions_empty_filtered

@@ -9,18 +9,22 @@ import com.fborowy.finanse30.domain.list.EntryKind
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.buildListItems
 import com.fborowy.finanse30.domain.list.fromSource
+import com.fborowy.finanse30.domain.list.inCategories
 import com.fborowy.finanse30.domain.list.matching
+import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.Source
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
+import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.summarize
+import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
@@ -89,6 +93,10 @@ data class TransactionsUiState(
     /** The source whose entries are shown, or null for every source. */
     val sourceId: Long? = null,
     val sources: List<Source> = emptyList(),
+    /** The categories whose transactions are shown; empty shows every category. */
+    val categoryIds: Set<Long> = emptySet(),
+    val expenseCategories: List<Category> = emptyList(),
+    val incomeCategories: List<Category> = emptyList(),
     val items: List<TransactionListItem> = emptyList(),
     val expandedGroupIds: Set<Long> = emptySet(),
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
@@ -110,11 +118,19 @@ private data class Loaded(
     val refunds: Refunds,
 )
 
-/** How the user arranged the list: its order, and the kinds of entries and the source it shows. */
+/** How the user arranged the list: its order, and the kinds of entries, the source and the categories it shows. */
 private data class ListOptions(
     val sort: TransactionSort = TransactionSort.NEWEST,
     val kinds: Set<EntryKind> = emptySet(),
     val sourceId: Long? = null,
+    val categoryIds: Set<Long> = emptySet(),
+)
+
+/** Lists that don't depend on the period. */
+private data class Lookups(
+    val groups: List<TransactionGroup>,
+    val expenseCategories: List<Category>,
+    val incomeCategories: List<Category>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -125,6 +141,7 @@ class TransactionsViewModel @Inject constructor(
     sourceRepository: SourceRepository,
     observeBalances: ObserveSourceBalancesUseCase,
     refundRepository: RefundRepository,
+    categoryRepository: CategoryRepository,
     private val entryRepository: EntryRepository,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
@@ -157,14 +174,27 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
+    private val lookups = combine(
+        groupRepository.observeGroups(),
+        categoryRepository.observeCategories(TransactionType.EXPENSE),
+        categoryRepository.observeCategories(TransactionType.INCOME),
+        ::Lookups,
+    )
+
     init {
-        // A deleted or merged source's id could later be given to a new one, so the filter is dropped.
+        // A deleted or merged source's or category's id could later be given to a new one, so the filter drops it.
         viewModelScope.launch {
             sourceRepository.observeSources().collect { sources ->
                 options.update { current ->
                     val id = current.sourceId
                     if (id != null && sources.none { it.id == id }) current.copy(sourceId = null) else current
                 }
+            }
+        }
+        viewModelScope.launch {
+            lookups.collect { lookups ->
+                val existing = (lookups.expenseCategories + lookups.incomeCategories).map { it.id }.toSet()
+                options.update { it.copy(categoryIds = it.categoryIds intersect existing) }
             }
         }
     }
@@ -174,10 +204,10 @@ class TransactionsViewModel @Inject constructor(
         options,
         expandedGroupIds,
         selection,
-        groupRepository.observeGroups(),
-    ) { loaded, options, expanded, selection, groups ->
+        lookups,
+    ) { loaded, options, expanded, selection, lookups ->
         val (period, transactions, transfers, corrections, sources, refunds) = loaded
-        val (sort, kinds, sourceId) = options
+        val (sort, kinds, sourceId, categoryIds) = options
         val sourceNames = sources.associate { it.id to it.name }
         TransactionsUiState(
             period = period,
@@ -186,12 +216,15 @@ class TransactionsViewModel @Inject constructor(
             kinds = kinds,
             sourceId = sourceId,
             sources = sources,
-            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds, sourceId, refunds),
+            categoryIds = categoryIds,
+            expenseCategories = lookups.expenseCategories,
+            incomeCategories = lookups.incomeCategories,
+            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds, sourceId, refunds, categoryIds),
             expandedGroupIds = expanded,
-            totals = summarize(kinds.matching(transactions.fromSource(sourceId)), refunds),
+            totals = summarize(kinds.matching(transactions.fromSource(sourceId).inCategories(categoryIds)), refunds),
             refunds = refunds,
             selection = selection,
-            groups = groups,
+            groups = lookups.groups,
         )
     }.stateIn(
         viewModelScope,
@@ -224,6 +257,12 @@ class TransactionsViewModel @Inject constructor(
     /** Shows only the entries of the source with [sourceId], or of every source if it's null. Selected entries are unselected, as with kinds. */
     fun chooseSource(sourceId: Long?) {
         options.update { it.copy(sourceId = sourceId) }
+        clearSelection()
+    }
+
+    /** Shows only the transactions in [categoryIds], or every entry if it's empty. Selected entries are unselected, as with kinds. */
+    fun chooseCategories(categoryIds: Set<Long>) {
+        options.update { it.copy(categoryIds = categoryIds) }
         clearSelection()
     }
 

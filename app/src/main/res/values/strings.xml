@@ -5,6 +5,14 @@
     <string name="transactions_empty">Brak transakcji w tym okresie</string>
     <string name="transactions_empty_filtered">Brak pasujących wpisów w tym okresie</string>
     <string name="filter_all_sources">Wszystkie konta</string>
+    <string name="filter_all_categories">Wszystkie kategorie</string>
+    <string name="filter_categories_title">Kategorie</string>
+    <plurals name="filter_categories_count">
+        <item quantity="one">%d kategoria</item>
+        <item quantity="few">%d kategorie</item>
+        <item quantity="many">%d kategorii</item>
+        <item quantity="other">%d kategorii</item>
+    </plurals>
     <string name="filter_transfers">Przelewy</string>
     <string name="filter_corrections">Korekty salda</string>
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
@@ -136,6 +144,7 @@
     <string name="action_back">Wstecz</string>
     <string name="action_delete">Usuń</string>
     <string name="action_cancel">Anuluj</string>
+    <string name="action_clear">Wyczyść</string>
     <string name="action_ok">OK</string>
     <string name="action_choose_date">Wybierz datę</string>
     <string name="action_more_options">Więcej opcji</string>

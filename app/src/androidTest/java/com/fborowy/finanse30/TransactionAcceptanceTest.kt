@@ -621,6 +621,37 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun theCategoryChipNarrowsTheListAndTheTotalsToTheTickedCategories() {
+        val groceries = named("Chleb")
+        val fun_ = named("Kino")
+        addExpense(groceries, "12")
+        waitUntilExists(hasText(groceries))
+        openNewTransactionForm()
+        enterText(R.string.field_title, fun_)
+        enterText(R.string.field_amount, "34")
+        chooseCategory(ENTERTAINMENT)
+        tapSave()
+        waitUntilExists(hasText(fun_))
+
+        tapChip(string(R.string.filter_all_categories))
+        composeRule.onNode(hasText(ENTERTAINMENT) and hasClickAction()).performClick()
+        composeRule.onNodeWithText(string(R.string.action_ok)).performClick()
+        waitUntilExists(hasText(fun_))
+        composeRule.onNodeWithText(groceries).assertDoesNotExist()
+        val totals = totalsText()
+        assertTrue(totals.contains("34,00"))
+        assertTrue(!totals.contains("12,00"))
+
+        // Clearing the ticks shows every category again.
+        tapChip(ENTERTAINMENT)
+        composeRule.onNodeWithText(string(R.string.action_clear)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_ok)).performClick()
+        waitUntilExists(hasText(groceries))
+        deleteTransaction(groceries)
+        deleteTransaction(fun_)
+    }
+
+    @Test
     fun anIncomePayingBackAnExpenseCountsOnlyItsRestAsIncome() {
         val present = named("Prezent dla mamy")
         val fromMum = named("Od mamy")
@@ -657,14 +688,13 @@ class TransactionAcceptanceTest {
     }
 
     /** A chip is the only clickable node with its label. */
+    /** The chip row scrolls sideways on a narrow screen, so the chip is scrolled into view first. */
     private fun tapChip(label: String) {
-        composeRule.onNode(hasText(label) and hasClickAction()).performClick()
+        composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
     }
 
     /** The chip, not the totals line with the same label. */
-    private fun tapKindChip(@StringRes label: Int) {
-        composeRule.onNode(hasText(string(label)) and hasClickAction()).performClick()
-    }
+    private fun tapKindChip(@StringRes label: Int) = tapChip(string(label))
 
     private fun addSource(name: String) {
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()

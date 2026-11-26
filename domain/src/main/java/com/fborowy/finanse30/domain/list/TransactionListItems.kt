@@ -57,6 +57,9 @@ sealed interface TransactionListItem {
  * With a [sourceId], only that source's entries get rows: its transactions and corrections, and
  * transfers sent from or received into it. Groups are narrowed to it the same way as to [kinds].
  *
+ * With [categoryIds], only transactions in those categories get rows, and groups are narrowed to
+ * them the same way. Transfers and corrections have no category, so they get no rows then.
+ *
  * Group totals count what [refunds] leave of each transaction.
  */
 fun buildListItems(
@@ -68,8 +71,11 @@ fun buildListItems(
     kinds: Set<EntryKind> = emptySet(),
     sourceId: Long? = null,
     refunds: Refunds = Refunds.NONE,
+    categoryIds: Set<Long> = emptySet(),
 ): List<TransactionListItem> {
-    val (grouped, ungrouped) = kinds.matching(transactions.fromSource(sourceId)).partition { it.groupId != null }
+    val shown = kinds.matching(transactions.fromSource(sourceId).inCategories(categoryIds))
+    val (grouped, ungrouped) = shown.partition { it.groupId != null }
+    val anyCategory = categoryIds.isEmpty()
     val groups = grouped
         .groupBy { it.groupId!! }
         .map { (groupId, members) ->
@@ -80,14 +86,14 @@ fun buildListItems(
                 totals = summarize(sorted, refunds),
             )
         }
-    val transferRows = if (kinds.shows(EntryKind.TRANSFER)) {
+    val transferRows = if (anyCategory && kinds.shows(EntryKind.TRANSFER)) {
         transfers
             .filter { sourceId == null || it.fromSourceId == sourceId || it.toSourceId == sourceId }
             .map(TransactionListItem::Transfer)
     } else {
         emptyList()
     }
-    val correctionRows = if (kinds.shows(EntryKind.CORRECTION)) {
+    val correctionRows = if (anyCategory && kinds.shows(EntryKind.CORRECTION)) {
         corrections
             .filter { (sourceId == null || it.entry.sourceId == sourceId) && it.differenceMinor != 0L }
             .map { TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty()) }
