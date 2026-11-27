@@ -6,6 +6,7 @@
     <string name="transactions_empty_filtered">Brak pasujących wpisów w tym okresie</string>
     <string name="filter_all_accounts">Wszystkie konta</string>
     <string name="filter_all_categories">Wszystkie kategorie</string>
+    <string name="filter_all_currencies">Wszystkie waluty</string>
     <string name="filter_categories_title">Kategorie</string>
     <plurals name="filter_categories_count">
         <item quantity="one">%d kategoria</item>

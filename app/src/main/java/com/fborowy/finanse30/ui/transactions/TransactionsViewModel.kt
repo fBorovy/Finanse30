@@ -10,6 +10,7 @@ import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.buildListItems
 import com.fborowy.finanse30.domain.list.fromAccount
 import com.fborowy.finanse30.domain.list.inCategories
+import com.fborowy.finanse30.domain.list.inCurrency
 import com.fborowy.finanse30.domain.list.matching
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
@@ -25,6 +26,7 @@ import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.summarize
 import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
@@ -97,6 +99,10 @@ data class TransactionsUiState(
     val categoryIds: Set<Long> = emptySet(),
     val expenseCategories: List<Category> = emptyList(),
     val incomeCategories: List<Category> = emptyList(),
+    /** The currency whose entries are shown, or null for every currency. */
+    val currencyCode: String? = null,
+    /** The currencies on the user's list. */
+    val currencyCodes: List<String> = emptyList(),
     val items: List<TransactionListItem> = emptyList(),
     val expandedGroupIds: Set<Long> = emptySet(),
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
@@ -118,12 +124,13 @@ private data class Loaded(
     val refunds: Refunds,
 )
 
-/** How the user arranged the list: its order, and the kinds of entries, the account and the categories it shows. */
+/** How the user arranged the list: its order, and the kinds of entries, the account, the categories and the currency it shows. */
 private data class ListOptions(
     val sort: TransactionSort = TransactionSort.NEWEST,
     val kinds: Set<EntryKind> = emptySet(),
     val accountId: Long? = null,
     val categoryIds: Set<Long> = emptySet(),
+    val currencyCode: String? = null,
 )
 
 /** Lists that don't depend on the period. */
@@ -131,6 +138,7 @@ private data class Lookups(
     val groups: List<TransactionGroup>,
     val expenseCategories: List<Category>,
     val incomeCategories: List<Category>,
+    val currencyCodes: List<String>,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -142,6 +150,7 @@ class TransactionsViewModel @Inject constructor(
     observeBalances: ObserveAccountBalancesUseCase,
     refundRepository: RefundRepository,
     categoryRepository: CategoryRepository,
+    currencyRepository: CurrencyRepository,
     private val entryRepository: EntryRepository,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
@@ -178,11 +187,13 @@ class TransactionsViewModel @Inject constructor(
         groupRepository.observeGroups(),
         categoryRepository.observeCategories(TransactionType.EXPENSE),
         categoryRepository.observeCategories(TransactionType.INCOME),
+        currencyRepository.observeCurrencyCodes(),
         ::Lookups,
     )
 
     init {
         // A deleted or merged account's or category's id could later be given to a new one, so the filter drops it.
+        // A currency removed from the list is dropped too.
         viewModelScope.launch {
             accountRepository.observeAccounts().collect { accounts ->
                 options.update { current ->
@@ -195,6 +206,10 @@ class TransactionsViewModel @Inject constructor(
             lookups.collect { lookups ->
                 val existing = (lookups.expenseCategories + lookups.incomeCategories).map { it.id }.toSet()
                 options.update { it.copy(categoryIds = it.categoryIds intersect existing) }
+                options.update { current ->
+                    val code = current.currencyCode
+                    if (code != null && code !in lookups.currencyCodes) current.copy(currencyCode = null) else current
+                }
             }
         }
     }
@@ -207,7 +222,7 @@ class TransactionsViewModel @Inject constructor(
         lookups,
     ) { loaded, options, expanded, selection, lookups ->
         val (period, transactions, transfers, corrections, accounts, refunds) = loaded
-        val (sort, kinds, accountId, categoryIds) = options
+        val (sort, kinds, accountId, categoryIds, currencyCode) = options
         val accountNames = accounts.associate { it.id to it.name }
         TransactionsUiState(
             period = period,
@@ -219,9 +234,11 @@ class TransactionsViewModel @Inject constructor(
             categoryIds = categoryIds,
             expenseCategories = lookups.expenseCategories,
             incomeCategories = lookups.incomeCategories,
-            items = buildListItems(transactions, transfers, sort, corrections, accountNames, kinds, accountId, refunds, categoryIds),
+            currencyCode = currencyCode,
+            currencyCodes = lookups.currencyCodes,
+            items = buildListItems(transactions, transfers, sort, corrections, accountNames, kinds, accountId, refunds, categoryIds, currencyCode),
             expandedGroupIds = expanded,
-            totals = summarize(kinds.matching(transactions.fromAccount(accountId).inCategories(categoryIds)), refunds),
+            totals = summarize(kinds.matching(transactions.fromAccount(accountId).inCategories(categoryIds).inCurrency(currencyCode)), refunds),
             refunds = refunds,
             selection = selection,
             groups = lookups.groups,
@@ -263,6 +280,12 @@ class TransactionsViewModel @Inject constructor(
     /** Shows only the transactions in [categoryIds], or every entry if it's empty. Selected entries are unselected, as with kinds. */
     fun chooseCategories(categoryIds: Set<Long>) {
         options.update { it.copy(categoryIds = categoryIds) }
+        clearSelection()
+    }
+
+    /** Shows only the entries in [currencyCode], or in every currency if it's null. Selected entries are unselected, as with kinds. */
+    fun chooseCurrency(currencyCode: String?) {
+        options.update { it.copy(currencyCode = currencyCode) }
         clearSelection()
     }
 

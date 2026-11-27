@@ -76,6 +76,7 @@ import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
+import com.fborowy.finanse30.ui.components.CurrencyFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.AccountFilterChip
@@ -245,6 +246,15 @@ fun TransactionsScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // With only one currency there's nothing to pick.
+                    if (state.currencyCodes.size > 1) {
+                        CurrencyFilterChip(
+                            codes = state.currencyCodes,
+                            selected = state.currencyCode,
+                            onChoose = viewModel::chooseCurrency,
+                            allLabel = stringResource(R.string.filter_all_currencies),
+                        )
+                    }
                     AccountFilterChip(accounts = state.accounts, selectedId = state.accountId, onChoose = viewModel::chooseAccount)
                     CategoryFilterChip(
                         expenseCategories = state.expenseCategories,
