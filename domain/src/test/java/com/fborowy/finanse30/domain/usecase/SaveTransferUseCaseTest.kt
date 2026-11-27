@@ -1,7 +1,7 @@
 package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.DateRange
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -30,8 +30,8 @@ class SaveTransferUseCaseTest {
         override suspend fun deleteTransfer(id: Long) = Unit
     }
 
-    private val bank = Source(id = 1, name = "mBank", isInvestment = false)
-    private val broker = Source(id = 2, name = "XTB", isInvestment = true)
+    private val bank = Account(id = 1, name = "mBank", isInvestment = false)
+    private val broker = Account(id = 2, name = "XTB", isInvestment = true)
     private val date = LocalDate.of(2026, 11, 14)
     private val repository = FakeTransfers()
     private val save = SaveTransferUseCase(repository)
@@ -71,9 +71,9 @@ class SaveTransferUseCaseTest {
     fun `an incomplete transfer is reported and not stored`() = runBlocking {
         assertEquals(SaveTransferResult.INVALID_AMOUNT, save(null, "", "0", "PLN", null, "", bank, broker, date))
         assertEquals(SaveTransferResult.MISSING_CURRENCY, save(null, "", "10", null, null, "", bank, broker, date))
-        assertEquals(SaveTransferResult.MISSING_FROM_SOURCE, save(null, "", "10", "PLN", null, "", null, broker, date))
-        assertEquals(SaveTransferResult.MISSING_TO_SOURCE, save(null, "", "10", "PLN", null, "", bank, null, date))
-        assertEquals(SaveTransferResult.SAME_SOURCE, save(null, "", "10", "PLN", null, "", bank, bank, date))
+        assertEquals(SaveTransferResult.MISSING_FROM_ACCOUNT, save(null, "", "10", "PLN", null, "", null, broker, date))
+        assertEquals(SaveTransferResult.MISSING_TO_ACCOUNT, save(null, "", "10", "PLN", null, "", bank, null, date))
+        assertEquals(SaveTransferResult.SAME_ACCOUNT, save(null, "", "10", "PLN", null, "", bank, bank, date))
         assertEquals(
             SaveTransferResult.INVALID_RECEIVED_AMOUNT,
             save(null, "", "10", "PLN", "EUR", "", bank, broker, date),

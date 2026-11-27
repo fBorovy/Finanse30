@@ -9,7 +9,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.RefundLink
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionType
@@ -23,13 +23,13 @@ import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
-import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
+import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
 import com.fborowy.finanse30.domain.usecase.RefundInput
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransactionUseCase
@@ -66,7 +66,7 @@ enum class FormKind(val transactionType: TransactionType?) {
 }
 
 /** A dropdown on the form whose last item adds a new entry to its list. */
-enum class NewItem { GROUP, CATEGORY, SOURCE, TO_SOURCE }
+enum class NewItem { GROUP, CATEGORY, ACCOUNT, TO_ACCOUNT }
 
 /** An expense with what's left to pay back of it, not counting the income being edited. */
 data class RefundTarget(val expense: Transaction, val leftMinor: Long)
@@ -78,10 +78,10 @@ data class TransactionFormUiState(
     val date: LocalDate = LocalDate.now(),
     val currencies: List<String> = emptyList(),
     val selectedCurrency: String? = null,
-    val sources: List<Source> = emptyList(),
-    /** The transaction's source, or where a transfer comes from. */
-    val selectedSource: Source? = null,
-    val selectedToSource: Source? = null,
+    val accounts: List<Account> = emptyList(),
+    /** The transaction's account, or where a transfer comes from. */
+    val selectedAccount: Account? = null,
+    val selectedToAccount: Account? = null,
     val selectedReceivedCurrency: String? = null,
     val categories: List<Category> = emptyList(),
     val selectedCategory: Category? = null,
@@ -111,7 +111,7 @@ data class TransactionFormUiState(
 @HiltViewModel
 class TransactionFormViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val sourceRepository: SourceRepository,
+    private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     currencyRepository: CurrencyRepository,
     private val transactionRepository: TransactionRepository,
@@ -122,7 +122,7 @@ class TransactionFormViewModel @Inject constructor(
     private val saveTransfer: SaveTransferUseCase,
     private val addGroup: AddGroupUseCase,
     private val addCategory: AddCategoryUseCase,
-    private val addSource: AddSourceUseCase,
+    private val addAccount: AddAccountUseCase,
 ) : ViewModel() {
 
     private data class Form(
@@ -130,11 +130,11 @@ class TransactionFormViewModel @Inject constructor(
         val kind: FormKind = FormKind.EXPENSE,
         val date: LocalDate = LocalDate.now(),
         val currencyCode: String? = null,
-        val sourceId: Long? = null,
+        val accountId: Long? = null,
         val categoryId: Long? = null,
         // Kept so that editing a transaction doesn't take it out of its group.
         val groupId: Long? = null,
-        val toSourceId: Long? = null,
+        val toAccountId: Long? = null,
         // Null means the same as the currency sent.
         val receivedCurrencyCode: String? = null,
         val creating: NewItem? = null,
@@ -187,11 +187,11 @@ class TransactionFormViewModel @Inject constructor(
 
     val uiState: StateFlow<TransactionFormUiState> = combine(
         form,
-        sourceRepository.observeSources(),
+        accountRepository.observeAccounts(),
         categories,
         currencyRepository.observeCurrencyCodes(),
         groups,
-    ) { form, sources, categories, currencies, groups ->
+    ) { form, accounts, categories, currencies, groups ->
         // The two type flows can briefly disagree after a switch, so keep only matching rows.
         val matchingCategories = categories.filter { it.type == form.kind.transactionType }
         // The list starts with the default currency, so a new entry preselects it.
@@ -203,10 +203,10 @@ class TransactionFormViewModel @Inject constructor(
             date = form.date,
             currencies = currencies,
             selectedCurrency = selectedCurrency,
-            sources = sources,
-            // Preselected so that a user with one source doesn't have to choose it.
-            selectedSource = sources.firstOrNull { it.id == form.sourceId } ?: sources.firstOrNull(),
-            selectedToSource = sources.firstOrNull { it.id == form.toSourceId },
+            accounts = accounts,
+            // Preselected so that a user with one account doesn't have to choose it.
+            selectedAccount = accounts.firstOrNull { it.id == form.accountId } ?: accounts.firstOrNull(),
+            selectedToAccount = accounts.firstOrNull { it.id == form.toAccountId },
             selectedReceivedCurrency = currencies.firstOrNull { it == form.receivedCurrencyCode }
                 ?: selectedCurrency,
             categories = matchingCategories,
@@ -267,7 +267,7 @@ class TransactionFormViewModel @Inject constructor(
                 kind = if (transaction.type == TransactionType.INCOME) FormKind.INCOME else FormKind.EXPENSE,
                 date = transaction.date,
                 currencyCode = transaction.currencyCode,
-                sourceId = transaction.sourceId,
+                accountId = transaction.accountId,
                 categoryId = transaction.categoryId,
                 groupId = transaction.groupId,
                 refundExpenseIds = links.map(RefundLink::expenseId),
@@ -290,8 +290,8 @@ class TransactionFormViewModel @Inject constructor(
                 kind = FormKind.TRANSFER,
                 date = transfer.date,
                 currencyCode = transfer.sentCurrencyCode,
-                sourceId = transfer.fromSourceId,
-                toSourceId = transfer.toSourceId,
+                accountId = transfer.fromAccountId,
+                toAccountId = transfer.toAccountId,
                 receivedCurrencyCode = transfer.receivedCurrencyCode,
             )
         }
@@ -334,12 +334,12 @@ class TransactionFormViewModel @Inject constructor(
         form.update { it.copy(receivedCurrencyCode = currencyCode, transferError = null) }
     }
 
-    fun onSourceChange(source: Source) {
-        form.update { it.copy(sourceId = source.id, error = null, transferError = null) }
+    fun onAccountChange(account: Account) {
+        form.update { it.copy(accountId = account.id, error = null, transferError = null) }
     }
 
-    fun onToSourceChange(source: Source) {
-        form.update { it.copy(toSourceId = source.id, transferError = null) }
+    fun onToAccountChange(account: Account) {
+        form.update { it.copy(toAccountId = account.id, transferError = null) }
     }
 
     fun onCategoryChange(category: Category) {
@@ -414,7 +414,7 @@ class TransactionFormViewModel @Inject constructor(
             val result = when (item) {
                 NewItem.GROUP -> addGroup(name)
                 NewItem.CATEGORY -> addCategory(name, type ?: return@launch)
-                NewItem.SOURCE, NewItem.TO_SOURCE -> addSource(name)
+                NewItem.ACCOUNT, NewItem.TO_ACCOUNT -> addAccount(name)
             }
             if (result != AddNameResult.ADDED) {
                 form.update { it.copy(newItemError = result) }
@@ -424,15 +424,15 @@ class TransactionFormViewModel @Inject constructor(
                 NewItem.GROUP -> groups.first().first { it.name.equals(name, ignoreCase = true) }.id
                 NewItem.CATEGORY -> categoryRepository.observeCategories(type ?: return@launch).first()
                     .first { it.name.equals(name, ignoreCase = true) }.id
-                NewItem.SOURCE, NewItem.TO_SOURCE -> sourceRepository.observeSources().first()
+                NewItem.ACCOUNT, NewItem.TO_ACCOUNT -> accountRepository.observeAccounts().first()
                     .first { it.name.equals(name, ignoreCase = true) }.id
             }
             form.update {
                 val picked = when (item) {
                     NewItem.GROUP -> it.copy(groupId = id)
                     NewItem.CATEGORY -> it.copy(categoryId = id, error = null)
-                    NewItem.SOURCE -> it.copy(sourceId = id, error = null, transferError = null)
-                    NewItem.TO_SOURCE -> it.copy(toSourceId = id, transferError = null)
+                    NewItem.ACCOUNT -> it.copy(accountId = id, error = null, transferError = null)
+                    NewItem.TO_ACCOUNT -> it.copy(toAccountId = id, transferError = null)
                 }
                 picked.copy(creating = null, newItemError = null)
             }
@@ -452,8 +452,8 @@ class TransactionFormViewModel @Inject constructor(
                     currencyCode = state.selectedCurrency,
                     receivedCurrencyCode = state.selectedReceivedCurrency,
                     receivedAmountText = receivedAmount,
-                    from = state.selectedSource,
-                    to = state.selectedToSource,
+                    from = state.selectedAccount,
+                    to = state.selectedToAccount,
                     date = form.value.date,
                 )
                 finishWork(saved = result == SaveTransferResult.SAVED) {
@@ -465,7 +465,7 @@ class TransactionFormViewModel @Inject constructor(
                     title = title,
                     amountText = amount,
                     currencyCode = state.selectedCurrency,
-                    source = state.selectedSource,
+                    account = state.selectedAccount,
                     category = state.selectedCategory,
                     date = form.value.date,
                     groupId = form.value.groupId,

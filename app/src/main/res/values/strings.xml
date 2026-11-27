@@ -4,7 +4,7 @@
     <string name="transactions_title">Transakcje</string>
     <string name="transactions_empty">Brak transakcji w tym okresie</string>
     <string name="transactions_empty_filtered">Brak pasujących wpisów w tym okresie</string>
-    <string name="filter_all_sources">Wszystkie konta</string>
+    <string name="filter_all_accounts">Wszystkie konta</string>
     <string name="filter_all_categories">Wszystkie kategorie</string>
     <string name="filter_categories_title">Kategorie</string>
     <plurals name="filter_categories_count">
@@ -132,7 +132,7 @@
     <string name="field_amount">Kwota</string>
     <string name="field_currency">Waluta</string>
     <string name="field_date">Data</string>
-    <string name="field_source">Konto</string>
+    <string name="field_account">Konto</string>
     <string name="field_from">Z</string>
     <string name="field_to">Do</string>
     <string name="field_received_currency">Waluta docelowa</string>
@@ -149,7 +149,7 @@
     <string name="action_choose_date">Wybierz datę</string>
     <string name="action_more_options">Więcej opcji</string>
 
-    <string name="sources_new">Nowe konto</string>
+    <string name="accounts_new">Nowe konto</string>
     <string name="categories_title">Kategorie</string>
     <string name="categories_new">Nowa kategoria</string>
     <string name="currencies_title">Waluty</string>
@@ -165,20 +165,20 @@
     <string name="group_name">Nazwa grupy</string>
     <string name="group_none">Brak</string>
     <string name="group_new">Nowa grupa…</string>
-    <string name="source_new">Nowe konto…</string>
+    <string name="account_new">Nowe konto…</string>
     <string name="category_new">Nowa kategoria…</string>
 
     <string name="error_missing_title">Podaj tytuł</string>
     <string name="error_invalid_amount">Podaj poprawną kwotę, np. 12,50</string>
     <string name="error_missing_currency">Wybierz walutę</string>
-    <string name="error_missing_source">Wybierz konto</string>
+    <string name="error_missing_account">Wybierz konto</string>
     <string name="error_missing_category">Wybierz kategorię</string>
     <string name="error_refunds_invalid">Popraw kwoty zwrotów</string>
     <string name="error_amount_below_paid_back">Zwrócono już więcej z tego wydatku. Najpierw zmniejsz zwroty w przychodach.</string>
     <string name="error_paid_back_expense_changed">Ten wydatek ma zwroty, więc nie można zmienić jego waluty ani zrobić z niego przychodu.</string>
-    <string name="error_missing_from_source">Wybierz, skąd idą pieniądze</string>
-    <string name="error_missing_to_source">Wybierz, dokąd idą pieniądze</string>
-    <string name="error_same_source">Wybierz dwa różne konta</string>
+    <string name="error_missing_from_account">Wybierz, skąd idą pieniądze</string>
+    <string name="error_missing_to_account">Wybierz, dokąd idą pieniądze</string>
+    <string name="error_same_account">Wybierz dwa różne konta</string>
     <string name="error_invalid_received_amount">Podaj otrzymaną kwotę, np. 925,40</string>
     <string name="error_name_blank">Podaj nazwę</string>
     <string name="import_title">Importuj wyciąg</string>
@@ -186,10 +186,10 @@
     <string name="import_choose_other">Wybierz inny plik</string>
     <string name="import_recognised">Rozpoznano: %1$s</string>
     <string name="import_skipped">Pominięte (oczekujące lub cofnięte): %1$d</string>
-    <string name="field_import_source">Konto, którego dotyczy wyciąg</string>
-    <string name="import_switch_source_title">Zmienić konto?</string>
-    <string name="import_switch_source_message">Wiersze zostaną przygotowane od nowa dla innego konta, więc zmiany wprowadzone w tym imporcie przepadną.</string>
-    <string name="import_switch_source_confirm">Zmień konto</string>
+    <string name="field_import_account">Konto, którego dotyczy wyciąg</string>
+    <string name="import_switch_account_title">Zmienić konto?</string>
+    <string name="import_switch_account_message">Wiersze zostaną przygotowane od nowa dla innego konta, więc zmiany wprowadzone w tym imporcie przepadną.</string>
+    <string name="import_switch_account_confirm">Zmień konto</string>
     <string name="import_already_imported">Już zaimportowane wcześniej: %1$d</string>
     <string name="import_nothing_new">Wszystko z tego wyciągu jest już w aplikacji.</string>
     <string name="import_only_balance">Przycisk „Importuj” zapisze tylko stan konta z wyciągu.</string>
@@ -198,15 +198,15 @@
     <string name="import_anyway">Importuj mimo to</string>
     <string name="import_same_entry">To ten sam wpis</string>
     <string name="import_skip">Pomiń</string>
-    <string name="field_other_source">Drugie konto</string>
+    <string name="field_other_account">Drugie konto</string>
     <string name="import_description_expand">Pokaż cały opis</string>
     <string name="import_description_collapse">Zwiń opis</string>
     <string name="import_rule">Uzupełnione automatycznie, bo płatność zawiera „%1$s”</string>
     <string name="import_remember">Zapamiętaj dla płatności zawierających</string>
     <string name="import_currency_missing">Waluty %1$s nie ma na Twojej liście</string>
     <string name="import_add_currency">Dodaj %1$s</string>
-    <string name="import_error_other_source">Wybierz drugie konto</string>
-    <string name="import_error_same_source">Drugie konto musi być inne niż konto z wyciągu</string>
+    <string name="import_error_other_account">Wybierz drugie konto</string>
+    <string name="import_error_same_account">Drugie konto musi być inne niż konto z wyciągu</string>
     <string name="import_save">Importuj</string>
     <string name="import_balance">Stan konta z wyciągu: %1$s (%2$s)</string>
     <string name="import_balance_currency_missing">Waluty %1$s nie ma na Twojej liście, więc ten stan nie zostanie zapisany.</string>

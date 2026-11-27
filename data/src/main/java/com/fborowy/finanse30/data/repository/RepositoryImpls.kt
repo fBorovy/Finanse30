@@ -20,8 +20,8 @@ import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.PayeeRuleEntity
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.RefundLinkEntity
-import com.fborowy.finanse30.data.local.SourceDao
-import com.fborowy.finanse30.data.local.SourceEntity
+import com.fborowy.finanse30.data.local.AccountDao
+import com.fborowy.finanse30.data.local.AccountEntity
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransactionEntity
 import com.fborowy.finanse30.data.local.TransactionGroupEntity
@@ -42,8 +42,8 @@ import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.RefundLink
-import com.fborowy.finanse30.domain.model.Source
-import com.fborowy.finanse30.domain.model.SourceEntries
+import com.fborowy.finanse30.domain.model.Account
+import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -51,7 +51,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.model.sortedByPolishName
-import com.fborowy.finanse30.domain.model.transfersKeptOnOtherSources
+import com.fborowy.finanse30.domain.model.transfersKeptOnOtherAccounts
 import com.fborowy.finanse30.domain.money.combinedBalanceEntries
 import com.fborowy.finanse30.domain.money.movementsOf
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
@@ -63,7 +63,7 @@ import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.statement.TableProfile
@@ -74,26 +74,26 @@ import kotlinx.coroutines.flow.map
 
 private const val INSERT_IGNORED = -1L
 
-internal class SourceRepositoryImpl @Inject constructor(
+internal class AccountRepositoryImpl @Inject constructor(
     private val database: FinanseDatabase,
-    private val dao: SourceDao,
+    private val dao: AccountDao,
     private val transactionDao: TransactionDao,
     private val transferDao: TransferDao,
     private val payeeRuleDao: PayeeRuleDao,
     private val balanceEntryDao: BalanceEntryDao,
     private val groupDao: GroupDao,
     private val accountNumberDao: AccountNumberDao,
-) : SourceRepository {
+) : AccountRepository {
 
-    override fun observeSources(): Flow<List<Source>> =
+    override fun observeAccounts(): Flow<List<Account>> =
         dao.observeAll().map { rows ->
-            rows.map { Source(it.id, it.name, it.isInvestment) }.sortedByPolishName { it.name }
+            rows.map { Account(it.id, it.name, it.isInvestment) }.sortedByPolishName { it.name }
         }
 
-    override suspend fun addSource(name: String): Boolean =
-        dao.insert(SourceEntity(name = name)) != INSERT_IGNORED
+    override suspend fun addAccount(name: String): Boolean =
+        dao.insert(AccountEntity(name = name)) != INSERT_IGNORED
 
-    override suspend fun renameSource(id: Long, name: String) {
+    override suspend fun renameAccount(id: Long, name: String) {
         dao.rename(id, name)
     }
 
@@ -101,48 +101,48 @@ internal class SourceRepositoryImpl @Inject constructor(
         dao.setInvestment(id, isInvestment)
     }
 
-    override suspend fun countSourceUses(id: Long): Int = dao.countUses(id)
+    override suspend fun countAccountUses(id: Long): Int = dao.countUses(id)
 
-    override suspend fun deleteSource(id: Long, replacementId: Long?) {
+    override suspend fun deleteAccount(id: Long, replacementId: Long?) {
         database.withTransaction {
             if (replacementId != null) {
                 combineBalanceHistories(keptId = replacementId, removedId = id)
                 // Money moved between the two stays within one account now. Transfers that changed
                 // its amount or currency stay, going to the same account, as they change its balance.
                 transferDao.deleteUnchangedBetween(id, replacementId)
-                transactionDao.moveSource(id, replacementId)
-                transferDao.moveSource(id, replacementId)
-                payeeRuleDao.moveSource(id, replacementId)
-                // Merged sources are one account now, so it has both one's numbers.
-                accountNumberDao.moveSource(id, replacementId)
+                transactionDao.moveAccount(id, replacementId)
+                transferDao.moveAccount(id, replacementId)
+                payeeRuleDao.moveAccount(id, replacementId)
+                // Merged accounts are one account now, so it has both one's numbers.
+                accountNumberDao.moveAccount(id, replacementId)
             }
             dao.deleteById(id)
         }
     }
 
-    override suspend fun getSourceEntries(id: Long): SourceEntries {
-        // Transfers from the source to itself go with it, so they need no category.
-        val transfers = transferDao.getBySources(listOf(id)).filter { it.fromSourceId != it.toSourceId }
-        return SourceEntries(
-            transactionCount = transactionDao.countBySource(id),
-            transfersInCount = transfers.count { it.toSourceId == id },
-            transfersOutCount = transfers.count { it.fromSourceId == id },
+    override suspend fun getAccountEntries(id: Long): AccountEntries {
+        // Transfers from the account to itself go with it, so they need no category.
+        val transfers = transferDao.getByAccounts(listOf(id)).filter { it.fromAccountId != it.toAccountId }
+        return AccountEntries(
+            transactionCount = transactionDao.countByAccount(id),
+            transfersInCount = transfers.count { it.toAccountId == id },
+            transfersOutCount = transfers.count { it.fromAccountId == id },
         )
     }
 
-    override suspend fun deleteSourceWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) {
+    override suspend fun deleteAccountWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) {
         database.withTransaction {
-            val source = dao.getById(id) ?: return@withTransaction
-            val kept = transfersKeptOnOtherSources(
-                sourceId = id,
-                sourceName = source.name,
-                transfers = transferDao.getBySources(listOf(id)).map(TransferRow::toDomain),
+            val account = dao.getById(id) ?: return@withTransaction
+            val kept = transfersKeptOnOtherAccounts(
+                accountId = id,
+                accountName = account.name,
+                transfers = transferDao.getByAccounts(listOf(id)).map(TransferRow::toDomain),
                 expenseCategoryId = expenseCategoryId,
                 incomeCategoryId = incomeCategoryId,
             )
-            val groupIds = transactionDao.findGroupIdsOfSource(id)
-            transferDao.deleteBySource(id)
-            transactionDao.deleteBySource(id)
+            val groupIds = transactionDao.findGroupIdsOfAccount(id)
+            transferDao.deleteByAccount(id)
+            transactionDao.deleteByAccount(id)
             transactionDao.insertAll(kept.map { it.input.toEntity(it.importKey) })
             if (groupIds.isNotEmpty()) groupDao.deleteEmpty(groupIds)
             // Its balance entries and payee rules go with it, through their foreign keys.
@@ -151,26 +151,26 @@ internal class SourceRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Replaces both sources' balance entries with entries for [keptId] that add up both balances,
+     * Replaces both accounts' balance entries with entries for [keptId] that add up both balances,
      * because [removedId]'s money moves there with its entries. Must run before they move.
      */
     private suspend fun combineBalanceHistories(keptId: Long, removedId: Long) {
         val ids = listOf(keptId, removedId)
         val movements = movementsOf(
-            transactionDao.getBySources(ids).map(TransactionRow::toDomain),
-            transferDao.getBySources(ids).map(TransferRow::toDomain),
+            transactionDao.getByAccounts(ids).map(TransactionRow::toDomain),
+            transferDao.getByAccounts(ids).map(TransferRow::toDomain),
         )
         val combined = combinedBalanceEntries(
-            keptSourceId = keptId,
-            removedSourceId = removedId,
-            entries = balanceEntryDao.getBySources(ids).map(BalanceEntryEntity::toDomain),
+            keptAccountId = keptId,
+            removedAccountId = removedId,
+            entries = balanceEntryDao.getByAccounts(ids).map(BalanceEntryEntity::toDomain),
             movements = movements,
         )
-        balanceEntryDao.deleteBySources(ids)
+        balanceEntryDao.deleteByAccounts(ids)
         balanceEntryDao.insertAll(
             combined.map {
                 BalanceEntryEntity(
-                    sourceId = it.sourceId,
+                    accountId = it.accountId,
                     epochDay = it.date.toEpochDay(),
                     amountMinor = it.amountMinor,
                     currencyCode = it.currencyCode,
@@ -234,10 +234,10 @@ internal class AccountNumberRepositoryImpl @Inject constructor(
 ) : AccountNumberRepository {
 
     override fun observeAccountNumbers(): Flow<List<AccountNumber>> =
-        dao.observeAll().map { rows -> rows.map { AccountNumber(it.number, it.sourceId) } }
+        dao.observeAll().map { rows -> rows.map { AccountNumber(it.number, it.accountId) } }
 
-    override suspend fun addAccountNumber(sourceId: Long, number: String): Boolean =
-        dao.insert(AccountNumberEntity(number, sourceId)) != INSERT_IGNORED
+    override suspend fun addAccountNumber(accountId: Long, number: String): Boolean =
+        dao.insert(AccountNumberEntity(number, accountId)) != INSERT_IGNORED
 
     override suspend fun deleteAccountNumber(number: String) {
         dao.delete(number)
@@ -362,7 +362,7 @@ private fun TransactionInput.toEntity(importKey: String? = null) = TransactionEn
     amountMinor = amountMinor,
     currencyCode = currencyCode,
     epochDay = date.toEpochDay(),
-    sourceId = sourceId,
+    accountId = accountId,
     categoryId = categoryId,
     groupId = groupId,
     importKey = importKey,
@@ -374,7 +374,7 @@ private fun TransactionInput.toUpdate(id: Long) = TransactionUpdate(
     amountMinor = amountMinor,
     currencyCode = currencyCode,
     epochDay = date.toEpochDay(),
-    sourceId = sourceId,
+    accountId = accountId,
     categoryId = categoryId,
     groupId = groupId,
 )
@@ -386,8 +386,8 @@ private fun TransactionRow.toDomain() = Transaction(
     amountMinor = amountMinor,
     currencyCode = currencyCode,
     date = LocalDate.ofEpochDay(epochDay),
-    sourceId = sourceId,
-    sourceName = sourceName,
+    accountId = accountId,
+    accountName = accountName,
     categoryId = categoryId,
     categoryName = categoryName,
     groupId = groupId,
@@ -424,10 +424,10 @@ internal class TransferRepositoryImpl @Inject constructor(
 private fun TransferInput.toEntity(fromImportKey: String? = null, toImportKey: String? = null) = TransferEntity(
     title = title,
     epochDay = date.toEpochDay(),
-    fromSourceId = fromSourceId,
+    fromAccountId = fromAccountId,
     sentAmountMinor = sentAmountMinor,
     sentCurrencyCode = sentCurrencyCode,
-    toSourceId = toSourceId,
+    toAccountId = toAccountId,
     receivedAmountMinor = receivedAmountMinor,
     receivedCurrencyCode = receivedCurrencyCode,
     fromImportKey = fromImportKey,
@@ -438,10 +438,10 @@ private fun TransferInput.toUpdate(id: Long) = TransferUpdate(
     id = id,
     title = title,
     epochDay = date.toEpochDay(),
-    fromSourceId = fromSourceId,
+    fromAccountId = fromAccountId,
     sentAmountMinor = sentAmountMinor,
     sentCurrencyCode = sentCurrencyCode,
-    toSourceId = toSourceId,
+    toAccountId = toAccountId,
     receivedAmountMinor = receivedAmountMinor,
     receivedCurrencyCode = receivedCurrencyCode,
 )
@@ -450,12 +450,12 @@ private fun TransferRow.toDomain() = Transfer(
     id = id,
     title = title,
     date = LocalDate.ofEpochDay(epochDay),
-    fromSourceId = fromSourceId,
-    fromSourceName = fromSourceName,
+    fromAccountId = fromAccountId,
+    fromAccountName = fromAccountName,
     sentAmountMinor = sentAmountMinor,
     sentCurrencyCode = sentCurrencyCode,
-    toSourceId = toSourceId,
-    toSourceName = toSourceName,
+    toAccountId = toAccountId,
+    toAccountName = toAccountName,
     receivedAmountMinor = receivedAmountMinor,
     receivedCurrencyCode = receivedCurrencyCode,
     fromImportKey = fromImportKey,
@@ -478,13 +478,13 @@ internal class BalanceRepositoryImpl @Inject constructor(
     override suspend fun saveBalanceEntry(id: Long?, input: BalanceEntryInput) {
         val entity = BalanceEntryEntity(
             id = id ?: 0,
-            sourceId = input.sourceId,
+            accountId = input.accountId,
             epochDay = input.date.toEpochDay(),
             amountMinor = input.amountMinor,
             currencyCode = input.currencyCode,
         )
         database.withTransaction {
-            dao.deleteOthersOnDay(entity.sourceId, entity.currencyCode, entity.epochDay, exceptId = entity.id)
+            dao.deleteOthersOnDay(entity.accountId, entity.currencyCode, entity.epochDay, exceptId = entity.id)
             if (id == null) dao.insert(entity) else dao.update(entity)
         }
     }
@@ -496,7 +496,7 @@ internal class BalanceRepositoryImpl @Inject constructor(
 
 private fun BalanceEntryEntity.toDomain() = BalanceEntry(
     id = id,
-    sourceId = sourceId,
+    accountId = accountId,
     date = LocalDate.ofEpochDay(epochDay),
     amountMinor = amountMinor,
     currencyCode = currencyCode,
@@ -518,7 +518,7 @@ internal class ImportRepositoryImpl @Inject constructor(
 
     override suspend fun getPayeeRules(): List<PayeeRule> = payeeRuleDao.getAll().map { rule ->
         val target = rule.categoryId?.let { PayeeRuleTarget.Category(it) }
-            ?: PayeeRuleTarget.OwnSource(checkNotNull(rule.transferSourceId) { "Rule ${rule.id} has no target" })
+            ?: PayeeRuleTarget.OwnAccount(checkNotNull(rule.transferAccountId) { "Rule ${rule.id} has no target" })
         PayeeRule(rule.id, rule.keyword, target, rule.title)
     }
 
@@ -536,7 +536,7 @@ internal class ImportRepositoryImpl @Inject constructor(
                         // Upper case, because SQLite's NOCASE doesn't fold Polish letters.
                         keyword = keyword.trim().uppercase(),
                         categoryId = (target as? PayeeRuleTarget.Category)?.categoryId,
-                        transferSourceId = (target as? PayeeRuleTarget.OwnSource)?.sourceId,
+                        transferAccountId = (target as? PayeeRuleTarget.OwnAccount)?.accountId,
                         title = title?.trim()?.takeIf { it.isNotEmpty() },
                     ),
                 )
@@ -544,10 +544,10 @@ internal class ImportRepositoryImpl @Inject constructor(
             batch.balances.forEach {
                 val epochDay = it.date.toEpochDay()
                 // The bank's balance wins over one typed in for the same day.
-                balanceEntryDao.deleteOthersOnDay(it.sourceId, it.currencyCode, epochDay, exceptId = 0)
+                balanceEntryDao.deleteOthersOnDay(it.accountId, it.currencyCode, epochDay, exceptId = 0)
                 balanceEntryDao.insert(
                     BalanceEntryEntity(
-                        sourceId = it.sourceId,
+                        accountId = it.accountId,
                         epochDay = epochDay,
                         amountMinor = it.amountMinor,
                         currencyCode = it.currencyCode,

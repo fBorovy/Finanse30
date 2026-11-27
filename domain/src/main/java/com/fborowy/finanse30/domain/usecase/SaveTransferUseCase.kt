@@ -1,6 +1,6 @@
 package com.fborowy.finanse30.domain.usecase
 
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.money.parseAmount
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -11,9 +11,9 @@ enum class SaveTransferResult {
     SAVED,
     INVALID_AMOUNT,
     MISSING_CURRENCY,
-    MISSING_FROM_SOURCE,
-    MISSING_TO_SOURCE,
-    SAME_SOURCE,
+    MISSING_FROM_ACCOUNT,
+    MISSING_TO_ACCOUNT,
+    SAME_ACCOUNT,
     INVALID_RECEIVED_AMOUNT,
 }
 
@@ -33,15 +33,15 @@ class SaveTransferUseCase @Inject constructor(
         currencyCode: String?,
         receivedCurrencyCode: String?,
         receivedAmountText: String,
-        from: Source?,
-        to: Source?,
+        from: Account?,
+        to: Account?,
         date: LocalDate,
     ): SaveTransferResult {
         val sentAmountMinor = parseAmount(amountText) ?: return SaveTransferResult.INVALID_AMOUNT
         if (currencyCode == null) return SaveTransferResult.MISSING_CURRENCY
-        if (from == null) return SaveTransferResult.MISSING_FROM_SOURCE
-        if (to == null) return SaveTransferResult.MISSING_TO_SOURCE
-        if (from.id == to.id) return SaveTransferResult.SAME_SOURCE
+        if (from == null) return SaveTransferResult.MISSING_FROM_ACCOUNT
+        if (to == null) return SaveTransferResult.MISSING_TO_ACCOUNT
+        if (from.id == to.id) return SaveTransferResult.SAME_ACCOUNT
 
         val receivedCurrency = receivedCurrencyCode ?: currencyCode
         val receivedAmountMinor = if (receivedCurrency == currencyCode) {
@@ -53,10 +53,10 @@ class SaveTransferUseCase @Inject constructor(
         val input = TransferInput(
             title = title.trim().ifEmpty { null },
             date = date,
-            fromSourceId = from.id,
+            fromAccountId = from.id,
             sentAmountMinor = sentAmountMinor,
             sentCurrencyCode = currencyCode,
-            toSourceId = to.id,
+            toAccountId = to.id,
             receivedAmountMinor = receivedAmountMinor,
             receivedCurrencyCode = receivedCurrency,
         )

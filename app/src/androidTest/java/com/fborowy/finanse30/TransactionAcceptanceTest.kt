@@ -79,8 +79,8 @@ class TransactionAcceptanceTest {
         addInDialog(category)
         waitUntilExists(hasText(category))
 
-        composeRule.onNodeWithText(string(R.string.field_source)).performScrollTo().performClick()
-        composeRule.onNodeWithText(string(R.string.source_new)).performClick()
+        composeRule.onNodeWithText(string(R.string.field_account)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.account_new)).performClick()
         addInDialog(account)
         waitUntilExists(hasText(account))
         tapSave()
@@ -321,7 +321,7 @@ class TransactionAcceptanceTest {
     fun anAccountDeletedWithItsEntriesLeavesItsTransferOnCashAsAnExpense() {
         val account = named("Konto")
         val title = named("Zasilenie")
-        addSource(account)
+        addAccount(account)
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_title_optional, title)
@@ -356,7 +356,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
 
         // The account's screen closes, and the money that left cash stays there as an expense.
-        waitUntilExists(hasText(string(R.string.sources_new)))
+        waitUntilExists(hasText(string(R.string.accounts_new)))
         composeRule.onNodeWithText(account).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
         waitUntilExists(hasText(title) and hasText(string(R.string.amount_expense, "40,00", "zł")))
@@ -367,7 +367,7 @@ class TransactionAcceptanceTest {
     fun aTransferAndABalanceCorrectionAreSelectedAndDeletedTogetherButCantBeGrouped() {
         val account = named("Konto")
         val title = named("Zasilenie")
-        addSource(account)
+        addAccount(account)
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_title_optional, title)
@@ -415,7 +415,7 @@ class TransactionAcceptanceTest {
     fun aTransferAppearsInTheListWithoutChangingTotalsAndCanBeEditedAndDeleted() {
         val broker = named("XTB")
         val title = named("Wpłata na XTB")
-        addSource(broker)
+        addAccount(broker)
         val totalsBefore = totalsText()
         assertTrue(totalsBefore.contains(string(R.string.totals_expenses)))
 
@@ -447,7 +447,7 @@ class TransactionAcceptanceTest {
     fun aBalanceEnteredOnAnAccountShowsOnItsScreenAndOnTheKontaTab() {
         val account = named("Konto")
         val balance = string(R.string.amount_plain, "500,00", "zł")
-        addSource(account)
+        addAccount(account)
         val totalsBefore = totalsText()
 
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
@@ -480,7 +480,7 @@ class TransactionAcceptanceTest {
     fun aTransferToAnInvestmentAccountShowsAsPaidInAndItsValueGivesTheGain() {
         val broker = named("XTB")
         val title = named("Wpłata na XTB")
-        addSource(broker)
+        addAccount(broker)
 
         composeRule.onNodeWithText(string(R.string.investments_title)).performClick()
         waitUntilExists(hasText(string(R.string.investments_choose_accounts)))
@@ -533,7 +533,7 @@ class TransactionAcceptanceTest {
     fun anAccountWithoutABalanceCountsItsBalanceFromZero() {
         val account = named("ING inwestycje")
         val title = named("Wpłata")
-        addSource(account)
+        addAccount(account)
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_title_optional, title)
@@ -592,19 +592,19 @@ class TransactionAcceptanceTest {
         val account = named("Konto testowe")
         val onAccount = named("Książka")
         val inCash = named("Bilet")
-        addSource(account)
+        addAccount(account)
         openNewTransactionForm()
         enterText(R.string.field_title, onAccount)
         enterText(R.string.field_amount, "12")
         chooseCategory(GROCERY)
-        composeRule.onNodeWithText(string(R.string.field_source)).performScrollTo().performClick()
+        composeRule.onNodeWithText(string(R.string.field_account)).performScrollTo().performClick()
         composeRule.onNodeWithText(account).performScrollTo().performClick()
         tapSave()
         waitUntilExists(hasText(onAccount))
         addExpense(inCash, "34")
         waitUntilExists(hasText(inCash))
 
-        tapChip(string(R.string.filter_all_sources))
+        tapChip(string(R.string.filter_all_accounts))
         composeRule.onNodeWithText(account).performScrollTo().performClick()
         waitUntilExists(hasText(onAccount))
         composeRule.onNodeWithText(inCash).assertDoesNotExist()
@@ -614,7 +614,7 @@ class TransactionAcceptanceTest {
 
         // Back to every account.
         tapChip(account)
-        composeRule.onNodeWithText(string(R.string.filter_all_sources)).performClick()
+        composeRule.onNodeWithText(string(R.string.filter_all_accounts)).performClick()
         waitUntilExists(hasText(inCash))
         deleteTransaction(onAccount)
         deleteTransaction(inCash)
@@ -696,9 +696,9 @@ class TransactionAcceptanceTest {
     /** The chip, not the totals line with the same label. */
     private fun tapKindChip(@StringRes label: Int) = tapChip(string(label))
 
-    private fun addSource(name: String) {
+    private fun addAccount(name: String) {
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
+        composeRule.onNodeWithText(string(R.string.accounts_new)).performTextInput(name)
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
         // An open keyboard shrinks the list, and a row below it isn't drawn, so it can't be found.
         Espresso.closeSoftKeyboard()
@@ -737,7 +737,7 @@ class TransactionAcceptanceTest {
 
     private fun openNewTransactionForm() {
         composeRule.onNodeWithContentDescription(string(R.string.add_transaction_title)).performClick()
-        // The source is preselected once the sources and categories have loaded.
+        // The account is preselected once the accounts and categories have loaded.
         waitUntilExists(hasText(CASH))
     }
 

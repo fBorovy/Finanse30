@@ -8,7 +8,7 @@ import androidx.room.PrimaryKey
 import com.fborowy.finanse30.domain.model.TransactionType
 
 @Entity(tableName = "sources", indices = [Index(value = ["name"], unique = true)])
-internal data class SourceEntity(
+internal data class AccountEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
     /** True for broker accounts, whose transfers in and out count as contributions. */
@@ -28,12 +28,12 @@ internal data class TransactionGroupEntity(
     @ColumnInfo(collate = ColumnInfo.NOCASE) val name: String,
 )
 
-/** A bank account number of a source. A number belongs to one source and goes with it. */
+/** A bank account number of an account. A number belongs to one account and goes with it. */
 @Entity(
     tableName = "account_numbers",
     foreignKeys = [
         ForeignKey(
-            entity = SourceEntity::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["sourceId"],
             onDelete = ForeignKey.CASCADE,
@@ -43,7 +43,7 @@ internal data class TransactionGroupEntity(
 )
 internal data class AccountNumberEntity(
     @PrimaryKey val number: String,
-    val sourceId: Long,
+    @ColumnInfo(name = "sourceId") val accountId: Long,
 )
 
 @Entity(tableName = "owner_names", indices = [Index(value = ["name"], unique = true)])
@@ -67,7 +67,7 @@ internal data class CurrencyEntity(
             onDelete = ForeignKey.RESTRICT,
         ),
         ForeignKey(
-            entity = SourceEntity::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["sourceId"],
             onDelete = ForeignKey.RESTRICT,
@@ -101,14 +101,14 @@ internal data class TransactionEntity(
     val amountMinor: Long,
     val currencyCode: String,
     val epochDay: Long,
-    val sourceId: Long,
+    @ColumnInfo(name = "sourceId") val accountId: Long,
     val categoryId: Long,
     val groupId: Long?,
     // Set on transactions that came from a bank statement, to recognise them on the next import.
     val importKey: String? = null,
 )
 
-/** A transaction joined with its source, category and group. */
+/** A transaction joined with its account, category and group. */
 internal data class TransactionRow(
     val id: Long,
     val title: String,
@@ -116,8 +116,8 @@ internal data class TransactionRow(
     val currencyCode: String,
     val epochDay: Long,
     val type: TransactionType,
-    val sourceId: Long,
-    val sourceName: String,
+    @ColumnInfo(name = "sourceId") val accountId: Long,
+    @ColumnInfo(name = "sourceName") val accountName: String,
     val categoryId: Long,
     val categoryName: String,
     val groupId: Long?,
@@ -155,14 +155,14 @@ internal data class RefundLinkEntity(
 )
 
 /**
- * A source's balance in one currency at the end of a day, as the user entered it. There is at
- * most one per source, currency and day. Deleting the source deletes its entries.
+ * An account's balance in one currency at the end of a day, as the user entered it. There is at
+ * most one per account, currency and day. Deleting the account deletes its entries.
  */
 @Entity(
     tableName = "balance_entries",
     foreignKeys = [
         ForeignKey(
-            entity = SourceEntity::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["sourceId"],
             onDelete = ForeignKey.CASCADE,
@@ -181,25 +181,25 @@ internal data class RefundLinkEntity(
 )
 internal data class BalanceEntryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val sourceId: Long,
+    @ColumnInfo(name = "sourceId") val accountId: Long,
     val epochDay: Long,
     /** Negative for a debt, such as a credit card. */
     val amountMinor: Long,
     val currencyCode: String,
 )
 
-/** Money moved between two of the user's sources. Both sources and currencies must exist. */
+/** Money moved between two of the user's accounts. Both accounts and currencies must exist. */
 @Entity(
     tableName = "transfers",
     foreignKeys = [
         ForeignKey(
-            entity = SourceEntity::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["fromSourceId"],
             onDelete = ForeignKey.RESTRICT,
         ),
         ForeignKey(
-            entity = SourceEntity::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["toSourceId"],
             onDelete = ForeignKey.RESTRICT,
@@ -231,10 +231,10 @@ internal data class TransferEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String?,
     val epochDay: Long,
-    val fromSourceId: Long,
+    @ColumnInfo(name = "fromSourceId") val fromAccountId: Long,
     val sentAmountMinor: Long,
     val sentCurrencyCode: String,
-    val toSourceId: Long,
+    @ColumnInfo(name = "toSourceId") val toAccountId: Long,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
     // Each account's statement lists a transfer under its own key.
@@ -242,17 +242,17 @@ internal data class TransferEntity(
     val toImportKey: String? = null,
 )
 
-/** A transfer joined with the names of its two sources. */
+/** A transfer joined with the names of its two accounts. */
 internal data class TransferRow(
     val id: Long,
     val title: String?,
     val epochDay: Long,
-    val fromSourceId: Long,
-    val fromSourceName: String,
+    @ColumnInfo(name = "fromSourceId") val fromAccountId: Long,
+    @ColumnInfo(name = "fromSourceName") val fromAccountName: String,
     val sentAmountMinor: Long,
     val sentCurrencyCode: String,
-    val toSourceId: Long,
-    val toSourceName: String,
+    @ColumnInfo(name = "toSourceId") val toAccountId: Long,
+    @ColumnInfo(name = "toSourceName") val toAccountName: String,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
     val fromImportKey: String?,
@@ -261,7 +261,7 @@ internal data class TransferRow(
 
 /**
  * Remembers what an import does with a payee: put it in a category, or make it a transfer to one
- * of the user's own sources. Exactly one of [categoryId] and [transferSourceId] is set.
+ * of the user's own accounts. Exactly one of [categoryId] and [transferAccountId] is set.
  */
 @Entity(
     tableName = "payee_rules",
@@ -273,7 +273,7 @@ internal data class TransferRow(
             onDelete = ForeignKey.CASCADE,
         ),
         ForeignKey(
-            entity = SourceEntity::class,
+            entity = AccountEntity::class,
             parentColumns = ["id"],
             childColumns = ["transferSourceId"],
             onDelete = ForeignKey.CASCADE,
@@ -289,7 +289,7 @@ internal data class PayeeRuleEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     @ColumnInfo(collate = ColumnInfo.NOCASE) val keyword: String,
     val categoryId: Long?,
-    val transferSourceId: Long?,
+    @ColumnInfo(name = "transferSourceId") val transferAccountId: Long?,
     /** The title given to entries the rule fills in; null keeps the bank's text. */
     val title: String? = null,
 )
@@ -301,7 +301,7 @@ internal data class TransactionUpdate(
     val amountMinor: Long,
     val currencyCode: String,
     val epochDay: Long,
-    val sourceId: Long,
+    @ColumnInfo(name = "sourceId") val accountId: Long,
     val categoryId: Long,
     val groupId: Long?,
 )
@@ -311,10 +311,10 @@ internal data class TransferUpdate(
     val id: Long,
     val title: String?,
     val epochDay: Long,
-    val fromSourceId: Long,
+    @ColumnInfo(name = "fromSourceId") val fromAccountId: Long,
     val sentAmountMinor: Long,
     val sentCurrencyCode: String,
-    val toSourceId: Long,
+    @ColumnInfo(name = "toSourceId") val toAccountId: Long,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
 )

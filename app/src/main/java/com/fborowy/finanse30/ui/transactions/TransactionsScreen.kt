@@ -65,7 +65,7 @@ import com.fborowy.finanse30.domain.list.EntryKind
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.shows
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
@@ -77,7 +77,7 @@ import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.NewGroupDialog
-import com.fborowy.finanse30.ui.components.SourceFilterChip
+import com.fborowy.finanse30.ui.components.AccountFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
@@ -237,7 +237,7 @@ fun TransactionsScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SourceFilterChip(sources = state.sources, selectedId = state.sourceId, onChoose = viewModel::chooseSource)
+                    AccountFilterChip(accounts = state.accounts, selectedId = state.accountId, onChoose = viewModel::chooseAccount)
                     CategoryFilterChip(
                         expenseCategories = state.expenseCategories,
                         incomeCategories = state.incomeCategories,
@@ -265,7 +265,7 @@ fun TransactionsScreen(
                 ) {
                     Text(
                         stringResource(
-                            if (state.kinds.isEmpty() && state.sourceId == null && state.categoryIds.isEmpty()) {
+                            if (state.kinds.isEmpty() && state.accountId == null && state.categoryIds.isEmpty()) {
                                 R.string.transactions_empty
                             } else {
                                 R.string.transactions_empty_filtered
@@ -294,7 +294,7 @@ fun TransactionsScreen(
                                     row = row,
                                     isSelecting = selection.isActive,
                                     isSelected = entry.id in selection.balanceEntryIds,
-                                    onOpen = { onOpenAccount(entry.sourceId) },
+                                    onOpen = { onOpenAccount(entry.accountId) },
                                     onToggle = { viewModel.toggleBalanceEntrySelection(entry.id) },
                                 )
                             }
@@ -578,7 +578,7 @@ private fun SelectableTransactionRow(
                 stringResource(
                     R.string.transaction_details,
                     transaction.categoryName,
-                    transaction.sourceName,
+                    transaction.accountName,
                     transaction.date.toDisplayText(),
                 ),
             )
@@ -625,7 +625,7 @@ private fun selectionBox(isSelecting: Boolean, isSelected: Boolean): (@Composabl
         null
     }
 
-/** A transfer between two sources. It can be selected for deleting, but not grouped. */
+/** A transfer between two accounts. It can be selected for deleting, but not grouped. */
 @Composable
 private fun TransferRow(
     transfer: Transfer,
@@ -634,7 +634,7 @@ private fun TransferRow(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
 ) {
-    val route = stringResource(R.string.transfer_route, transfer.fromSourceName, transfer.toSourceName)
+    val route = stringResource(R.string.transfer_route, transfer.fromAccountName, transfer.toAccountName)
     val date = transfer.date.toDisplayText()
     val color = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -705,7 +705,7 @@ private fun CorrectionRow(
             )
         },
         supportingContent = {
-            Text(stringResource(R.string.correction_details, row.sourceName, entry.date.toDisplayText()))
+            Text(stringResource(R.string.correction_details, row.accountName, entry.date.toDisplayText()))
         },
         trailingContent = {
             Text(

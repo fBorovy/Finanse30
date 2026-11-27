@@ -9,14 +9,14 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-internal interface SourceDao {
+internal interface AccountDao {
     /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
     @Query("SELECT * FROM sources")
-    fun observeAll(): Flow<List<SourceEntity>>
+    fun observeAll(): Flow<List<AccountEntity>>
 
     /** Returns -1 if the name already exists. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(source: SourceEntity): Long
+    suspend fun insert(account: AccountEntity): Long
 
     @Query("UPDATE sources SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
@@ -33,7 +33,7 @@ internal interface SourceDao {
     suspend fun countUses(id: Long): Int
 
     @Query("SELECT * FROM sources WHERE id = :id")
-    suspend fun getById(id: Long): SourceEntity?
+    suspend fun getById(id: Long): AccountEntity?
 
     @Query("DELETE FROM sources WHERE id = :id")
     suspend fun deleteById(id: Long)
@@ -87,7 +87,7 @@ internal interface AccountNumberDao {
     @Query("SELECT * FROM account_numbers ORDER BY number")
     fun observeAll(): Flow<List<AccountNumberEntity>>
 
-    /** Returns -1 if a source already has the number. */
+    /** Returns -1 if an account already has the number. */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(number: AccountNumberEntity): Long
 
@@ -95,7 +95,7 @@ internal interface AccountNumberDao {
     suspend fun delete(number: String)
 
     @Query("UPDATE account_numbers SET sourceId = :toId WHERE sourceId = :fromId")
-    suspend fun moveSource(fromId: Long, toId: Long)
+    suspend fun moveAccount(fromId: Long, toId: Long)
 }
 
 @Dao
@@ -222,22 +222,22 @@ internal interface TransactionDao {
         INNER JOIN sources s ON s.id = t.sourceId
         INNER JOIN categories c ON c.id = t.categoryId
         LEFT JOIN transaction_groups g ON g.id = t.groupId
-        WHERE t.sourceId IN (:sourceIds)
+        WHERE t.sourceId IN (:accountIds)
         """,
     )
-    suspend fun getBySources(sourceIds: List<Long>): List<TransactionRow>
+    suspend fun getByAccounts(accountIds: List<Long>): List<TransactionRow>
 
     @Query("UPDATE transactions SET sourceId = :toId WHERE sourceId = :fromId")
-    suspend fun moveSource(fromId: Long, toId: Long)
+    suspend fun moveAccount(fromId: Long, toId: Long)
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE sourceId = :sourceId")
-    suspend fun countBySource(sourceId: Long): Int
+    @Query("SELECT COUNT(*) FROM transactions WHERE sourceId = :accountId")
+    suspend fun countByAccount(accountId: Long): Int
 
-    @Query("SELECT DISTINCT groupId FROM transactions WHERE sourceId = :sourceId AND groupId IS NOT NULL")
-    suspend fun findGroupIdsOfSource(sourceId: Long): List<Long>
+    @Query("SELECT DISTINCT groupId FROM transactions WHERE sourceId = :accountId AND groupId IS NOT NULL")
+    suspend fun findGroupIdsOfAccount(accountId: Long): List<Long>
 
-    @Query("DELETE FROM transactions WHERE sourceId = :sourceId")
-    suspend fun deleteBySource(sourceId: Long)
+    @Query("DELETE FROM transactions WHERE sourceId = :accountId")
+    suspend fun deleteByAccount(accountId: Long)
 
     @Query("UPDATE transactions SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun moveCategory(fromId: Long, toId: Long)
@@ -286,10 +286,10 @@ internal interface TransferDao {
         FROM transfers t
         INNER JOIN sources f ON f.id = t.fromSourceId
         INNER JOIN sources d ON d.id = t.toSourceId
-        WHERE t.fromSourceId IN (:sourceIds) OR t.toSourceId IN (:sourceIds)
+        WHERE t.fromSourceId IN (:accountIds) OR t.toSourceId IN (:accountIds)
         """,
     )
-    suspend fun getBySources(sourceIds: List<Long>): List<TransferRow>
+    suspend fun getByAccounts(accountIds: List<Long>): List<TransferRow>
 
     @Query(
         """
@@ -338,7 +338,7 @@ internal interface TransferDao {
     )
     suspend fun setImportKeys(id: Long, fromKey: String?, toKey: String?)
 
-    /** A transfer between the two sources ends up going from [toId] to itself. */
+    /** A transfer between the two accounts ends up going from [toId] to itself. */
     @Query(
         """
         UPDATE transfers
@@ -347,12 +347,12 @@ internal interface TransferDao {
         WHERE fromSourceId = :fromId OR toSourceId = :fromId
         """,
     )
-    suspend fun moveSource(fromId: Long, toId: Long)
+    suspend fun moveAccount(fromId: Long, toId: Long)
 
-    @Query("DELETE FROM transfers WHERE fromSourceId = :sourceId OR toSourceId = :sourceId")
-    suspend fun deleteBySource(sourceId: Long)
+    @Query("DELETE FROM transfers WHERE fromSourceId = :accountId OR toSourceId = :accountId")
+    suspend fun deleteByAccount(accountId: Long)
 
-    /** Transfers either way between the two sources that arrive as they were sent, in amount and currency. */
+    /** Transfers either way between the two accounts that arrive as they were sent, in amount and currency. */
     @Query(
         """
         DELETE FROM transfers
@@ -373,7 +373,7 @@ internal interface PayeeRuleDao {
     suspend fun upsert(rule: PayeeRuleEntity)
 
     @Query("UPDATE payee_rules SET transferSourceId = :toId WHERE transferSourceId = :fromId")
-    suspend fun moveSource(fromId: Long, toId: Long)
+    suspend fun moveAccount(fromId: Long, toId: Long)
 
     @Query("UPDATE payee_rules SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun moveCategory(fromId: Long, toId: Long)
@@ -415,10 +415,10 @@ internal interface BalanceEntryDao {
     @Query(
         """
         DELETE FROM balance_entries
-        WHERE sourceId = :sourceId AND currencyCode = :currencyCode AND epochDay = :epochDay AND id != :exceptId
+        WHERE sourceId = :accountId AND currencyCode = :currencyCode AND epochDay = :epochDay AND id != :exceptId
         """,
     )
-    suspend fun deleteOthersOnDay(sourceId: Long, currencyCode: String, epochDay: Long, exceptId: Long)
+    suspend fun deleteOthersOnDay(accountId: Long, currencyCode: String, epochDay: Long, exceptId: Long)
 
     @Insert
     suspend fun insert(entry: BalanceEntryEntity)
@@ -432,11 +432,11 @@ internal interface BalanceEntryDao {
     @Query("DELETE FROM balance_entries WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    @Query("SELECT * FROM balance_entries WHERE sourceId IN (:sourceIds)")
-    suspend fun getBySources(sourceIds: List<Long>): List<BalanceEntryEntity>
+    @Query("SELECT * FROM balance_entries WHERE sourceId IN (:accountIds)")
+    suspend fun getByAccounts(accountIds: List<Long>): List<BalanceEntryEntity>
 
-    @Query("DELETE FROM balance_entries WHERE sourceId IN (:sourceIds)")
-    suspend fun deleteBySources(sourceIds: List<Long>)
+    @Query("DELETE FROM balance_entries WHERE sourceId IN (:accountIds)")
+    suspend fun deleteByAccounts(accountIds: List<Long>)
 
     @Insert
     suspend fun insertAll(entries: List<BalanceEntryEntity>)

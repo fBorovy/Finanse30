@@ -3,7 +3,7 @@ package com.fborowy.finanse30.domain.usecase
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.RefundLink
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
@@ -46,7 +46,7 @@ class SaveTransactionRefundsTest {
         }
     }
 
-    private val source = Source(id = 1, name = "Gotówka", isInvestment = false)
+    private val account = Account(id = 1, name = "Gotówka", isInvestment = false)
     private val salary = Category(id = 2, name = "Wynagrodzenie", type = TransactionType.INCOME)
     private val shopping = Category(id = 3, name = "Prezenty", type = TransactionType.EXPENSE)
     private val date = LocalDate.of(2026, 12, 2)
@@ -61,7 +61,7 @@ class SaveTransactionRefundsTest {
     private val save = SaveTransactionUseCase(transactions, refunds)
 
     private suspend fun saveIncome(id: Long?, amount: String, vararg paybacks: RefundInput, currency: String = "PLN") =
-        save(id, "Od mamy", amount, currency, source, salary, date, null, paybacks.toList())
+        save(id, "Od mamy", amount, currency, account, salary, date, null, paybacks.toList())
 
     @Test
     fun `a new income is saved with its paybacks`() = runBlocking {
@@ -109,17 +109,17 @@ class SaveTransactionRefundsTest {
 
         assertEquals(
             SaveTransactionResult.AMOUNT_BELOW_PAID_BACK,
-            save(present.id, "Prezent", "100", "PLN", source, shopping, date, null),
+            save(present.id, "Prezent", "100", "PLN", account, shopping, date, null),
         )
         assertEquals(
             SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED,
-            save(present.id, "Prezent", "200", "EUR", source, shopping, date, null),
+            save(present.id, "Prezent", "200", "EUR", account, shopping, date, null),
         )
         assertEquals(
             SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED,
-            save(present.id, "Prezent", "200", "PLN", source, salary, date, null),
+            save(present.id, "Prezent", "200", "PLN", account, salary, date, null),
         )
-        assertEquals(SaveTransactionResult.SAVED, save(present.id, "Prezent", "150", "PLN", source, shopping, date, null))
+        assertEquals(SaveTransactionResult.SAVED, save(present.id, "Prezent", "150", "PLN", account, shopping, date, null))
         assertEquals(listOf(RefundLink(7, present.id, 15000)), refunds.links)
     }
 
@@ -128,7 +128,7 @@ class SaveTransactionRefundsTest {
         refunds.links += RefundLink(incomeId = 7, expenseId = present.id, amountMinor = 15000)
         transactions.stored[7] = income(id = 7, amountMinor = 15000)
 
-        save(7, "Zwrot", "150", "PLN", source, shopping, date, null)
+        save(7, "Zwrot", "150", "PLN", account, shopping, date, null)
 
         assertEquals(emptyList<RefundLink>(), refunds.links)
     }
@@ -173,8 +173,8 @@ class SaveTransactionRefundsTest {
         amountMinor = amountMinor,
         currencyCode = "PLN",
         date = LocalDate.of(2026, 11, 20),
-        sourceId = 1,
-        sourceName = "Gotówka",
+        accountId = 1,
+        accountName = "Gotówka",
         categoryId = if (type == TransactionType.EXPENSE) 3 else 2,
         categoryName = "",
         groupId = null,

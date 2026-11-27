@@ -8,50 +8,50 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import java.time.LocalDate
 
-/** Money that came into (positive) or left (negative) a source on a day. */
+/** Money that came into (positive) or left (negative) an account on a day. */
 data class Movement(
-    val sourceId: Long,
+    val accountId: Long,
     val date: LocalDate,
     val amountMinor: Long,
     val currencyCode: String,
 )
 
-/** Incomes, expenses and both sides of transfers as movements of their sources. */
+/** Incomes, expenses and both sides of transfers as movements of their accounts. */
 fun movementsOf(transactions: List<Transaction>, transfers: List<Transfer>): List<Movement> =
     transactions.map {
         val signed = if (it.type == TransactionType.INCOME) it.amountMinor else Math.negateExact(it.amountMinor)
-        Movement(it.sourceId, it.date, signed, it.currencyCode)
+        Movement(it.accountId, it.date, signed, it.currencyCode)
     } + transfers.flatMap {
         listOf(
-            Movement(it.fromSourceId, it.date, Math.negateExact(it.sentAmountMinor), it.sentCurrencyCode),
-            Movement(it.toSourceId, it.date, it.receivedAmountMinor, it.receivedCurrencyCode),
+            Movement(it.fromAccountId, it.date, Math.negateExact(it.sentAmountMinor), it.sentCurrencyCode),
+            Movement(it.toAccountId, it.date, it.receivedAmountMinor, it.receivedCurrencyCode),
         )
     }
 
 /**
- * The balance entries [keptSourceId] should have after [removedSourceId]'s movements move to it,
- * so that its balance is the two sources' balances added together.
+ * The balance entries [keptAccountId] should have after [removedAccountId]'s movements move to it,
+ * so that its balance is the two accounts' balances added together.
  *
- * In each currency either source has entries in, there is one entry on every day either of them
- * had one, worth the sum of both balances that day. A source without entries in the currency is
- * counted from 0. [entries] and [movements] may include other sources, which are ignored.
+ * In each currency either account has entries in, there is one entry on every day either of them
+ * had one, worth the sum of both balances that day. An account without entries in the currency is
+ * counted from 0. [entries] and [movements] may include other accounts, which are ignored.
  */
 fun combinedBalanceEntries(
-    keptSourceId: Long,
-    removedSourceId: Long,
+    keptAccountId: Long,
+    removedAccountId: Long,
     entries: List<BalanceEntry>,
     movements: List<Movement>,
 ): List<BalanceEntryInput> {
-    val ids = setOf(keptSourceId, removedSourceId)
-    val relevant = entries.filter { it.sourceId in ids }
-    val balances = SourceBalances(relevant, movements.filter { it.sourceId in ids })
+    val ids = setOf(keptAccountId, removedAccountId)
+    val relevant = entries.filter { it.accountId in ids }
+    val balances = AccountBalances(relevant, movements.filter { it.accountId in ids })
     return relevant.groupBy { it.currencyCode }.flatMap { (currencyCode, inCurrency) ->
         inCurrency.map { it.date }.distinct().sorted().map { date ->
             val amount = Math.addExact(
-                balances.balance(keptSourceId, currencyCode, date),
-                balances.balance(removedSourceId, currencyCode, date),
+                balances.balance(keptAccountId, currencyCode, date),
+                balances.balance(removedAccountId, currencyCode, date),
             )
-            BalanceEntryInput(keptSourceId, date, amount, currencyCode)
+            BalanceEntryInput(keptAccountId, date, amount, currencyCode)
         }
     }
 }
@@ -69,25 +69,25 @@ data class BalanceCorrection(
 )
 
 /**
- * Balances of every source, calculated from the user's balance entries and movements. An entry is
+ * Balances of every account, calculated from the user's balance entries and movements. An entry is
  * the balance at the end of its day, so movements on that day are already in it. The balance on
  * another day counts forward from the latest entry before it, or back from the earliest entry if
- * there is none, so movements added for the past don't change a balance after an entry. A source
+ * there is none, so movements added for the past don't change a balance after an entry. An account
  * without entries in a currency held nothing in it before its movements.
  *
  * Throws [ArithmeticException] rather than returning a wrong balance if a sum overflows.
  */
-class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
+class AccountBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
 
     private val entriesByAccount: Map<Pair<Long, String>, List<BalanceEntry>> =
-        entries.groupBy { it.sourceId to it.currencyCode }.mapValues { (_, list) -> list.sortedBy { it.date } }
+        entries.groupBy { it.accountId to it.currencyCode }.mapValues { (_, list) -> list.sortedBy { it.date } }
 
     private val movementsByAccount: Map<Pair<Long, String>, List<Movement>> =
-        movements.groupBy { it.sourceId to it.currencyCode }
+        movements.groupBy { it.accountId to it.currencyCode }
 
     /** The balance at the end of [date]. */
-    fun balance(sourceId: Long, currencyCode: String, date: LocalDate): Long {
-        val key = sourceId to currencyCode
+    fun balance(accountId: Long, currencyCode: String, date: LocalDate): Long {
+        val key = accountId to currencyCode
         val movements = movementsByAccount[key].orEmpty()
         val entries = entriesByAccount[key] ?: return movements.filter { !it.date.isAfter(date) }.sumOf()
         val before = entries.lastOrNull { !it.date.isAfter(date) }
@@ -100,48 +100,48 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
     }
 
     /**
-     * The balance in each currency the source has an entry or movements in, default currency first.
-     * A source with neither has 0 in the default currency.
+     * The balance in each currency the account has an entry or movements in, default currency first.
+     * An account with neither has 0 in the default currency.
      */
-    fun balances(sourceId: Long, date: LocalDate): List<CurrencyAmount> {
-        val codes = (entriesByAccount.keys + movementsByAccount.keys).filter { it.first == sourceId }.map { it.second }
+    fun balances(accountId: Long, date: LocalDate): List<CurrencyAmount> {
+        val codes = (entriesByAccount.keys + movementsByAccount.keys).filter { it.first == accountId }.map { it.second }
         if (codes.isEmpty()) return listOf(CurrencyAmount(DEFAULT_CURRENCY_CODE, 0))
-        return sumByCurrency(codes.distinct().map { CurrencyAmount(it, balance(sourceId, it, date)) })
+        return sumByCurrency(codes.distinct().map { CurrencyAmount(it, balance(accountId, it, date)) })
     }
 
-    /** The balance in each currency the source has an entry in, default currency first. */
-    fun enteredBalances(sourceId: Long, date: LocalDate): List<CurrencyAmount> =
+    /** The balance in each currency the account has an entry in, default currency first. */
+    fun enteredBalances(accountId: Long, date: LocalDate): List<CurrencyAmount> =
         sumByCurrency(
             entriesByAccount.keys
-                .filter { it.first == sourceId }
-                .map { (_, code) -> CurrencyAmount(code, balance(sourceId, code, date)) },
+                .filter { it.first == accountId }
+                .map { (_, code) -> CurrencyAmount(code, balance(accountId, code, date)) },
         )
 
-    /** Whether the source has an entry in [currencyCode], so its balance in it is known. */
-    fun hasEntry(sourceId: Long, currencyCode: String): Boolean = (sourceId to currencyCode) in entriesByAccount
+    /** Whether the account has an entry in [currencyCode], so its balance in it is known. */
+    fun hasEntry(accountId: Long, currencyCode: String): Boolean = (accountId to currencyCode) in entriesByAccount
 
-    /** Whether any money moved into or out of the source in [currencyCode]. */
-    fun hasMovements(sourceId: Long, currencyCode: String): Boolean = (sourceId to currencyCode) in movementsByAccount
+    /** Whether any money moved into or out of the account in [currencyCode]. */
+    fun hasMovements(accountId: Long, currencyCode: String): Boolean = (accountId to currencyCode) in movementsByAccount
 
     /**
-     * [transfers] to or from [sourceId] that only the other source's statement recorded, dated after
-     * [sourceId]'s newest entry in the currency of its side. They change its balance today, but its
+     * [transfers] to or from [accountId] that only the other account's statement recorded, dated after
+     * [accountId]'s newest entry in the currency of its side. They change its balance today, but its
      * own statement hasn't confirmed them, so its balance may be missing what else happened then.
      *
-     * Without an entry in that currency every such transfer counts, but only for a source with a bank
+     * Without an entry in that currency every such transfer counts, but only for an account with a bank
      * account number ([hasAccountNumber]). Cash has no statement to confirm them with.
      */
-    fun unconfirmedTransfers(sourceId: Long, transfers: List<Transfer>, hasAccountNumber: Boolean): List<Transfer> =
+    fun unconfirmedTransfers(accountId: Long, transfers: List<Transfer>, hasAccountNumber: Boolean): List<Transfer> =
         transfers.filter { transfer ->
             val currencyCode = when {
-                transfer.fromSourceId == transfer.toSourceId -> null
-                transfer.toSourceId == sourceId && transfer.toImportKey == null && transfer.fromImportKey != null ->
+                transfer.fromAccountId == transfer.toAccountId -> null
+                transfer.toAccountId == accountId && transfer.toImportKey == null && transfer.fromImportKey != null ->
                     transfer.receivedCurrencyCode
-                transfer.fromSourceId == sourceId && transfer.fromImportKey == null && transfer.toImportKey != null ->
+                transfer.fromAccountId == accountId && transfer.fromImportKey == null && transfer.toImportKey != null ->
                     transfer.sentCurrencyCode
                 else -> null
             }
-            val latest = currencyCode?.let { entriesByAccount[sourceId to it]?.last()?.date }
+            val latest = currencyCode?.let { entriesByAccount[accountId to it]?.last()?.date }
             when {
                 currencyCode == null -> false
                 latest == null -> hasAccountNumber
@@ -149,9 +149,9 @@ class SourceBalances(entries: List<BalanceEntry>, movements: List<Movement>) {
             }
         }
 
-    /** The date of the source's newest entry in any currency, or null if it has none. */
-    fun latestEntryDate(sourceId: Long): LocalDate? =
-        entriesByAccount.filterKeys { it.first == sourceId }.values.mapNotNull { it.lastOrNull()?.date }.maxOrNull()
+    /** The date of the account's newest entry in any currency, or null if it has none. */
+    fun latestEntryDate(accountId: Long): LocalDate? =
+        entriesByAccount.filterKeys { it.first == accountId }.values.mapNotNull { it.lastOrNull()?.date }.maxOrNull()
 
     /** Every entry with what it adds to the calculated balance. */
     fun corrections(): List<BalanceCorrection> =

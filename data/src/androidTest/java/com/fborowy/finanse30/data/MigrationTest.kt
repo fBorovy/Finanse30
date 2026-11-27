@@ -328,7 +328,7 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating7To8KeepsSourcesAsOrdinaryAccounts() {
+    fun migrating7To8KeepsAccountsAsOrdinaryAccounts() {
         helper.createDatabase(DB_NAME, 7).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO sources (id, name) VALUES (2, 'XTB')")
@@ -503,7 +503,7 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating13To14GivesSourcesTheAccountNumbersOfTheirMt940Imports() {
+    fun migrating13To14GivesAccountsTheAccountNumbersOfTheirMt940Imports() {
         helper.createDatabase(DB_NAME, 13).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO sources (id, name) VALUES (2, 'ING'), (3, 'BNP')")

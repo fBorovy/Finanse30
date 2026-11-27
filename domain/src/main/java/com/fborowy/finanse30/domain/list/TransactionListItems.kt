@@ -36,16 +36,16 @@ sealed interface TransactionListItem {
     data class Transfer(val transfer: TransferModel) : TransactionListItem
 
     /**
-     * A balance entry of [sourceName], shown as what it added to the calculated balance. It is
+     * A balance entry of [accountName], shown as what it added to the calculated balance. It is
      * neither an expense nor an income, so it stays out of the totals.
      */
-    data class Correction(val correction: BalanceCorrection, val sourceName: String) : TransactionListItem
+    data class Correction(val correction: BalanceCorrection, val accountName: String) : TransactionListItem
 }
 
 /**
  * Makes one row for each group, each transaction outside a group, each transfer and each balance
  * correction that changes the balance, ordered by [sort]. A correction with no difference only
- * confirms the balance, so it has no row. [sourceNames] names the sources of [corrections].
+ * confirms the balance, so it has no row. [accountNames] names the accounts of [corrections].
  *
  * When sorting by date, a group sits where its first transaction in that order would. When
  * sorting by amount, it's compared by the sum of its amounts, whatever their currency and type,
@@ -54,7 +54,7 @@ sealed interface TransactionListItem {
  * Only entries of [kinds] get rows, or all of them when it's empty. A group keeps only its
  * transactions of those kinds, totals only them, and has no row when none are left.
  *
- * With a [sourceId], only that source's entries get rows: its transactions and corrections, and
+ * With a [accountId], only that account's entries get rows: its transactions and corrections, and
  * transfers sent from or received into it. Groups are narrowed to it the same way as to [kinds].
  *
  * With [categoryIds], only transactions in those categories get rows, and groups are narrowed to
@@ -67,13 +67,13 @@ fun buildListItems(
     transfers: List<TransferModel>,
     sort: TransactionSort,
     corrections: List<BalanceCorrection> = emptyList(),
-    sourceNames: Map<Long, String> = emptyMap(),
+    accountNames: Map<Long, String> = emptyMap(),
     kinds: Set<EntryKind> = emptySet(),
-    sourceId: Long? = null,
+    accountId: Long? = null,
     refunds: Refunds = Refunds.NONE,
     categoryIds: Set<Long> = emptySet(),
 ): List<TransactionListItem> {
-    val shown = kinds.matching(transactions.fromSource(sourceId).inCategories(categoryIds))
+    val shown = kinds.matching(transactions.fromAccount(accountId).inCategories(categoryIds))
     val (grouped, ungrouped) = shown.partition { it.groupId != null }
     val anyCategory = categoryIds.isEmpty()
     val groups = grouped
@@ -88,15 +88,15 @@ fun buildListItems(
         }
     val transferRows = if (anyCategory && kinds.shows(EntryKind.TRANSFER)) {
         transfers
-            .filter { sourceId == null || it.fromSourceId == sourceId || it.toSourceId == sourceId }
+            .filter { accountId == null || it.fromAccountId == accountId || it.toAccountId == accountId }
             .map(TransactionListItem::Transfer)
     } else {
         emptyList()
     }
     val correctionRows = if (anyCategory && kinds.shows(EntryKind.CORRECTION)) {
         corrections
-            .filter { (sourceId == null || it.entry.sourceId == sourceId) && it.differenceMinor != 0L }
-            .map { TransactionListItem.Correction(it, sourceNames[it.entry.sourceId].orEmpty()) }
+            .filter { (accountId == null || it.entry.accountId == accountId) && it.differenceMinor != 0L }
+            .map { TransactionListItem.Correction(it, accountNames[it.entry.accountId].orEmpty()) }
     } else {
         emptyList()
     }

@@ -57,17 +57,17 @@ import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
 import java.time.LocalDate
 
-/** One source's balance today and the balance entries it was worked out from. */
+/** One account's balance today and the balance entries it was worked out from. */
 @Composable
 fun AccountScreen(
     onBack: () -> Unit,
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val source = state.source
+    val account = state.account
 
-    // Deleting or merging the source from its own screen leaves nothing to show.
-    val isGone = !state.isLoading && source == null
+    // Deleting or merging the account from its own screen leaves nothing to show.
+    val isGone = !state.isLoading && account == null
     LaunchedEffect(isGone) {
         if (isGone) onBack()
     }
@@ -110,7 +110,7 @@ fun AccountScreen(
     Scaffold(
         topBar = {
             BackTopBar(
-                title = source?.name.orEmpty(),
+                title = account?.name.orEmpty(),
                 onBack = onBack,
                 actions = {
                     IconButton(onClick = viewModel::editName) {
@@ -125,7 +125,7 @@ fun AccountScreen(
             }
         },
     ) { padding ->
-        if (source == null) return@Scaffold
+        if (account == null) return@Scaffold
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
@@ -138,14 +138,14 @@ fun AccountScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .toggleable(
-                            value = source.isInvestment,
+                            value = account.isInvestment,
                             role = Role.Switch,
                             onValueChange = viewModel::setInvestment,
                         )
                         .padding(vertical = 8.dp),
                 ) {
                     Text(stringResource(R.string.account_is_investment), modifier = Modifier.weight(1f))
-                    Switch(checked = source.isInvestment, onCheckedChange = null)
+                    Switch(checked = account.isInvestment, onCheckedChange = null)
                 }
             }
             item(key = "numbers-title") {
@@ -311,8 +311,8 @@ private fun EntryDialog(
 }
 
 /**
- * Asks before deleting a source with its entries, saying what goes, and asks for the categories
- * its transfers with other sources get there.
+ * Asks before deleting an account with its entries, saying what goes, and asks for the categories
+ * its transfers with other accounts get there.
  */
 @Composable
 private fun DeleteWithEntriesDialog(
@@ -327,7 +327,7 @@ private fun DeleteWithEntriesDialog(
     val entries = dialog.entries
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.delete_with_entries_title, dialog.sourceName)) },
+        title = { Text(stringResource(R.string.delete_with_entries_title, dialog.accountName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (entries.transactionCount > 0) {
@@ -392,7 +392,7 @@ private fun NumberDialog(
     val error = when (val reason = dialog.error) {
         null -> null
         NumberError.NotANumber -> stringResource(R.string.error_account_number)
-        is NumberError.Taken -> stringResource(R.string.error_account_number_taken, reason.sourceName)
+        is NumberError.Taken -> stringResource(R.string.error_account_number_taken, reason.accountName)
     }
     AlertDialog(
         onDismissRequest = onDismiss,

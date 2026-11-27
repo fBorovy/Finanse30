@@ -11,23 +11,23 @@ import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
-import com.fborowy.finanse30.domain.model.Source
-import com.fborowy.finanse30.domain.model.SourceEntries
+import com.fborowy.finanse30.domain.model.Account
+import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.normalizeAccountNumber
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.CurrencyAmount
-import com.fborowy.finanse30.domain.money.SourceBalances
+import com.fborowy.finanse30.domain.money.AccountBalances
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.money.parseSignedAmount
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
-import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
-import com.fborowy.finanse30.domain.usecase.RenameSourceUseCase
+import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
+import com.fborowy.finanse30.domain.usecase.RenameAccountUseCase
 import com.fborowy.finanse30.ui.components.NameDialog
 import com.fborowy.finanse30.ui.components.NameEditor
 import com.fborowy.finanse30.ui.components.NamedItem
@@ -45,7 +45,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-const val SOURCE_ID_ARG = "sourceId"
+const val ACCOUNT_ID_ARG = "accountId"
 
 /** The balance entry being added ([entryId] null) or edited. The amount text lives in the ViewModel. */
 data class EntryDialog(
@@ -56,12 +56,12 @@ data class EntryDialog(
 )
 
 /**
- * Confirming that a source is deleted with its entries. Its transfers with other sources stay on
+ * Confirming that an account is deleted with its entries. Its transfers with other accounts stay on
  * those in the categories chosen here, which are needed only for the directions that have any.
  */
 data class DeleteWithEntriesDialog(
-    val sourceName: String,
-    val entries: SourceEntries,
+    val accountName: String,
+    val entries: AccountEntries,
     val expenseCategory: Category? = null,
     val incomeCategory: Category? = null,
 ) {
@@ -72,13 +72,13 @@ data class DeleteWithEntriesDialog(
 
 data class AccountUiState(
     val isLoading: Boolean = true,
-    /** Null once the source has been deleted or merged into another, so the screen can close. */
-    val source: Source? = null,
-    /** Every source, which a deleted or merged one can move its entries to. */
-    val allSources: List<Source> = emptyList(),
-    /** Today's balance in each currency the source has an entry in. */
+    /** Null once the account has been deleted or merged into another, so the screen can close. */
+    val account: Account? = null,
+    /** Every account, which a deleted or merged one can move its entries to. */
+    val allAccounts: List<Account> = emptyList(),
+    /** Today's balance in each currency the account has an entry in. */
     val balances: List<CurrencyAmount> = emptyList(),
-    /** This source's entries, newest first, each with what it adds to the calculated balance. */
+    /** This account's entries, newest first, each with what it adds to the calculated balance. */
     val entries: List<BalanceCorrection> = emptyList(),
     val currencies: List<String> = emptyList(),
     val entryDialog: EntryDialog? = null,
@@ -86,7 +86,7 @@ data class AccountUiState(
     val deleteDialog: DeleteWithEntriesDialog? = null,
     val expenseCategories: List<Category> = emptyList(),
     val incomeCategories: List<Category> = emptyList(),
-    /** This source's account numbers, normalized. */
+    /** This account's account numbers, normalized. */
     val accountNumbers: List<String> = emptyList(),
     val numberDialog: NumberDialog? = null,
     /**
@@ -100,8 +100,8 @@ data class AccountUiState(
 sealed interface NumberError {
     data object NotANumber : NumberError
 
-    /** The Konto named [sourceName] has it already. */
-    data class Taken(val sourceName: String) : NumberError
+    /** The Konto named [accountName] has it already. */
+    data class Taken(val accountName: String) : NumberError
 }
 
 /** Adding an account number by hand. The text typed lives in the ViewModel. */
@@ -110,17 +110,17 @@ data class NumberDialog(val error: NumberError? = null)
 @HiltViewModel
 class AccountViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    private val sourceRepository: SourceRepository,
+    private val accountRepository: AccountRepository,
     private val balanceRepository: BalanceRepository,
     currencyRepository: CurrencyRepository,
     categoryRepository: CategoryRepository,
     private val accountNumberRepository: AccountNumberRepository,
     transferRepository: TransferRepository,
-    private val observeBalances: ObserveSourceBalancesUseCase,
-    private val renameSource: RenameSourceUseCase,
+    private val observeBalances: ObserveAccountBalancesUseCase,
+    private val renameAccount: RenameAccountUseCase,
 ) : ViewModel() {
 
-    private val sourceId: Long = checkNotNull(savedStateHandle[SOURCE_ID_ARG])
+    private val accountId: Long = checkNotNull(savedStateHandle[ACCOUNT_ID_ARG])
     private val entryDialog = MutableStateFlow<EntryDialog?>(null)
     private val deleteDialog = MutableStateFlow<DeleteWithEntriesDialog?>(null)
     private val numberDialog = MutableStateFlow<NumberDialog?>(null)
@@ -135,18 +135,18 @@ class AccountViewModel @Inject constructor(
 
     val editor = NameEditor(
         scope = viewModelScope,
-        items = { uiState.value.allSources.map { NamedItem(it.id, it.name) } },
+        items = { uiState.value.allAccounts.map { NamedItem(it.id, it.name) } },
         operations = object : NamedItemOperations {
-            override suspend fun rename(id: Long, name: String) = renameSource(id, name)
-            override suspend fun countUses(id: Long) = sourceRepository.countSourceUses(id)
+            override suspend fun rename(id: Long, name: String) = renameAccount(id, name)
+            override suspend fun countUses(id: Long) = accountRepository.countAccountUses(id)
             override suspend fun delete(id: Long, replacementId: Long?) =
-                sourceRepository.deleteSource(id, replacementId)
+                accountRepository.deleteAccount(id, replacementId)
 
             override val canDeleteWithEntries = true
 
             override fun deleteWithEntries(item: NamedItem) {
                 viewModelScope.launch {
-                    deleteDialog.value = DeleteWithEntriesDialog(item.name, sourceRepository.getSourceEntries(item.id))
+                    deleteDialog.value = DeleteWithEntriesDialog(item.name, accountRepository.getAccountEntries(item.id))
                 }
             }
         },
@@ -163,7 +163,7 @@ class AccountViewModel @Inject constructor(
 
     val uiState: StateFlow<AccountUiState> = combine(
         combine(
-            sourceRepository.observeSources(),
+            accountRepository.observeAccounts(),
             observeBalances(),
             currencyRepository.observeCurrencyCodes(),
             entryDialog,
@@ -172,15 +172,15 @@ class AccountViewModel @Inject constructor(
         ),
         extras,
         transferRepository.observeAllTransfers(),
-    ) { (sources, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog), transfers ->
-        val ownNumbers = numbers.filter { it.sourceId == sourceId }.map { it.number }
+    ) { (accounts, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog), transfers ->
+        val ownNumbers = numbers.filter { it.accountId == accountId }.map { it.number }
         AccountUiState(
             isLoading = false,
-            source = sources.firstOrNull { it.id == sourceId },
-            allSources = sources,
-            balances = balances.balances(sourceId, LocalDate.now()),
+            account = accounts.firstOrNull { it.id == accountId },
+            allAccounts = accounts,
+            balances = balances.balances(accountId, LocalDate.now()),
             entries = balances.corrections()
-                .filter { it.entry.sourceId == sourceId }
+                .filter { it.entry.accountId == accountId }
                 .sortedWith(compareByDescending<BalanceCorrection> { it.entry.date }.thenBy { it.entry.currencyCode }),
             currencies = currencies,
             entryDialog = entryDialog,
@@ -190,14 +190,14 @@ class AccountViewModel @Inject constructor(
             incomeCategories = incomes,
             accountNumbers = ownNumbers,
             numberDialog = numberDialog,
-            unconfirmedTransferCount = balances.unconfirmedTransfers(sourceId, transfers, ownNumbers.isNotEmpty()).size,
+            unconfirmedTransferCount = balances.unconfirmedTransfers(accountId, transfers, ownNumbers.isNotEmpty()).size,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountUiState())
 
     /** What the screen's own flows gave, before the rest is added. */
     private data class Screen(
-        val sources: List<Source>,
-        val balances: SourceBalances,
+        val accounts: List<Account>,
+        val balances: AccountBalances,
         val currencies: List<String>,
         val entryDialog: EntryDialog?,
         val nameDialog: NameDialog?,
@@ -230,12 +230,12 @@ class AccountViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            if (accountNumberRepository.addAccountNumber(sourceId, number)) {
+            if (accountNumberRepository.addAccountNumber(accountId, number)) {
                 numberDialog.value = null
                 return@launch
             }
-            val ownerId = accountNumberRepository.observeAccountNumbers().first().firstOrNull { it.number == number }?.sourceId
-            val owner = uiState.value.allSources.firstOrNull { it.id == ownerId }?.name.orEmpty()
+            val ownerId = accountNumberRepository.observeAccountNumbers().first().firstOrNull { it.number == number }?.accountId
+            val owner = uiState.value.allAccounts.firstOrNull { it.id == ownerId }?.name.orEmpty()
             numberDialog.update { it?.copy(error = NumberError.Taken(owner)) }
         }
     }
@@ -257,7 +257,7 @@ class AccountViewModel @Inject constructor(
         if (!dialog.canConfirm) return
         deleteDialog.value = null
         viewModelScope.launch {
-            sourceRepository.deleteSourceWithEntries(sourceId, dialog.expenseCategory?.id, dialog.incomeCategory?.id)
+            accountRepository.deleteAccountWithEntries(accountId, dialog.expenseCategory?.id, dialog.incomeCategory?.id)
         }
     }
 
@@ -303,7 +303,7 @@ class AccountViewModel @Inject constructor(
         viewModelScope.launch {
             balanceRepository.saveBalanceEntry(
                 dialog.entryId,
-                BalanceEntryInput(sourceId, dialog.date, amount, dialog.currencyCode),
+                BalanceEntryInput(accountId, dialog.date, amount, dialog.currencyCode),
             )
         }
     }
@@ -319,11 +319,11 @@ class AccountViewModel @Inject constructor(
     }
 
     fun editName() {
-        val source = uiState.value.source ?: return
-        editor.open(NamedItem(source.id, source.name))
+        val account = uiState.value.account ?: return
+        editor.open(NamedItem(account.id, account.name))
     }
 
     fun setInvestment(isInvestment: Boolean) {
-        viewModelScope.launch { sourceRepository.setInvestment(sourceId, isInvestment) }
+        viewModelScope.launch { accountRepository.setInvestment(accountId, isInvestment) }
     }
 }

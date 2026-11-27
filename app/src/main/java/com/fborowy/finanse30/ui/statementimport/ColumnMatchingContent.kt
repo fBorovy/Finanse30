@@ -81,7 +81,7 @@ fun ColumnMatchingContent(
 
         if (matching.headerIndex > 0 || matching.headerChoices.size > 1) {
             val rowLabels = matching.headerChoices.associateWith { index ->
-                val cells = matching.source.rows[index].filter { it.isNotBlank() }.joinToString(" · ")
+                val cells = matching.account.rows[index].filter { it.isNotBlank() }.joinToString(" · ")
                 stringResource(R.string.match_header_row_option, index + 1, cells)
             }
             SelectionField(

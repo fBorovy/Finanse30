@@ -4,7 +4,7 @@ import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class SourceDeletionTest {
+class AccountDeletionTest {
 
     private val bank = 1L
     private val revolut = 2L
@@ -15,12 +15,12 @@ class SourceDeletionTest {
         id = id,
         title = title,
         date = date,
-        fromSourceId = from,
-        fromSourceName = "",
+        fromAccountId = from,
+        fromAccountName = "",
         sentAmountMinor = sent,
         sentCurrencyCode = "PLN",
-        toSourceId = to,
-        toSourceName = "",
+        toAccountId = to,
+        toAccountName = "",
         receivedAmountMinor = received,
         receivedCurrencyCode = if (received == sent) "PLN" else "EUR",
         fromImportKey = "from-$id",
@@ -28,10 +28,10 @@ class SourceDeletionTest {
     )
 
     @Test
-    fun `money sent to the deleted source stays as an expense and money from it as an income`() {
-        val kept = transfersKeptOnOtherSources(
-            sourceId = revolut,
-            sourceName = "Revolut",
+    fun `money sent to the deleted account stays as an expense and money from it as an income`() {
+        val kept = transfersKeptOnOtherAccounts(
+            accountId = revolut,
+            accountName = "Revolut",
             transfers = listOf(
                 transfer(1, from = bank, to = revolut, title = "Zasilenie", sent = 50000),
                 transfer(2, from = revolut, to = broker, title = null, sent = 10000, received = 2300),
@@ -44,7 +44,7 @@ class SourceDeletionTest {
         assertEquals(
             listOf(
                 KeptTransfer(TransactionInput("Zasilenie", 50000, "PLN", date, bank, 10, null), "from-1"),
-                // The receiving side's amount and currency, and the deleted source's name as the title.
+                // The receiving side's amount and currency, and the deleted account's name as the title.
                 KeptTransfer(TransactionInput("Revolut", 2300, "EUR", date, broker, 20, null), "to-2"),
             ),
             kept,
@@ -52,11 +52,11 @@ class SourceDeletionTest {
     }
 
     @Test
-    fun `a transfer from the source to itself goes with it and needs no category`() {
-        // A merge turns transfers between the two sources into transfers from the kept one to itself.
-        val kept = transfersKeptOnOtherSources(
-            sourceId = bank,
-            sourceName = "BNP",
+    fun `a transfer from the account to itself goes with it and needs no category`() {
+        // A merge turns transfers between the two accounts into transfers from the kept one to itself.
+        val kept = transfersKeptOnOtherAccounts(
+            accountId = bank,
+            accountName = "BNP",
             transfers = listOf(transfer(1, from = bank, to = bank, title = "Z Revolut", sent = 50000)),
             expenseCategoryId = null,
             incomeCategoryId = null,
@@ -67,9 +67,9 @@ class SourceDeletionTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `a category is needed for each direction there are transfers in`() {
-        transfersKeptOnOtherSources(
-            sourceId = revolut,
-            sourceName = "Revolut",
+        transfersKeptOnOtherAccounts(
+            accountId = revolut,
+            accountName = "Revolut",
             transfers = listOf(transfer(1, from = bank, to = revolut, title = null, sent = 100)),
             expenseCategoryId = null,
             incomeCategoryId = 20,
@@ -78,7 +78,7 @@ class SourceDeletionTest {
 
     @Test
     fun `the counts say which categories are needed`() {
-        val entries = SourceEntries(transactionCount = 5, transfersInCount = 2, transfersOutCount = 0)
+        val entries = AccountEntries(transactionCount = 5, transfersInCount = 2, transfersOutCount = 0)
 
         assertEquals(true, entries.needsExpenseCategory)
         assertEquals(false, entries.needsIncomeCategory)

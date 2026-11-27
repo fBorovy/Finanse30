@@ -1,6 +1,6 @@
 package com.fborowy.finanse30.domain.money
 
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transfer
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -18,7 +18,7 @@ data class CurrencyGain(val currencyCode: String, val amountMinor: Long, val bas
  * Each list has the default currency first, then the others by code.
  */
 data class InvestmentAccount(
-    val source: Source,
+    val account: Account,
     /** Transfers the account received, in the currency it received them. */
     val paidIn: List<CurrencyAmount>,
     /** Transfers the account sent, in the currency it sent them. */
@@ -34,7 +34,7 @@ data class InvestmentAccount(
 )
 
 data class InvestmentSummary(
-    /** In the order of the sources given. */
+    /** In the order of the accounts given. */
     val accounts: List<InvestmentAccount>,
     /**
      * Net money put into all investment accounts together. Transfers between two investment
@@ -54,39 +54,39 @@ data class InvestmentSummary(
 )
 
 /**
- * Sums the transfers into and out of each investment account in [sources], and compares them with
- * the account's value on [today] from [balances]. Ordinary sources are left out. Throws
+ * Sums the transfers into and out of each investment account in [accounts], and compares them with
+ * the account's value on [today] from [balances]. Ordinary accounts are left out. Throws
  * [ArithmeticException] rather than returning a wrong total if a sum overflows.
  */
 fun summarizeInvestments(
-    sources: List<Source>,
+    accounts: List<Account>,
     transfers: List<Transfer>,
-    balances: SourceBalances,
+    balances: AccountBalances,
     today: LocalDate,
 ): InvestmentSummary {
-    val investments = sources.filter { it.isInvestment }
+    val investments = accounts.filter { it.isInvestment }
     val investmentIds = investments.map { it.id }.toSet()
 
-    val accounts = investments.map { source ->
-        val paidIn = sumByCurrency(transfers.filter { it.toSourceId == source.id }.map { it.received() })
-        val withdrawn = sumByCurrency(transfers.filter { it.fromSourceId == source.id }.map { it.sent() })
+    val accounts = investments.map { account ->
+        val paidIn = sumByCurrency(transfers.filter { it.toAccountId == account.id }.map { it.received() })
+        val withdrawn = sumByCurrency(transfers.filter { it.fromAccountId == account.id }.map { it.sent() })
         val net = sumByCurrency(paidIn + withdrawn.map { it.negated() })
-        val value = balances.enteredBalances(source.id, today)
+        val value = balances.enteredBalances(account.id, today)
         InvestmentAccount(
-            source = source,
+            account = account,
             paidIn = paidIn,
             withdrawn = withdrawn,
             net = net,
             value = value,
-            valueDate = balances.latestEntryDate(source.id),
+            valueDate = balances.latestEntryDate(account.id),
             gain = value.map { gainOf(it, net.amountIn(it.currencyCode)) },
         )
     }
 
-    val fromOutside = transfers.filterNot { it.fromSourceId in investmentIds && it.toSourceId in investmentIds }
+    val fromOutside = transfers.filterNot { it.fromAccountId in investmentIds && it.toAccountId in investmentIds }
     val totalNet = sumByCurrency(
-        fromOutside.filter { it.toSourceId in investmentIds }.map { it.received() } +
-            fromOutside.filter { it.fromSourceId in investmentIds }.map { it.sent().negated() },
+        fromOutside.filter { it.toAccountId in investmentIds }.map { it.received() } +
+            fromOutside.filter { it.fromAccountId in investmentIds }.map { it.sent().negated() },
     )
 
     val totalValue = sumByCurrency(accounts.flatMap { it.value })

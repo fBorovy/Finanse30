@@ -65,7 +65,7 @@ import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
-import com.fborowy.finanse30.ui.components.SourceFilterChip
+import com.fborowy.finanse30.ui.components.AccountFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
@@ -169,7 +169,7 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier:
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
-            SourceFilterChip(state.sources, state.settings.sourceId, viewModel::chooseSource)
+            AccountFilterChip(state.accounts, state.settings.accountId, viewModel::chooseAccount)
             CategoryFilterChip(
                 expenseCategories = state.expenseCategoryOptions,
                 incomeCategories = state.incomeCategoryOptions,

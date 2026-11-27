@@ -1,7 +1,7 @@
 package com.fborowy.finanse30.domain.money
 
 import com.fborowy.finanse30.domain.model.BalanceEntry
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transfer
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -10,11 +10,11 @@ import org.junit.Test
 
 class InvestmentsTest {
 
-    private val bank = Source(1, "ING", isInvestment = false)
-    private val cash = Source(2, "Gotówka", isInvestment = false)
-    private val xtbPln = Source(3, "XTB PLN", isInvestment = true)
-    private val xtbEur = Source(4, "XTB EUR", isInvestment = true)
-    private val sources = listOf(bank, cash, xtbPln, xtbEur)
+    private val bank = Account(1, "ING", isInvestment = false)
+    private val cash = Account(2, "Gotówka", isInvestment = false)
+    private val xtbPln = Account(3, "XTB PLN", isInvestment = true)
+    private val xtbEur = Account(4, "XTB EUR", isInvestment = true)
+    private val accounts = listOf(bank, cash, xtbPln, xtbEur)
 
     @Test
     fun `only investment accounts are listed, in the order given, even without transfers`() {
@@ -40,7 +40,7 @@ class InvestmentsTest {
             ),
         )
 
-        val account = summary.accounts.single { it.source == xtbPln }
+        val account = summary.accounts.single { it.account == xtbPln }
         assertEquals(listOf(CurrencyAmount("PLN", 150000)), account.paidIn)
         assertEquals(listOf(CurrencyAmount("PLN", 30000)), account.withdrawn)
         assertEquals(listOf(CurrencyAmount("PLN", 120000)), account.net)
@@ -53,7 +53,7 @@ class InvestmentsTest {
             listOf(transfer(bank, 43000, "PLN", xtbEur, received = 10000, receivedCurrency = "EUR")),
         )
 
-        val account = summary.accounts.single { it.source == xtbEur }
+        val account = summary.accounts.single { it.account == xtbEur }
         assertEquals(listOf(CurrencyAmount("EUR", 10000)), account.paidIn)
         assertEquals(listOf(CurrencyAmount("EUR", 10000)), summary.totalNet)
     }
@@ -64,7 +64,7 @@ class InvestmentsTest {
             listOf(transfer(xtbEur, 5000, "EUR", bank, received = 21000, receivedCurrency = "PLN")),
         )
 
-        assertEquals(listOf(CurrencyAmount("EUR", 5000)), summary.accounts.single { it.source == xtbEur }.withdrawn)
+        assertEquals(listOf(CurrencyAmount("EUR", 5000)), summary.accounts.single { it.account == xtbEur }.withdrawn)
         assertEquals(listOf(CurrencyAmount("EUR", -5000)), summary.totalNet)
     }
 
@@ -77,15 +77,15 @@ class InvestmentsTest {
             ),
         )
 
-        val pln = summary.accounts.single { it.source == xtbPln }
-        val eur = summary.accounts.single { it.source == xtbEur }
+        val pln = summary.accounts.single { it.account == xtbPln }
+        val eur = summary.accounts.single { it.account == xtbEur }
         assertEquals(listOf(CurrencyAmount("PLN", 57000)), pln.net)
         assertEquals(listOf(CurrencyAmount("EUR", 10000)), eur.net)
         assertEquals(listOf(CurrencyAmount("PLN", 100000)), summary.totalNet)
     }
 
     @Test
-    fun `transfers between ordinary sources are ignored`() {
+    fun `transfers between ordinary accounts are ignored`() {
         val summary = summarize(listOf(transfer(bank, 20000, "PLN", cash)))
 
         summary.accounts.forEach { assertEquals(emptyList<CurrencyAmount>(), it.paidIn) }
@@ -105,7 +105,7 @@ class InvestmentsTest {
 
         assertEquals(
             listOf(CurrencyAmount("PLN", 0), CurrencyAmount("EUR", 1000), CurrencyAmount("USD", 2000)),
-            summary.accounts.single { it.source == xtbPln }.net,
+            summary.accounts.single { it.account == xtbPln }.net,
         )
     }
 
@@ -123,7 +123,7 @@ class InvestmentsTest {
     fun `an account without a balance entry has no value or gain and is counted as missing`() {
         val summary = summarize(listOf(transfer(bank, 100000, "PLN", xtbPln)))
 
-        val account = summary.accounts.single { it.source == xtbPln }
+        val account = summary.accounts.single { it.account == xtbPln }
         assertEquals(emptyList<CurrencyAmount>(), account.value)
         assertEquals(null, account.valueDate)
         assertEquals(emptyList<CurrencyGain>(), account.gain)
@@ -138,7 +138,7 @@ class InvestmentsTest {
             entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 92000, "PLN")),
         )
 
-        val account = summary.accounts.single { it.source == xtbPln }
+        val account = summary.accounts.single { it.account == xtbPln }
         assertEquals(listOf(CurrencyAmount("PLN", 92000)), account.value)
         assertEquals(LocalDate.of(2026, 11, 25), account.valueDate)
         // 920 zł against 800 zł put in: 120 zł, which is 15% of it.
@@ -152,7 +152,7 @@ class InvestmentsTest {
             entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 0, "PLN")),
         )
 
-        val account = summary.accounts.single { it.source == xtbPln }
+        val account = summary.accounts.single { it.account == xtbPln }
         assertEquals(listOf(CurrencyAmount("PLN", 50000)), account.value)
         assertEquals(listOf(CurrencyGain("PLN", 0, 0)), account.gain)
     }
@@ -164,7 +164,7 @@ class InvestmentsTest {
             entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 90000, "PLN")),
         )
 
-        assertEquals(listOf(CurrencyGain("PLN", -10000, -1000)), summary.accounts.single { it.source == xtbPln }.gain)
+        assertEquals(listOf(CurrencyGain("PLN", -10000, -1000)), summary.accounts.single { it.account == xtbPln }.gain)
     }
 
     @Test
@@ -178,8 +178,8 @@ class InvestmentsTest {
         )
 
         // 50 zł left after taking out 200 zł more than was put in: still a gain of 250 zł.
-        assertEquals(listOf(CurrencyGain("PLN", 25000, null)), summary.accounts.single { it.source == xtbPln }.gain)
-        assertEquals(listOf(CurrencyGain("EUR", 0, null)), summary.accounts.single { it.source == xtbEur }.gain)
+        assertEquals(listOf(CurrencyGain("PLN", 25000, null)), summary.accounts.single { it.account == xtbPln }.gain)
+        assertEquals(listOf(CurrencyGain("EUR", 0, null)), summary.accounts.single { it.account == xtbEur }.gain)
     }
 
     @Test
@@ -212,23 +212,23 @@ class InvestmentsTest {
         )
 
         // 0,01 zł on 300 zł is 0,0033%, which rounds to 0.
-        assertEquals(listOf(CurrencyGain("PLN", 1, 0)), summary.accounts.single { it.source == xtbPln }.gain)
+        assertEquals(listOf(CurrencyGain("PLN", 1, 0)), summary.accounts.single { it.account == xtbPln }.gain)
     }
 
     private fun summarize(
         transfers: List<Transfer>,
         entries: List<BalanceEntry> = emptyList(),
     ): InvestmentSummary =
-        summarizeInvestments(sources, transfers, SourceBalances(entries, movementsOf(emptyList(), transfers)), TODAY)
+        summarizeInvestments(accounts, transfers, AccountBalances(entries, movementsOf(emptyList(), transfers)), TODAY)
 
-    private fun entry(source: Source, date: LocalDate, amount: Long, currency: String) =
-        BalanceEntry(id = 0, sourceId = source.id, date = date, amountMinor = amount, currencyCode = currency)
+    private fun entry(account: Account, date: LocalDate, amount: Long, currency: String) =
+        BalanceEntry(id = 0, accountId = account.id, date = date, amountMinor = amount, currencyCode = currency)
 
     private fun transfer(
-        from: Source,
+        from: Account,
         sent: Long,
         sentCurrency: String,
-        to: Source,
+        to: Account,
         received: Long = sent,
         receivedCurrency: String = sentCurrency,
         date: LocalDate = LocalDate.of(2026, 11, 21),
@@ -236,12 +236,12 @@ class InvestmentsTest {
         id = 0,
         title = null,
         date = date,
-        fromSourceId = from.id,
-        fromSourceName = from.name,
+        fromAccountId = from.id,
+        fromAccountName = from.name,
         sentAmountMinor = sent,
         sentCurrencyCode = sentCurrency,
-        toSourceId = to.id,
-        toSourceName = to.name,
+        toAccountId = to.id,
+        toAccountName = to.name,
         receivedAmountMinor = received,
         receivedCurrencyCode = receivedCurrency,
     )

@@ -41,7 +41,7 @@ fun HideOnScrollLayout(
             /** Whether the last scroll went up, towards the start of the list. */
             var wasScrollingUp = false
 
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            override fun onPreScroll(available: Offset, account: NestedScrollSource): Offset {
                 val delta = available.y
                 if (delta != 0f) wasScrollingUp = delta > 0
                 if (delta < 0 && !listState.canScrollForward) return Offset.Zero

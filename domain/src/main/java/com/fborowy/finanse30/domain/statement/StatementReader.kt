@@ -7,17 +7,17 @@ package com.fborowy.finanse30.domain.statement
 fun readStatement(bytes: ByteArray, profiles: List<TableProfile> = BUILT_IN_PROFILES): StatementReadResult {
     if (looksLikeMt940(bytes)) return readMt940(bytes)
 
-    val source = try {
+    val account = try {
         if (isZip(bytes)) readXlsx(bytes) else readCsv(decodeBankText(bytes))
     } catch (_: Exception) {
         // A damaged or unexpected file; the parsers report problems by throwing.
         null
     } ?: return StatementReadResult.Unreadable
 
-    val headerIndex = detectHeaderIndex(source)
-    val table = source.withHeaderAt(headerIndex)
-    val profile = profiles.matching(table.header) ?: return StatementReadResult.UnknownTable(source, headerIndex)
-    return readTable(table, profile).copy(source = source)
+    val headerIndex = detectHeaderIndex(account)
+    val table = account.withHeaderAt(headerIndex)
+    val profile = profiles.matching(table.header) ?: return StatementReadResult.UnknownTable(account, headerIndex)
+    return readTable(table, profile).copy(account = account)
 }
 
 private fun isZip(bytes: ByteArray) = bytes.size >= 2 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()

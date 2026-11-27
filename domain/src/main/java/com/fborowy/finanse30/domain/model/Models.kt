@@ -8,7 +8,7 @@ enum class TransactionType { EXPENSE, INCOME }
  * Where money is kept, such as cash or a bank account. An investment account ([isInvestment]),
  * such as a broker account, is shown in the investments tab.
  */
-data class Source(val id: Long, val name: String, val isInvestment: Boolean)
+data class Account(val id: Long, val name: String, val isInvestment: Boolean)
 
 data class Category(val id: Long, val name: String, val type: TransactionType)
 
@@ -41,8 +41,8 @@ data class Transaction(
     val amountMinor: Long,
     val currencyCode: String,
     val date: LocalDate,
-    val sourceId: Long,
-    val sourceName: String,
+    val accountId: Long,
+    val accountName: String,
     val categoryId: Long,
     val categoryName: String,
     val groupId: Long?,
@@ -60,13 +60,13 @@ data class TransactionInput(
     val amountMinor: Long,
     val currencyCode: String,
     val date: LocalDate,
-    val sourceId: Long,
+    val accountId: Long,
     val categoryId: Long,
     val groupId: Long?,
 )
 
 /**
- * Money moved between two of the user's own sources, such as a bank account and a broker. It is
+ * Money moved between two of the user's own accounts, such as a bank account and a broker. It is
  * neither an expense nor an income. The amount received differs from the amount sent only when
  * the currencies differ. [title] is null when the user didn't give one.
  */
@@ -74,12 +74,12 @@ data class Transfer(
     val id: Long,
     val title: String?,
     val date: LocalDate,
-    val fromSourceId: Long,
-    val fromSourceName: String,
+    val fromAccountId: Long,
+    val fromAccountName: String,
     val sentAmountMinor: Long,
     val sentCurrencyCode: String,
-    val toSourceId: Long,
-    val toSourceName: String,
+    val toAccountId: Long,
+    val toAccountName: String,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
     /** Set when the transfer came from, or was matched to, each account's statement row. */
@@ -88,12 +88,12 @@ data class Transfer(
 )
 
 /**
- * A source's balance in one currency at the end of [date], as the user entered it. Entries made
+ * An account's balance in one currency at the end of [date], as the user entered it. Entries made
  * on that day are already included. [amountMinor] is negative for a debt, such as a credit card.
  */
 data class BalanceEntry(
     val id: Long,
-    val sourceId: Long,
+    val accountId: Long,
     val date: LocalDate,
     val amountMinor: Long,
     val currencyCode: String,
@@ -107,7 +107,7 @@ data class RefundLink(val incomeId: Long, val expenseId: Long, val amountMinor: 
 
 /** The values needed to create or update a balance entry. */
 data class BalanceEntryInput(
-    val sourceId: Long,
+    val accountId: Long,
     val date: LocalDate,
     val amountMinor: Long,
     val currencyCode: String,
@@ -117,10 +117,10 @@ data class BalanceEntryInput(
 data class TransferInput(
     val title: String?,
     val date: LocalDate,
-    val fromSourceId: Long,
+    val fromAccountId: Long,
     val sentAmountMinor: Long,
     val sentCurrencyCode: String,
-    val toSourceId: Long,
+    val toAccountId: Long,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
 )

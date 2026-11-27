@@ -13,7 +13,7 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
 
 @Database(
     entities = [
-        SourceEntity::class,
+        AccountEntity::class,
         CategoryEntity::class,
         CurrencyEntity::class,
         TransactionEntity::class,
@@ -30,7 +30,7 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
-    abstract fun sourceDao(): SourceDao
+    abstract fun accountDao(): AccountDao
     abstract fun categoryDao(): CategoryDao
     abstract fun currencyDao(): CurrencyDao
     abstract fun transactionDao(): TransactionDao
@@ -120,7 +120,7 @@ internal val MIGRATION_3_4 = object : Migration(3, 4) {
     }
 }
 
-/** Adds transfers between sources. No existing data changes. */
+/** Adds transfers between accounts. No existing data changes. */
 internal val MIGRATION_4_5 = object : Migration(4, 5) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -203,14 +203,14 @@ internal val MIGRATION_6_7 = object : Migration(6, 7) {
     }
 }
 
-/** Adds the investment account flag to sources. Existing sources stay ordinary accounts. */
+/** Adds the investment account flag to accounts. Existing accounts stay ordinary accounts. */
 internal val MIGRATION_7_8 = object : Migration(7, 8) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `sources` ADD COLUMN `isInvestment` INTEGER NOT NULL DEFAULT 0")
     }
 }
 
-/** Adds balance entries for sources. No existing data changes. */
+/** Adds balance entries for accounts. No existing data changes. */
 internal val MIGRATION_8_9 = object : Migration(8, 9) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(
@@ -236,14 +236,14 @@ internal val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
-/** Adds the starting source, categories and currency when the database is first created. */
+/** Adds the starting account, categories and currency when the database is first created. */
 internal class SeedCallback(private val context: Context) : RoomDatabase.Callback() {
 
     override fun onCreate(db: SupportSQLiteDatabase) {
         db.execSQL("INSERT INTO currencies (code) VALUES (?)", arrayOf(DEFAULT_CURRENCY_CODE))
         db.execSQL(
             "INSERT INTO sources (name) VALUES (?)",
-            arrayOf(context.getString(R.string.seed_source_cash)),
+            arrayOf(context.getString(R.string.seed_account_cash)),
         )
         listOf(
             R.string.seed_category_grocery to TransactionType.EXPENSE,
@@ -312,8 +312,8 @@ internal val MIGRATION_12_13 = object : Migration(12, 13) {
 }
 
 /**
- * Adds the account numbers of sources. MT940 import keys start with the statement's account
- * number, so a source with entries imported that way gets its number at once.
+ * Adds the account numbers of accounts. MT940 import keys start with the statement's account
+ * number, so an account with entries imported that way gets its number at once.
  */
 internal val MIGRATION_13_14 = object : Migration(13, 14) {
     override fun migrate(db: SupportSQLiteDatabase) {
@@ -332,7 +332,7 @@ internal val MIGRATION_13_14 = object : Migration(13, 14) {
         ).use { cursor ->
             while (cursor.moveToNext()) {
                 val number = normalizeAccountNumber(cursor.getString(1).split(':')[1]) ?: continue
-                // A number seen on two sources stays with the first, as a new import would leave it.
+                // A number seen on two accounts stays with the first, as a new import would leave it.
                 db.execSQL(
                     "INSERT OR IGNORE INTO account_numbers (number, sourceId) VALUES (?, ?)",
                     arrayOf<Any>(number, cursor.getLong(0)),

@@ -28,7 +28,7 @@ import androidx.navigation.navArgument
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.ui.accounts.AccountScreen
 import com.fborowy.finanse30.ui.accounts.AccountsScreen
-import com.fborowy.finanse30.ui.accounts.SOURCE_ID_ARG
+import com.fborowy.finanse30.ui.accounts.ACCOUNT_ID_ARG
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
 import com.fborowy.finanse30.ui.charts.ChartsScreen
 import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
@@ -47,7 +47,7 @@ private object Routes {
     const val ACCOUNTS = "accounts"
     const val INVESTMENTS = "investments"
     const val CHARTS = "charts"
-    const val ACCOUNT = "account/{$SOURCE_ID_ARG}"
+    const val ACCOUNT = "account/{$ACCOUNT_ID_ARG}"
     const val ADD_TRANSACTION = "add-transaction"
     const val EDIT_TRANSACTION = "edit-transaction/{$TRANSACTION_ID_ARG}"
     const val EDIT_TRANSFER = "edit-transfer/{$TRANSFER_ID_ARG}"
@@ -58,7 +58,7 @@ private object Routes {
     const val IMPORT = "import"
     const val PROFILES = "import-profiles"
 
-    fun account(sourceId: Long) = "account/$sourceId"
+    fun account(accountId: Long) = "account/$accountId"
     fun editTransaction(id: Long) = "edit-transaction/$id"
     fun editTransfer(id: Long) = "edit-transfer/$id"
 }
@@ -152,7 +152,7 @@ fun FinanseNavHost() {
             }
             composable(
                 route = Routes.ACCOUNT,
-                arguments = listOf(navArgument(SOURCE_ID_ARG) { type = NavType.LongType }),
+                arguments = listOf(navArgument(ACCOUNT_ID_ARG) { type = NavType.LongType }),
             ) {
                 AccountScreen(onBack = goBack)
             }

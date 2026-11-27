@@ -129,8 +129,8 @@ class ColumnMatchingTest {
 
     @Test
     fun `a saved profile reads files with the same header and no others`() {
-        val source = readStatement(splitAmounts.toByteArray()) as StatementReadResult.UnknownTable
-        val profile = guessMapping(source.table).toProfile("custom-1", "Bank Przykładowy", source.table.header)!!
+        val account = readStatement(splitAmounts.toByteArray()) as StatementReadResult.UnknownTable
+        val profile = guessMapping(account.table).toProfile("custom-1", "Bank Przykładowy", account.table.header)!!
 
         val read = readStatement(splitAmounts.toByteArray(), BUILT_IN_PROFILES + profile) as StatementReadResult.Read
         val otherHeader = splitAmounts.replaceFirst("Waluta", "Waluta;Saldo")

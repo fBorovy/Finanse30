@@ -11,13 +11,13 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.statement.BUILT_IN_PROFILES
 import com.fborowy.finanse30.domain.statement.BatchResult
 import com.fborowy.finanse30.domain.statement.CUSTOM_PROFILE_PREFIX
@@ -41,7 +41,7 @@ import com.fborowy.finanse30.domain.statement.suggestKeyword
 import com.fborowy.finanse30.domain.statement.suggestedTitle
 import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
-import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
+import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
 import com.fborowy.finanse30.domain.usecase.PrepareImportUseCase
 import com.fborowy.finanse30.domain.usecase.SaveImportUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -64,14 +64,14 @@ private const val MAX_FILE_BYTES = 10 * 1024 * 1024
 /** How many rows at the top of a file are offered as the header. */
 private const val HEADER_CHOICES = 30
 
-enum class ImportStage { CHOOSING_FILE, READING, UNREADABLE, MATCHING_COLUMNS, CHOOSING_SOURCE, PREVIEW }
+enum class ImportStage { CHOOSING_FILE, READING, UNREADABLE, MATCHING_COLUMNS, CHOOSING_ACCOUNT, PREVIEW }
 
 /**
  * Matching the columns of a bank without a profile. [headerChoices] are rows that could be the
  * header; [check] shows what [mapping] reads, and is null until the mapping is complete.
  */
 data class ColumnMatchingState(
-    val source: RawTable,
+    val account: RawTable,
     val headerIndex: Int,
     val headerChoices: List<Int>,
     val table: Table,
@@ -95,8 +95,8 @@ data class ImportUiState(
     val bankName: String = "",
     val skippedCount: Int = 0,
     val alreadyImportedCount: Int = 0,
-    val sources: List<Source> = emptyList(),
-    val selectedSource: Source? = null,
+    val accounts: List<Account> = emptyList(),
+    val selectedAccount: Account? = null,
     val rows: List<ImportRowState> = emptyList(),
     val expenseCategories: List<Category> = emptyList(),
     val incomeCategories: List<Category> = emptyList(),
@@ -109,9 +109,9 @@ data class ImportUiState(
     /** What a name is being asked for, while the new-item dialog is open. */
     val creating: ImportNewItem? = null,
     val newItemError: AddNameResult? = null,
-    /** Set while asking whether to drop the changes made to the rows by switching to another source. */
-    val pendingSourceSwitch: SourceSwitch? = null,
-    /** Balances the statement states, saved as the source's balance entries. */
+    /** Set while asking whether to drop the changes made to the rows by switching to another account. */
+    val pendingAccountSwitch: AccountSwitch? = null,
+    /** Balances the statement states, saved as the account's balance entries. */
     val balances: List<StatementBalance> = emptyList(),
 ) {
     val problemCount: Int get() = rows.count { it.problem != null }
@@ -123,14 +123,14 @@ data class ImportUiState(
 @HiltViewModel
 class ImportViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val sourceRepository: SourceRepository,
+    private val accountRepository: AccountRepository,
     private val categoryRepository: CategoryRepository,
     private val currencyRepository: CurrencyRepository,
     private val importRepository: ImportRepository,
     private val accountNumberRepository: AccountNumberRepository,
     private val prepareImport: PrepareImportUseCase,
     private val saveImport: SaveImportUseCase,
-    private val addSource: AddSourceUseCase,
+    private val addAccount: AddAccountUseCase,
     private val addCategory: AddCategoryUseCase,
 ) : ViewModel() {
 
@@ -143,18 +143,18 @@ class ImportViewModel @Inject constructor(
         val accountNumber: String? = null,
         val skippedCount: Int = 0,
         val alreadyImportedCount: Int = 0,
-        val sourceId: Long? = null,
+        val accountId: Long? = null,
         val rows: List<ImportRowState> = emptyList(),
         val isSaving: Boolean = false,
         val importedCount: Int? = null,
         val matching: ColumnMatchingState? = null,
-        val source: RawTable? = null,
+        val account: RawTable? = null,
         val canMatchAgain: Boolean = false,
         val creating: ImportNewItem? = null,
         val newItemError: AddNameResult? = null,
-        // Whether the user changed anything in the rows, which switching the source would lose.
+        // Whether the user changed anything in the rows, which switching the account would lose.
         val isEdited: Boolean = false,
-        val pendingSourceSwitch: SourceSwitch? = null,
+        val pendingAccountSwitch: AccountSwitch? = null,
     )
 
     private val session = MutableStateFlow(Session())
@@ -169,24 +169,24 @@ class ImportViewModel @Inject constructor(
     var matchingBankName by mutableStateOf("")
         private set
 
-    /** The name typed for a source or category added from the import screen. */
+    /** The name typed for an account or category added from the import screen. */
     var newItemName by mutableStateOf("")
         private set
 
     val uiState: StateFlow<ImportUiState> = combine(
         session,
-        sourceRepository.observeSources(),
+        accountRepository.observeAccounts(),
         categoryRepository.observeCategories(TransactionType.EXPENSE),
         categoryRepository.observeCategories(TransactionType.INCOME),
         currencyRepository.observeCurrencyCodes(),
-    ) { session, sources, expense, income, currencies ->
+    ) { session, accounts, expense, income, currencies ->
         ImportUiState(
             stage = session.stage,
             bankName = session.bankName,
             skippedCount = session.skippedCount,
             alreadyImportedCount = session.alreadyImportedCount,
-            sources = sources,
-            selectedSource = sources.firstOrNull { it.id == session.sourceId },
+            accounts = accounts,
+            selectedAccount = accounts.firstOrNull { it.id == session.accountId },
             rows = session.rows,
             expenseCategories = expense,
             incomeCategories = income,
@@ -197,7 +197,7 @@ class ImportViewModel @Inject constructor(
             canMatchAgain = session.canMatchAgain,
             creating = session.creating,
             newItemError = session.newItemError,
-            pendingSourceSwitch = session.pendingSourceSwitch,
+            pendingAccountSwitch = session.pendingAccountSwitch,
             balances = session.balances,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
@@ -218,7 +218,7 @@ class ImportViewModel @Inject constructor(
             }
             when (result) {
                 StatementReadResult.Unreadable -> session.value = Session(stage = ImportStage.UNREADABLE)
-                is StatementReadResult.UnknownTable -> startMatching(result.source, result.headerIndex, bankName = "")
+                is StatementReadResult.UnknownTable -> startMatching(result.account, result.headerIndex, bankName = "")
                 is StatementReadResult.Read -> showStatement(result)
             }
         }
@@ -227,8 +227,8 @@ class ImportViewModel @Inject constructor(
     /** Offered when a profile the user made reads nothing from a file with its header. */
     fun matchColumnsAgain() {
         val current = session.value
-        val source = current.source ?: return
-        startMatching(source, detectHeaderIndex(source), bankName = current.bankName)
+        val account = current.account ?: return
+        startMatching(account, detectHeaderIndex(account), bankName = current.bankName)
     }
 
     fun onMatchingBankNameChange(name: String) {
@@ -238,7 +238,7 @@ class ImportViewModel @Inject constructor(
     /** Uses another row as the header, and guesses the columns again from it. */
     fun onHeaderRowChange(index: Int) {
         val matching = session.value.matching ?: return
-        val table = matching.source.withHeaderAt(index)
+        val table = matching.account.withHeaderAt(index)
         val mapping = guessMapping(table)
         updateMatching { it.copy(headerIndex = index, table = table, mapping = mapping, check = checkMapping(table, mapping)) }
     }
@@ -260,21 +260,21 @@ class ImportViewModel @Inject constructor(
         updateMatching { it.copy(isSaving = true) }
         viewModelScope.launch {
             val saved = importRepository.saveProfile(profile)
-            showStatement(readTable(matching.table, saved).copy(source = matching.source))
+            showStatement(readTable(matching.table, saved).copy(account = matching.account))
         }
     }
 
-    private fun startMatching(source: RawTable, headerIndex: Int, bankName: String) {
-        val table = source.withHeaderAt(headerIndex)
+    private fun startMatching(account: RawTable, headerIndex: Int, bankName: String) {
+        val table = account.withHeaderAt(headerIndex)
         val mapping = guessMapping(table)
         matchingBankName = bankName
         session.value = Session(
             stage = ImportStage.MATCHING_COLUMNS,
             matching = ColumnMatchingState(
-                source = source,
+                account = account,
                 headerIndex = headerIndex,
-                headerChoices = source.rows.take(HEADER_CHOICES).indices.filter { index ->
-                    source.rows[index].count { it.isNotBlank() } >= 2
+                headerChoices = account.rows.take(HEADER_CHOICES).indices.filter { index ->
+                    account.rows[index].count { it.isNotBlank() } >= 2
                 },
                 table = table,
                 mapping = mapping,
@@ -285,25 +285,25 @@ class ImportViewModel @Inject constructor(
 
     private suspend fun showStatement(result: StatementReadResult.Read) {
         session.value = Session(
-            stage = ImportStage.CHOOSING_SOURCE,
+            stage = ImportStage.CHOOSING_ACCOUNT,
             bankName = result.bankName,
             statementRows = result.rows,
             balances = result.balances,
             ownerNames = result.ownerNames,
             accountNumber = result.accountNumber,
             skippedCount = result.skippedCount,
-            source = result.source,
-            canMatchAgain = result.rows.isEmpty() && result.source != null &&
+            account = result.account,
+            canMatchAgain = result.rows.isEmpty() && result.account != null &&
                 result.profileId.orEmpty().startsWith(CUSTOM_PROFILE_PREFIX),
         )
-        // The source with the statement's account number is it. Otherwise one named like the bank,
+        // The account with the statement's account number is it. Otherwise one named like the bank,
         // such as "ING" or "mBank osobiste", most likely is.
-        val sources = sourceRepository.observeSources().first()
+        val accounts = accountRepository.observeAccounts().first()
         val numberedId = result.accountNumber?.let { number ->
-            accountNumberRepository.observeAccountNumbers().first().firstOrNull { it.number == number }?.sourceId
+            accountNumberRepository.observeAccountNumbers().first().firstOrNull { it.number == number }?.accountId
         }
-        (sources.firstOrNull { it.id == numberedId } ?: sources.firstOrNull { it.name.contains(result.bankName, ignoreCase = true) })
-            ?.let(::onSourceChange)
+        (accounts.firstOrNull { it.id == numberedId } ?: accounts.firstOrNull { it.name.contains(result.bankName, ignoreCase = true) })
+            ?.let(::onAccountChange)
     }
 
     private fun updateMatching(change: (ColumnMatchingState) -> ColumnMatchingState) = session.update { state ->
@@ -311,51 +311,51 @@ class ImportViewModel @Inject constructor(
     }
 
     /**
-     * Imports into [source], first asking whether to drop the changes made to the rows, because
-     * the rows are prepared again for the new source.
+     * Imports into [account], first asking whether to drop the changes made to the rows, because
+     * the rows are prepared again for the new account.
      */
-    fun chooseSource(source: Source) {
+    fun chooseAccount(account: Account) {
         val current = session.value
         when {
-            source.id == current.sourceId -> Unit
-            current.isEdited -> session.update { it.copy(pendingSourceSwitch = SourceSwitch.To(source)) }
-            else -> onSourceChange(source)
+            account.id == current.accountId -> Unit
+            current.isEdited -> session.update { it.copy(pendingAccountSwitch = AccountSwitch.To(account)) }
+            else -> onAccountChange(account)
         }
     }
 
-    /** Adds a source to import into, asking first like [chooseSource]. */
-    fun chooseNewSource() {
+    /** Adds an account to import into, asking first like [chooseAccount]. */
+    fun chooseNewAccount() {
         if (session.value.isEdited) {
-            session.update { it.copy(pendingSourceSwitch = SourceSwitch.ToNew) }
+            session.update { it.copy(pendingAccountSwitch = AccountSwitch.ToNew) }
         } else {
-            startNewItem(ImportNewItem.StatementSource)
+            startNewItem(ImportNewItem.StatementAccount)
         }
     }
 
-    fun confirmSourceSwitch() {
-        val switch = session.value.pendingSourceSwitch ?: return
-        session.update { it.copy(pendingSourceSwitch = null) }
+    fun confirmAccountSwitch() {
+        val switch = session.value.pendingAccountSwitch ?: return
+        session.update { it.copy(pendingAccountSwitch = null) }
         when (switch) {
-            is SourceSwitch.To -> onSourceChange(switch.source)
-            SourceSwitch.ToNew -> startNewItem(ImportNewItem.StatementSource)
+            is AccountSwitch.To -> onAccountChange(switch.account)
+            AccountSwitch.ToNew -> startNewItem(ImportNewItem.StatementAccount)
         }
     }
 
-    fun cancelSourceSwitch() {
-        session.update { it.copy(pendingSourceSwitch = null) }
+    fun cancelAccountSwitch() {
+        session.update { it.copy(pendingAccountSwitch = null) }
     }
 
-    /** Builds the preview for [source]; choosing another source starts the choices again. */
-    private fun onSourceChange(source: Source) {
+    /** Builds the preview for [account]; choosing another account starts the choices again. */
+    private fun onAccountChange(account: Account) {
         val rows = session.value.statementRows
-        session.update { it.copy(sourceId = source.id, isEdited = false) }
+        session.update { it.copy(accountId = account.id, isEdited = false) }
         viewModelScope.launch {
-            val preview = prepareImport(source.id, rows, session.value.ownerNames)
+            val preview = prepareImport(account.id, rows, session.value.ownerNames)
             keywords.clear()
             titles.clear()
             preview.rows.forEachIndexed { index, row -> keywords[index] = row.rule ?: suggestKeyword(row.row.payee) }
             session.update {
-                if (it.sourceId != source.id) return@update it
+                if (it.accountId != account.id) return@update it
                 it.copy(
                     stage = ImportStage.PREVIEW,
                     rows = preview.rows.map { row -> ImportRowState(row) },
@@ -365,9 +365,9 @@ class ImportViewModel @Inject constructor(
         }
     }
 
-    /** Asks for a name for [item]. A source for the statement is named after its bank to begin with. */
+    /** Asks for a name for [item]. An account for the statement is named after its bank to begin with. */
     fun startNewItem(item: ImportNewItem) {
-        newItemName = if (item == ImportNewItem.StatementSource) session.value.bankName else ""
+        newItemName = if (item == ImportNewItem.StatementAccount) session.value.bankName else ""
         session.update { it.copy(creating = item, newItemError = null) }
     }
 
@@ -382,7 +382,7 @@ class ImportViewModel @Inject constructor(
 
     /**
      * Adds the item and picks it where it was asked for, as if it had been chosen from the list:
-     * the statement is imported into a new source, and a row's new category or other source also
+     * the statement is imported into a new account, and a row's new category or other account also
      * fills in similar rows.
      */
     fun createNewItem() {
@@ -391,7 +391,7 @@ class ImportViewModel @Inject constructor(
             val name = newItemName.trim()
             val result = when (item) {
                 is ImportNewItem.Category -> addCategory(name, item.type)
-                ImportNewItem.StatementSource, is ImportNewItem.OtherSource -> addSource(name)
+                ImportNewItem.StatementAccount, is ImportNewItem.OtherAccount -> addAccount(name)
             }
             if (result != AddNameResult.ADDED) {
                 session.update { it.copy(newItemError = result) }
@@ -402,14 +402,14 @@ class ImportViewModel @Inject constructor(
                 is ImportNewItem.Category -> categoryRepository.observeCategories(item.type).first()
                     .firstOrNull { it.name.equals(name, ignoreCase = true) }
                     ?.let { onCategoryChange(item.rowIndex, it) }
-                ImportNewItem.StatementSource -> findSource(name)?.let(::onSourceChange)
-                is ImportNewItem.OtherSource -> findSource(name)?.let { onOtherSourceChange(item.rowIndex, it) }
+                ImportNewItem.StatementAccount -> findAccount(name)?.let(::onAccountChange)
+                is ImportNewItem.OtherAccount -> findAccount(name)?.let { onOtherAccountChange(item.rowIndex, it) }
             }
         }
     }
 
-    private suspend fun findSource(name: String): Source? =
-        sourceRepository.observeSources().first().firstOrNull { it.name.equals(name, ignoreCase = true) }
+    private suspend fun findAccount(name: String): Account? =
+        accountRepository.observeAccounts().first().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /**
      * Switches between a transaction, a transfer and skipping. A transaction is an expense when money
@@ -422,7 +422,7 @@ class ImportViewModel @Inject constructor(
             } else {
                 ImportDecision.Income((it.preview.decision as? ImportDecision.Income)?.categoryId)
             }
-            DecisionKind.TRANSFER -> ImportDecision.Transfer((it.preview.decision as? ImportDecision.Transfer)?.otherSourceId)
+            DecisionKind.TRANSFER -> ImportDecision.Transfer((it.preview.decision as? ImportDecision.Transfer)?.otherAccountId)
             DecisionKind.SKIP -> ImportDecision.Skip
         }
         it.copy(preview = it.preview.copy(decision = decision, rule = null))
@@ -444,10 +444,10 @@ class ImportViewModel @Inject constructor(
         }
     }
 
-    /** Sets the other source of a transfer, and fills it in for similar transfers like [onCategoryChange]. */
-    fun onOtherSourceChange(index: Int, source: Source) {
-        applyToSimilar(index, ImportDecision.Transfer(source.id)) {
-            it is ImportDecision.Transfer && it.otherSourceId == null
+    /** Sets the other account of a transfer, and fills it in for similar transfers like [onCategoryChange]. */
+    fun onOtherAccountChange(index: Int, account: Account) {
+        applyToSimilar(index, ImportDecision.Transfer(account.id)) {
+            it is ImportDecision.Transfer && it.otherAccountId == null
         }
     }
 
@@ -507,13 +507,13 @@ class ImportViewModel @Inject constructor(
 
     fun save() {
         val current = session.value
-        val sourceId = current.sourceId ?: return
+        val accountId = current.accountId ?: return
         if (current.isSaving || current.importedCount != null) return
         session.update { it.copy(isSaving = true) }
 
         viewModelScope.launch {
             val result = saveImport(
-                sourceId,
+                accountId,
                 current.rows.mapIndexed { index, row -> row.preview.copy(title = titles[index] ?: row.preview.title) },
                 rulesToSave(current.rows),
                 current.balances,
@@ -549,7 +549,7 @@ class ImportViewModel @Inject constructor(
             val target = when (val decision = preview.decision) {
                 is ImportDecision.Expense -> decision.categoryId?.let { PayeeRuleTarget.Category(it) }
                 is ImportDecision.Income -> decision.categoryId?.let { PayeeRuleTarget.Category(it) }
-                is ImportDecision.Transfer -> decision.otherSourceId?.let { PayeeRuleTarget.OwnSource(it) }
+                is ImportDecision.Transfer -> decision.otherAccountId?.let { PayeeRuleTarget.OwnAccount(it) }
                 ImportDecision.Skip -> null
             }
             // Only a title that differs from the bank's text is worth remembering.
@@ -600,22 +600,22 @@ class ImportViewModel @Inject constructor(
 
 enum class DecisionKind { TRANSACTION, TRANSFER, SKIP }
 
-/** A switch of the source the statement is imported into, waiting for the user to confirm it. */
-sealed interface SourceSwitch {
-    data class To(val source: Source) : SourceSwitch
-    data object ToNew : SourceSwitch
+/** A switch of the account the statement is imported into, waiting for the user to confirm it. */
+sealed interface AccountSwitch {
+    data class To(val account: Account) : AccountSwitch
+    data object ToNew : AccountSwitch
 }
 
 /** Something added from the import screen without leaving it. */
 sealed interface ImportNewItem {
-    /** The source the statement belongs to. */
-    data object StatementSource : ImportNewItem
+    /** The account the statement belongs to. */
+    data object StatementAccount : ImportNewItem
 
     /** A category for the row at [rowIndex]. */
     data class Category(val rowIndex: Int, val type: TransactionType) : ImportNewItem
 
-    /** The other source of the transfer at [rowIndex]. */
-    data class OtherSource(val rowIndex: Int) : ImportNewItem
+    /** The other account of the transfer at [rowIndex]. */
+    data class OtherAccount(val rowIndex: Int) : ImportNewItem
 }
 
 val ImportDecision.kind: DecisionKind

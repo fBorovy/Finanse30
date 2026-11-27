@@ -4,8 +4,8 @@ package com.fborowy.finanse30.domain.model
 sealed interface PayeeRuleTarget {
     data class Category(val categoryId: Long) : PayeeRuleTarget
 
-    /** A transfer between the imported source and this one, such as a top-up of another account. */
-    data class OwnSource(val sourceId: Long) : PayeeRuleTarget
+    /** A transfer between the imported account and this one, such as a top-up of another account. */
+    data class OwnAccount(val accountId: Long) : PayeeRuleTarget
 }
 
 /**
@@ -22,7 +22,7 @@ data class ImportedTransaction(val input: TransactionInput, val importKey: Strin
 
 /**
  * A transfer created by an import. Each of the two accounts' statements lists it under its own
- * key, so it keeps one for the source it left and one for the source it reached.
+ * key, so it keeps one for the account it left and one for the account it reached.
  */
 data class ImportedTransfer(val input: TransferInput, val fromImportKey: String?, val toImportKey: String?)
 
@@ -40,6 +40,6 @@ data class ImportBatch(
     val existingEntryKeys: ExistingEntryKeys = ExistingEntryKeys(),
     /** New or changed rules; a rule with the same keyword, ignoring case, is replaced. */
     val rules: List<NewPayeeRule> = emptyList(),
-    /** Balances the statement states; each replaces any entry for the same source, currency and day. */
+    /** Balances the statement states; each replaces any entry for the same account, currency and day. */
     val balances: List<BalanceEntryInput> = emptyList(),
 )

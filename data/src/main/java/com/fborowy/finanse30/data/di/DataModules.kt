@@ -26,7 +26,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_13_14
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.SeedCallback
-import com.fborowy.finanse30.data.local.SourceDao
+import com.fborowy.finanse30.data.local.AccountDao
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransferDao
 import com.fborowy.finanse30.data.repository.AccountNumberRepositoryImpl
@@ -38,7 +38,7 @@ import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
 import com.fborowy.finanse30.data.repository.OwnerNameRepositoryImpl
 import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
-import com.fborowy.finanse30.data.repository.SourceRepositoryImpl
+import com.fborowy.finanse30.data.repository.AccountRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
@@ -50,7 +50,7 @@ import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import dagger.Binds
@@ -88,7 +88,7 @@ internal object DatabaseModule {
             .build()
 
     @Provides
-    fun provideSourceDao(database: FinanseDatabase): SourceDao = database.sourceDao()
+    fun provideAccountDao(database: FinanseDatabase): AccountDao = database.accountDao()
 
     @Provides
     fun provideCategoryDao(database: FinanseDatabase): CategoryDao = database.categoryDao()
@@ -129,7 +129,7 @@ internal object DatabaseModule {
 internal abstract class RepositoryModule {
 
     @Binds
-    abstract fun bindSourceRepository(impl: SourceRepositoryImpl): SourceRepository
+    abstract fun bindAccountRepository(impl: AccountRepositoryImpl): AccountRepository
 
     @Binds
     abstract fun bindCategoryRepository(impl: CategoryRepositoryImpl): CategoryRepository

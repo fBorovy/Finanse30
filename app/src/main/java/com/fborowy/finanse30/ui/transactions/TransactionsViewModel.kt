@@ -8,13 +8,13 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.list.EntryKind
 import com.fborowy.finanse30.domain.list.TransactionListItem
 import com.fborowy.finanse30.domain.list.buildListItems
-import com.fborowy.finanse30.domain.list.fromSource
+import com.fborowy.finanse30.domain.list.fromAccount
 import com.fborowy.finanse30.domain.list.inCategories
 import com.fborowy.finanse30.domain.list.matching
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.EntryIds
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
@@ -28,12 +28,12 @@ import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
-import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
+import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
 import javax.inject.Inject
@@ -90,9 +90,9 @@ data class TransactionsUiState(
     val sort: TransactionSort = TransactionSort.NEWEST,
     /** The kinds of entries shown; empty shows all of them. */
     val kinds: Set<EntryKind> = emptySet(),
-    /** The source whose entries are shown, or null for every source. */
-    val sourceId: Long? = null,
-    val sources: List<Source> = emptyList(),
+    /** The account whose entries are shown, or null for every account. */
+    val accountId: Long? = null,
+    val accounts: List<Account> = emptyList(),
     /** The categories whose transactions are shown; empty shows every category. */
     val categoryIds: Set<Long> = emptySet(),
     val expenseCategories: List<Category> = emptyList(),
@@ -113,16 +113,16 @@ private data class Loaded(
     val transfers: List<Transfer>,
     /** Balance entries dated within the period, as what they added to the calculated balance. */
     val corrections: List<BalanceCorrection>,
-    val sources: List<Source>,
+    val accounts: List<Account>,
     /** Links touching the period, including paybacks from other months. */
     val refunds: Refunds,
 )
 
-/** How the user arranged the list: its order, and the kinds of entries, the source and the categories it shows. */
+/** How the user arranged the list: its order, and the kinds of entries, the account and the categories it shows. */
 private data class ListOptions(
     val sort: TransactionSort = TransactionSort.NEWEST,
     val kinds: Set<EntryKind> = emptySet(),
-    val sourceId: Long? = null,
+    val accountId: Long? = null,
     val categoryIds: Set<Long> = emptySet(),
 )
 
@@ -138,8 +138,8 @@ private data class Lookups(
 class TransactionsViewModel @Inject constructor(
     transactionRepository: TransactionRepository,
     transferRepository: TransferRepository,
-    sourceRepository: SourceRepository,
-    observeBalances: ObserveSourceBalancesUseCase,
+    accountRepository: AccountRepository,
+    observeBalances: ObserveAccountBalancesUseCase,
     refundRepository: RefundRepository,
     categoryRepository: CategoryRepository,
     private val entryRepository: EntryRepository,
@@ -160,15 +160,15 @@ class TransactionsViewModel @Inject constructor(
             transactionRepository.observeTransactions(period.range),
             transferRepository.observeTransfers(period.range),
             observeBalances(),
-            sourceRepository.observeSources(),
+            accountRepository.observeAccounts(),
             refundRepository.observeLinks(period.range),
-        ) { transactions, transfers, balances, sources, links ->
+        ) { transactions, transfers, balances, accounts, links ->
             Loaded(
                 period = period,
                 transactions = transactions,
                 transfers = transfers,
                 corrections = balances.corrections().filter { it.entry.date in period.range },
-                sources = sources,
+                accounts = accounts,
                 refunds = Refunds(links),
             )
         }
@@ -182,12 +182,12 @@ class TransactionsViewModel @Inject constructor(
     )
 
     init {
-        // A deleted or merged source's or category's id could later be given to a new one, so the filter drops it.
+        // A deleted or merged account's or category's id could later be given to a new one, so the filter drops it.
         viewModelScope.launch {
-            sourceRepository.observeSources().collect { sources ->
+            accountRepository.observeAccounts().collect { accounts ->
                 options.update { current ->
-                    val id = current.sourceId
-                    if (id != null && sources.none { it.id == id }) current.copy(sourceId = null) else current
+                    val id = current.accountId
+                    if (id != null && accounts.none { it.id == id }) current.copy(accountId = null) else current
                 }
             }
         }
@@ -206,22 +206,22 @@ class TransactionsViewModel @Inject constructor(
         selection,
         lookups,
     ) { loaded, options, expanded, selection, lookups ->
-        val (period, transactions, transfers, corrections, sources, refunds) = loaded
-        val (sort, kinds, sourceId, categoryIds) = options
-        val sourceNames = sources.associate { it.id to it.name }
+        val (period, transactions, transfers, corrections, accounts, refunds) = loaded
+        val (sort, kinds, accountId, categoryIds) = options
+        val accountNames = accounts.associate { it.id to it.name }
         TransactionsUiState(
             period = period,
             isLoading = false,
             sort = sort,
             kinds = kinds,
-            sourceId = sourceId,
-            sources = sources,
+            accountId = accountId,
+            accounts = accounts,
             categoryIds = categoryIds,
             expenseCategories = lookups.expenseCategories,
             incomeCategories = lookups.incomeCategories,
-            items = buildListItems(transactions, transfers, sort, corrections, sourceNames, kinds, sourceId, refunds, categoryIds),
+            items = buildListItems(transactions, transfers, sort, corrections, accountNames, kinds, accountId, refunds, categoryIds),
             expandedGroupIds = expanded,
-            totals = summarize(kinds.matching(transactions.fromSource(sourceId).inCategories(categoryIds)), refunds),
+            totals = summarize(kinds.matching(transactions.fromAccount(accountId).inCategories(categoryIds)), refunds),
             refunds = refunds,
             selection = selection,
             groups = lookups.groups,
@@ -254,9 +254,9 @@ class TransactionsViewModel @Inject constructor(
         clearSelection()
     }
 
-    /** Shows only the entries of the source with [sourceId], or of every source if it's null. Selected entries are unselected, as with kinds. */
-    fun chooseSource(sourceId: Long?) {
-        options.update { it.copy(sourceId = sourceId) }
+    /** Shows only the entries of the account with [accountId], or of every account if it's null. Selected entries are unselected, as with kinds. */
+    fun chooseAccount(accountId: Long?) {
+        options.update { it.copy(accountId = accountId) }
         clearSelection()
     }
 

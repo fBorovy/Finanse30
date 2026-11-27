@@ -15,34 +15,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.fborowy.finanse30.R
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 
-/** A chip narrowing what's shown to one source, chosen from a menu. With none chosen, every source counts. */
+/** A chip narrowing what's shown to one account, chosen from a menu. With none chosen, every account counts. */
 @Composable
-fun SourceFilterChip(sources: List<Source>, selectedId: Long?, onChoose: (Long?) -> Unit) {
+fun AccountFilterChip(accounts: List<Account>, selectedId: Long?, onChoose: (Long?) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
-    val selected = sources.firstOrNull { it.id == selectedId }
+    val selected = accounts.firstOrNull { it.id == selectedId }
     Box {
         FilterChip(
             selected = selected != null,
             onClick = { isOpen = true },
-            label = { Text(selected?.name ?: stringResource(R.string.filter_all_sources), maxLines = 1) },
+            label = { Text(selected?.name ?: stringResource(R.string.filter_all_accounts), maxLines = 1) },
             trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
         )
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.filter_all_sources)) },
+                text = { Text(stringResource(R.string.filter_all_accounts)) },
                 onClick = {
                     isOpen = false
                     onChoose(null)
                 },
             )
-            sources.forEach { source ->
+            accounts.forEach { account ->
                 DropdownMenuItem(
-                    text = { Text(source.name) },
+                    text = { Text(account.name) },
                     onClick = {
                         isOpen = false
-                        onChoose(source.id)
+                        onChoose(account.id)
                     },
                 )
             }

@@ -22,10 +22,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.money.CurrencyAmount
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.usecase.AddNameResult
-import com.fborowy.finanse30.domain.usecase.AddSourceUseCase
-import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
+import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
+import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
 import com.fborowy.finanse30.ui.components.NameListContent
 import com.fborowy.finanse30.ui.components.NamedItem
 import com.fborowy.finanse30.ui.components.amountsText
@@ -41,16 +41,16 @@ import kotlinx.coroutines.launch
 
 data class AccountsUiState(
     val items: List<NamedItem> = emptyList(),
-    /** Today's balance of each source by id; a source without a balance entry has none. */
+    /** Today's balance of each account by id; an account without a balance entry has none. */
     val balances: Map<Long, List<CurrencyAmount>> = emptyMap(),
     val error: AddNameResult? = null,
 )
 
 @HiltViewModel
 class AccountsViewModel @Inject constructor(
-    repository: SourceRepository,
-    observeBalances: ObserveSourceBalancesUseCase,
-    private val addSource: AddSourceUseCase,
+    repository: AccountRepository,
+    observeBalances: ObserveAccountBalancesUseCase,
+    private val addAccount: AddAccountUseCase,
 ) : ViewModel() {
 
     private val error = MutableStateFlow<AddNameResult?>(null)
@@ -59,14 +59,14 @@ class AccountsViewModel @Inject constructor(
         private set
 
     val uiState: StateFlow<AccountsUiState> = combine(
-        repository.observeSources(),
+        repository.observeAccounts(),
         observeBalances(),
         error,
-    ) { sources, balances, error ->
+    ) { accounts, balances, error ->
         val today = LocalDate.now()
         AccountsUiState(
-            items = sources.map { NamedItem(it.id, it.name) },
-            balances = sources.associate { it.id to balances.balances(it.id, today) },
+            items = accounts.map { NamedItem(it.id, it.name) },
+            balances = accounts.associate { it.id to balances.balances(it.id, today) },
             error = error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountsUiState())
@@ -78,14 +78,14 @@ class AccountsViewModel @Inject constructor(
 
     fun add() {
         viewModelScope.launch {
-            val result = addSource(newName)
+            val result = addAccount(newName)
             if (result == AddNameResult.ADDED) newName = ""
             error.value = result.takeUnless { it == AddNameResult.ADDED }
         }
     }
 }
 
-/** Every source with its balance today. Tapping one opens its balance history. */
+/** Every account with its balance today. Tapping one opens its balance history. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountsScreen(
@@ -100,7 +100,7 @@ fun AccountsScreen(
         NameListContent(
             items = state.items,
             newName = viewModel.newName,
-            newNameLabel = stringResource(R.string.sources_new),
+            newNameLabel = stringResource(R.string.accounts_new),
             error = state.error,
             hint = stringResource(R.string.accounts_hint),
             onNewNameChange = viewModel::onNewNameChange,

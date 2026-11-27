@@ -10,9 +10,9 @@ import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.RefundLink
-import com.fborowy.finanse30.domain.model.Source
-import com.fborowy.finanse30.domain.model.SourceEntries
-import com.fborowy.finanse30.domain.model.transfersKeptOnOtherSources
+import com.fborowy.finanse30.domain.model.Account
+import com.fborowy.finanse30.domain.model.AccountEntries
+import com.fborowy.finanse30.domain.model.transfersKeptOnOtherAccounts
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -22,39 +22,39 @@ import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.statement.TableProfile
 import kotlinx.coroutines.flow.Flow
 
-interface SourceRepository {
-    fun observeSources(): Flow<List<Source>>
+interface AccountRepository {
+    fun observeAccounts(): Flow<List<Account>>
 
-    /** Returns false if a source with this name already exists. */
-    suspend fun addSource(name: String): Boolean
+    /** Returns false if an account with this name already exists. */
+    suspend fun addAccount(name: String): Boolean
 
-    /** The name must not be used by another source. */
-    suspend fun renameSource(id: Long, name: String)
+    /** The name must not be used by another account. */
+    suspend fun renameAccount(id: Long, name: String)
 
-    /** Marks the source as an investment account, or back as an ordinary one. */
+    /** Marks the account as an investment account, or back as an ordinary one. */
     suspend fun setInvestment(id: Long, isInvestment: Boolean)
 
-    /** How many transactions and transfers use the source. */
-    suspend fun countSourceUses(id: Long): Int
+    /** How many transactions and transfers use the account. */
+    suspend fun countAccountUses(id: Long): Int
 
     /**
-     * Deletes the source after moving its transactions, transfers and payee rules to the source
+     * Deletes the account after moving its transactions, transfers and payee rules to the account
      * with [replacementId]. The replacement's balance becomes both balances added together, on
-     * every day. Without a replacement the source must be unused; its rules and balance entries
+     * every day. Without a replacement the account must be unused; its rules and balance entries
      * are deleted.
      */
-    suspend fun deleteSource(id: Long, replacementId: Long?)
+    suspend fun deleteAccount(id: Long, replacementId: Long?)
 
-    /** The source's transactions and transfers, for deleting it together with them. */
-    suspend fun getSourceEntries(id: Long): SourceEntries
+    /** The account's transactions and transfers, for deleting it together with them. */
+    suspend fun getAccountEntries(id: Long): AccountEntries
 
     /**
-     * Deletes the source with its transactions, balance entries and payee rules, all or nothing.
-     * Its transfers with other sources stay on those as transactions, as [transfersKeptOnOtherSources]
+     * Deletes the account with its transactions, balance entries and payee rules, all or nothing.
+     * Its transfers with other accounts stay on those as transactions, as [transfersKeptOnOtherAccounts]
      * makes them, so their balances don't change; the categories are needed only for the directions
      * that have transfers. Groups left with no transactions are deleted too.
      */
-    suspend fun deleteSourceWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?)
+    suspend fun deleteAccountWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?)
 }
 
 interface CategoryRepository {
@@ -96,7 +96,7 @@ interface AccountNumberRepository {
     fun observeAccountNumbers(): Flow<List<AccountNumber>>
 
     /** [number] must be normalized. Returns false if some Konto already has it. */
-    suspend fun addAccountNumber(sourceId: Long, number: String): Boolean
+    suspend fun addAccountNumber(accountId: Long, number: String): Boolean
 
     suspend fun deleteAccountNumber(number: String)
 }
@@ -201,7 +201,7 @@ interface BalanceRepository {
     suspend fun getBalanceEntry(id: Long): BalanceEntry?
 
     /**
-     * Adds an entry, or updates the one with [id]. Another entry for the same source, currency
+     * Adds an entry, or updates the one with [id]. Another entry for the same account, currency
      * and day is replaced, because a day has one balance.
      */
     suspend fun saveBalanceEntry(id: Long?, input: BalanceEntryInput)

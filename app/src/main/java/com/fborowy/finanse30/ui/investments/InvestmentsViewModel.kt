@@ -2,12 +2,12 @@ package com.fborowy.finanse30.ui.investments
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.money.InvestmentSummary
 import com.fborowy.finanse30.domain.money.summarizeInvestments
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
-import com.fborowy.finanse30.domain.usecase.ObserveSourceBalancesUseCase
+import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -21,30 +21,30 @@ import kotlinx.coroutines.launch
 data class InvestmentsUiState(
     val isLoading: Boolean = true,
     val summary: InvestmentSummary = InvestmentSummary(emptyList(), emptyList()),
-    /** Every source, for choosing which are investment accounts. */
-    val sources: List<Source> = emptyList(),
+    /** Every account, for choosing which are investment accounts. */
+    val accounts: List<Account> = emptyList(),
     val isChoosingAccounts: Boolean = false,
 )
 
 @HiltViewModel
 class InvestmentsViewModel @Inject constructor(
-    private val sourceRepository: SourceRepository,
+    private val accountRepository: AccountRepository,
     transferRepository: TransferRepository,
-    observeBalances: ObserveSourceBalancesUseCase,
+    observeBalances: ObserveAccountBalancesUseCase,
 ) : ViewModel() {
 
     private val isChoosingAccounts = MutableStateFlow(false)
 
     val uiState: StateFlow<InvestmentsUiState> = combine(
-        sourceRepository.observeSources(),
+        accountRepository.observeAccounts(),
         transferRepository.observeAllTransfers(),
         observeBalances(),
         isChoosingAccounts,
-    ) { sources, transfers, balances, isChoosing ->
+    ) { accounts, transfers, balances, isChoosing ->
         InvestmentsUiState(
             isLoading = false,
-            summary = summarizeInvestments(sources, transfers, balances, LocalDate.now()),
-            sources = sources,
+            summary = summarizeInvestments(accounts, transfers, balances, LocalDate.now()),
+            accounts = accounts,
             isChoosingAccounts = isChoosing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), InvestmentsUiState())
@@ -57,7 +57,7 @@ class InvestmentsViewModel @Inject constructor(
         isChoosingAccounts.value = false
     }
 
-    fun setInvestment(sourceId: Long, isInvestment: Boolean) {
-        viewModelScope.launch { sourceRepository.setInvestment(sourceId, isInvestment) }
+    fun setInvestment(accountId: Long, isInvestment: Boolean) {
+        viewModelScope.launch { accountRepository.setInvestment(accountId, isInvestment) }
     }
 }

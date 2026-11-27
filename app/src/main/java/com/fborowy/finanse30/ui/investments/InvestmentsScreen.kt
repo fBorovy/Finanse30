@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.CurrencyGain
 import com.fborowy.finanse30.domain.money.InvestmentAccount
@@ -60,7 +60,7 @@ fun InvestmentsScreen(
 
     if (state.isChoosingAccounts) {
         AccountPicker(
-            sources = state.sources,
+            accounts = state.accounts,
             onToggle = viewModel::setInvestment,
             onDismiss = viewModel::stopChoosingAccounts,
         )
@@ -105,8 +105,8 @@ fun InvestmentsScreen(
                 if (accounts.isNotEmpty()) {
                     item(key = "total") { TotalCard(state.summary) }
                 }
-                items(accounts, key = { it.source.id }) { account ->
-                    AccountCard(account, onClick = { onOpenAccount(account.source.id) })
+                items(accounts, key = { it.account.id }) { investment ->
+                    AccountCard(investment, onClick = { onOpenAccount(investment.account.id) })
                 }
             }
         }
@@ -150,30 +150,30 @@ private fun TotalCard(summary: InvestmentSummary) {
 }
 
 @Composable
-private fun AccountCard(account: InvestmentAccount, onClick: () -> Unit) {
+private fun AccountCard(investment: InvestmentAccount, onClick: () -> Unit) {
     // A clickable card already reads out its contents as one item.
     OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Text(account.source.name, style = MaterialTheme.typography.titleMedium)
-            if (account.value.isEmpty()) {
+            Text(investment.account.name, style = MaterialTheme.typography.titleMedium)
+            if (investment.value.isEmpty()) {
                 TextLine(stringResource(R.string.investments_value), stringResource(R.string.balance_missing))
             } else {
-                AmountLine(stringResource(R.string.investments_value), account.value, isEmphasised = true)
-                account.valueDate?.let {
+                AmountLine(stringResource(R.string.investments_value), investment.value, isEmphasised = true)
+                investment.valueDate?.let {
                     Text(
                         stringResource(R.string.investments_value_date, it.toDisplayText()),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                GainLine(stringResource(R.string.investments_gain), account.gain)
+                GainLine(stringResource(R.string.investments_gain), investment.gain)
             }
-            AmountLine(stringResource(R.string.investments_paid_in), account.paidIn)
-            AmountLine(stringResource(R.string.investments_withdrawn), account.withdrawn)
-            AmountLine(stringResource(R.string.investments_net), account.net)
+            AmountLine(stringResource(R.string.investments_paid_in), investment.paidIn)
+            AmountLine(stringResource(R.string.investments_withdrawn), investment.withdrawn)
+            AmountLine(stringResource(R.string.investments_net), investment.net)
         }
     }
 }
@@ -229,8 +229,8 @@ private fun TextLine(
 
 @Composable
 private fun AccountPicker(
-    sources: List<Source>,
-    onToggle: (sourceId: Long, isInvestment: Boolean) -> Unit,
+    accounts: List<Account>,
+    onToggle: (accountId: Long, isInvestment: Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -238,20 +238,20 @@ private fun AccountPicker(
         title = { Text(stringResource(R.string.investments_picker_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                sources.forEach { source ->
+                accounts.forEach { account ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
                             .toggleable(
-                                value = source.isInvestment,
+                                value = account.isInvestment,
                                 role = Role.Checkbox,
-                                onValueChange = { onToggle(source.id, it) },
+                                onValueChange = { onToggle(account.id, it) },
                             )
                             .padding(vertical = 4.dp),
                     ) {
-                        Checkbox(checked = source.isInvestment, onCheckedChange = null)
-                        Text(source.name, modifier = Modifier.padding(start = 12.dp))
+                        Checkbox(checked = account.isInvestment, onCheckedChange = null)
+                        Text(account.name, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
                 Text(

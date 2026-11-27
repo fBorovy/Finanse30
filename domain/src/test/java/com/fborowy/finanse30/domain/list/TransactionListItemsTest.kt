@@ -90,9 +90,9 @@ class TransactionListItemsTest {
     }
 
     @Test
-    fun `balance corrections get their own rows with their source, ordered by date or by the size of the difference`() {
+    fun `balance corrections get their own rows with their account, ordered by date or by the size of the difference`() {
         val correction = BalanceCorrection(
-            BalanceEntry(id = 9, sourceId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
+            BalanceEntry(id = 9, accountId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
             isFirst = false,
             differenceMinor = -2500,
         )
@@ -111,7 +111,7 @@ class TransactionListItemsTest {
     @Test
     fun `a correction with no difference only confirms the balance and gets no row`() {
         val confirmed = BalanceCorrection(
-            BalanceEntry(id = 10, sourceId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
+            BalanceEntry(id = 10, accountId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
             isFirst = false,
             differenceMinor = 0,
         )
@@ -123,7 +123,7 @@ class TransactionListItemsTest {
 
     private val deposit = transfer(id = 1, day = 3, sentAmountMinor = 1500)
     private val correction = BalanceCorrection(
-        BalanceEntry(id = 9, sourceId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
+        BalanceEntry(id = 9, accountId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),
         isFirst = false,
         differenceMinor = -2500,
     )
@@ -169,37 +169,37 @@ class TransactionListItemsTest {
         assertEquals(transactions, emptySet<EntryKind>().matching(transactions))
     }
 
-    // Source 1 has every transaction above, source 2 these two and the transfer's money, source 3 the correction.
-    private val bankShopping = transaction(id = 10, day = 6, amountMinor = 700, sourceId = 2)
-    private val bankHotel = transaction(id = 11, day = 7, amountMinor = 900, group = trip, sourceId = 2)
+    // Account 1 has every transaction above, account 2 these two and the transfer's money, account 3 the correction.
+    private val bankShopping = transaction(id = 10, day = 6, amountMinor = 700, accountId = 2)
+    private val bankHotel = transaction(id = 11, day = 7, amountMinor = 900, group = trip, accountId = 2)
 
-    private fun ofSource(sourceId: Long?, vararg kinds: EntryKind) = buildListItems(
+    private fun ofAccount(accountId: Long?, vararg kinds: EntryKind) = buildListItems(
         transactions + bankShopping + bankHotel,
         listOf(deposit),
         TransactionSort.NEWEST,
         listOf(correction),
         kinds = kinds.toSet(),
-        sourceId = sourceId,
+        accountId = accountId,
     )
 
     @Test
-    fun `no source picked shows every source's rows`() {
+    fun `no account picked shows every account's rows`() {
         assertEquals(
             listOf("group 7", "10", "4", "transfer 1", "correction 9", "1"),
-            ofSource(null).labels(),
+            ofAccount(null).labels(),
         )
     }
 
     @Test
-    fun `picking a source shows its transactions and corrections and the transfers it sent or received`() {
-        assertEquals(listOf("group 7", "10", "transfer 1"), ofSource(2).labels())
-        assertEquals(listOf("group 7", "4", "transfer 1", "1"), ofSource(1).labels())
-        assertEquals(listOf("correction 9"), ofSource(3).labels())
+    fun `picking an account shows its transactions and corrections and the transfers it sent or received`() {
+        assertEquals(listOf("group 7", "10", "transfer 1"), ofAccount(2).labels())
+        assertEquals(listOf("group 7", "4", "transfer 1", "1"), ofAccount(1).labels())
+        assertEquals(listOf("correction 9"), ofAccount(3).labels())
     }
 
     @Test
-    fun `a group keeps and totals only its transactions from the picked source`() {
-        val group = ofSource(2).first() as TransactionListItem.Group
+    fun `a group keeps and totals only its transactions from the picked account`() {
+        val group = ofAccount(2).first() as TransactionListItem.Group
 
         assertEquals(listOf(bankHotel), group.transactions)
         assertEquals(listOf(CurrencyAmount("PLN", 900)), group.totals.expenses)
@@ -207,9 +207,9 @@ class TransactionListItemsTest {
     }
 
     @Test
-    fun `a source and kinds narrow the list together`() {
-        assertEquals(listOf("group 7", "10"), ofSource(2, EntryKind.EXPENSE).labels())
-        assertEquals(emptyList<String>(), ofSource(3, EntryKind.TRANSFER).labels())
+    fun `an account and kinds narrow the list together`() {
+        assertEquals(listOf("group 7", "10"), ofAccount(2, EntryKind.EXPENSE).labels())
+        assertEquals(emptyList<String>(), ofAccount(3, EntryKind.TRANSFER).labels())
     }
 
     // Category 1 has every transaction above; these two are in category 2.
@@ -260,12 +260,12 @@ class TransactionListItemsTest {
     }
 
     @Test
-    fun `fromSource keeps the transactions of the picked source, or all when none is picked`() {
+    fun `fromAccount keeps the transactions of the picked account, or all when none is picked`() {
         val all = transactions + bankShopping + bankHotel
 
-        assertEquals(listOf(bankShopping, bankHotel), all.fromSource(2))
-        assertEquals(emptyList<Transaction>(), all.fromSource(3))
-        assertEquals(all, all.fromSource(null))
+        assertEquals(listOf(bankShopping, bankHotel), all.fromAccount(2))
+        assertEquals(emptyList<Transaction>(), all.fromAccount(3))
+        assertEquals(all, all.fromAccount(null))
     }
 
     @Test
@@ -309,12 +309,12 @@ class TransactionListItemsTest {
         id = id,
         title = null,
         date = LocalDate.of(2026, 11, day),
-        fromSourceId = 1,
-        fromSourceName = "mBank",
+        fromAccountId = 1,
+        fromAccountName = "mBank",
         sentAmountMinor = sentAmountMinor,
         sentCurrencyCode = "PLN",
-        toSourceId = 2,
-        toSourceName = "XTB",
+        toAccountId = 2,
+        toAccountName = "XTB",
         receivedAmountMinor = sentAmountMinor,
         receivedCurrencyCode = "PLN",
     )
@@ -326,7 +326,7 @@ class TransactionListItemsTest {
         group: TransactionGroup? = null,
         type: TransactionType = TransactionType.EXPENSE,
         currencyCode: String = "PLN",
-        sourceId: Long = 1,
+        accountId: Long = 1,
         categoryId: Long = 1,
     ) = Transaction(
         id = id,
@@ -335,8 +335,8 @@ class TransactionListItemsTest {
         amountMinor = amountMinor,
         currencyCode = currencyCode,
         date = LocalDate.of(2026, 11, day),
-        sourceId = sourceId,
-        sourceName = "Gotówka",
+        accountId = accountId,
+        accountName = "Gotówka",
         categoryId = categoryId,
         categoryName = "Rozrywka",
         groupId = group?.id,

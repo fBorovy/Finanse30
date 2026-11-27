@@ -45,7 +45,7 @@ sealed interface StatementReadResult {
         val rows: List<StatementRow>,
         val skippedCount: Int,
         /** The file's table, for matching its columns again; null for MT940. */
-        val source: RawTable? = null,
+        val account: RawTable? = null,
         /** The profile that read a table; null for MT940. */
         val profileId: String? = null,
         /** Balances the statement states, consistent with [rows]; empty when it states none. */
@@ -60,8 +60,8 @@ sealed interface StatementReadResult {
      * A table whose columns don't match any known bank, so the user matches them. [headerIndex]
      * is the row that looks like the header.
      */
-    data class UnknownTable(val source: RawTable, val headerIndex: Int) : StatementReadResult {
-        val table: Table get() = source.withHeaderAt(headerIndex)
+    data class UnknownTable(val account: RawTable, val headerIndex: Int) : StatementReadResult {
+        val table: Table get() = account.withHeaderAt(headerIndex)
     }
 
     /** Not a statement this app can read. */

@@ -3,12 +3,12 @@ package com.fborowy.finanse30.domain.chart
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.RefundLink
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.Refunds
-import com.fborowy.finanse30.domain.money.SourceBalances
+import com.fborowy.finanse30.domain.money.AccountBalances
 import com.fborowy.finanse30.domain.money.movementsOf
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -164,21 +164,21 @@ class ChartsTest {
 
     // balanceSeries
 
-    private val bank = Source(1, "ING", isInvestment = false)
-    private val cash = Source(2, "Gotówka", isInvestment = false)
-    private val xtb = Source(3, "XTB", isInvestment = true)
-    private val ike = Source(4, "IKE", isInvestment = true)
+    private val bank = Account(1, "ING", isInvestment = false)
+    private val cash = Account(2, "Gotówka", isInvestment = false)
+    private val xtb = Account(3, "XTB", isInvestment = true)
+    private val ike = Account(4, "IKE", isInvestment = true)
 
     @Test
-    fun `balance at each step's end adds up the sources, counting those without an entry from zero`() {
+    fun `balance at each step's end adds up the accounts, counting those without an entry from zero`() {
         val steps = stepsOf(range(day(11, 1), day(11, 3)), ChartStep.DAY)
-        val balances = SourceBalances(
+        val balances = AccountBalances(
             entries = listOf(entry(bank.id, 10000, day(10, 31)), entry(cash.id, 2000, day(11, 3))),
             movements = movementsOf(
                 listOf(
-                    transaction(1, TransactionType.EXPENSE, 1000, day(11, 2), source = bank.id),
-                    transaction(2, TransactionType.EXPENSE, 500, day(11, 2), source = cash.id),
-                    transaction(3, TransactionType.EXPENSE, 500, day(11, 2), source = xtb.id),
+                    transaction(1, TransactionType.EXPENSE, 1000, day(11, 2), account = bank.id),
+                    transaction(2, TransactionType.EXPENSE, 500, day(11, 2), account = cash.id),
+                    transaction(3, TransactionType.EXPENSE, 500, day(11, 2), account = xtb.id),
                 ),
                 emptyList(),
             ),
@@ -192,7 +192,7 @@ class ChartsTest {
 
     @Test
     fun `no line without any balance in the currency`() {
-        val balances = SourceBalances(listOf(entry(bank.id, 10000, day(10, 31))), emptyList())
+        val balances = AccountBalances(listOf(entry(bank.id, 10000, day(10, 31))), emptyList())
 
         val result = balanceSeries(balances, listOf(bank.id), "EUR", stepsOf(range(day(11, 1), day(11, 3)), ChartStep.DAY))
 
@@ -209,7 +209,7 @@ class ChartsTest {
             transfer(2, bank, xtb, 5000, day(11, 3)),
             transfer(3, bank, ike, 7000, day(11, 2)),
         )
-        val balances = SourceBalances(listOf(entry(xtb.id, 11000, day(11, 2))), movementsOf(emptyList(), transfers))
+        val balances = AccountBalances(listOf(entry(xtb.id, 11000, day(11, 2))), movementsOf(emptyList(), transfers))
 
         val result = investmentSeries(listOf(bank, xtb, ike), transfers, balances, "PLN", steps)
 
@@ -220,7 +220,7 @@ class ChartsTest {
     fun `a move between two investment accounts with a value doesn't change the net money`() {
         val steps = stepsOf(range(day(11, 1), day(11, 2)), ChartStep.DAY)
         val transfers = listOf(transfer(1, bank, xtb, 10000, day(11, 1)), transfer(2, xtb, ike, 4000, day(11, 2)))
-        val balances = SourceBalances(
+        val balances = AccountBalances(
             listOf(entry(xtb.id, 0, day(10, 31)), entry(ike.id, 0, day(10, 31))),
             movementsOf(emptyList(), transfers),
         )
@@ -235,18 +235,18 @@ class ChartsTest {
     fun `one account can be picked, and an ordinary account has no investment line`() {
         val steps = stepsOf(range(day(11, 1), day(11, 1)), ChartStep.DAY)
         val transfers = listOf(transfer(1, bank, xtb, 10000, day(11, 1)), transfer(2, bank, ike, 4000, day(11, 1)))
-        val balances = SourceBalances(
+        val balances = AccountBalances(
             listOf(entry(bank.id, 0, day(11, 1)), entry(xtb.id, 0, day(10, 31)), entry(ike.id, 0, day(10, 31))),
             movementsOf(emptyList(), transfers),
         )
 
         assertEquals(
             InvestmentSeries(listOf(4000), listOf(4000), 0),
-            investmentSeries(listOf(bank, xtb, ike), transfers, balances, "PLN", steps, sourceId = ike.id),
+            investmentSeries(listOf(bank, xtb, ike), transfers, balances, "PLN", steps, accountId = ike.id),
         )
         assertEquals(
             InvestmentSeries(emptyList(), emptyList(), 0),
-            investmentSeries(listOf(bank, xtb, ike), transfers, balances, "PLN", steps, sourceId = bank.id),
+            investmentSeries(listOf(bank, xtb, ike), transfers, balances, "PLN", steps, accountId = bank.id),
         )
     }
 
@@ -257,7 +257,7 @@ class ChartsTest {
         date: LocalDate,
         currency: String = "PLN",
         category: Long = 1,
-        source: Long = 1,
+        account: Long = 1,
     ) = Transaction(
         id = id,
         title = "Transakcja $id",
@@ -265,27 +265,27 @@ class ChartsTest {
         amountMinor = amount,
         currencyCode = currency,
         date = date,
-        sourceId = source,
-        sourceName = "Konto $source",
+        accountId = account,
+        accountName = "Konto $account",
         categoryId = category,
         categoryName = "Kategoria $category",
         groupId = null,
         groupName = null,
     )
 
-    private fun entry(sourceId: Long, amount: Long, date: LocalDate) =
-        BalanceEntry(id = sourceId * 100 + date.dayOfMonth, sourceId = sourceId, date = date, amountMinor = amount, currencyCode = "PLN")
+    private fun entry(accountId: Long, amount: Long, date: LocalDate) =
+        BalanceEntry(id = accountId * 100 + date.dayOfMonth, accountId = accountId, date = date, amountMinor = amount, currencyCode = "PLN")
 
-    private fun transfer(id: Long, from: Source, to: Source, amount: Long, date: LocalDate) = Transfer(
+    private fun transfer(id: Long, from: Account, to: Account, amount: Long, date: LocalDate) = Transfer(
         id = id,
         title = null,
         date = date,
-        fromSourceId = from.id,
-        fromSourceName = from.name,
+        fromAccountId = from.id,
+        fromAccountName = from.name,
         sentAmountMinor = amount,
         sentCurrencyCode = "PLN",
-        toSourceId = to.id,
-        toSourceName = to.name,
+        toAccountId = to.id,
+        toAccountName = to.name,
         receivedAmountMinor = amount,
         receivedCurrencyCode = "PLN",
     )

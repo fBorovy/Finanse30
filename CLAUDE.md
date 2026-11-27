@@ -1,13 +1,13 @@
 # Finanse30
 
-Personal finance tracker for Android. Solo project. Data is stored locally on the device with Room; there are no accounts and no server.
+Personal finance tracker for Android. Solo project. Data is stored locally on the device with Room; there is no sign-in and no server.
 
 Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 
 ## Product
 
 - The app tracks expenses and incomes. Each has a required title, which is its main label in the list.
-- Each expense or income comes from a source, such as cash or a bank account. Users can add their own sources, including several bank accounts. The app starts with one source: Gotówka (cash). The UI calls every source "Konto" (plural "Konta", the tab's name), cash included; never "źródło".
+- Each expense or income comes from an account, such as cash or a bank account. Users can add their own accounts, including several bank accounts. The app starts with one account: Gotówka (cash). The UI calls every account "Konto" (plural "Konta", the tab's name), cash included; never "źródło". Code calls them `Account` too, but the database keeps its older names: the `sources` table and `sourceId`-style columns, mapped with `@ColumnInfo`.
 - Each expense or income has a category. Users can add their own categories.
 - Expenses and incomes have separate category lists. Initial categories, shown in Polish in the app:
   - Expenses: Grocery (Zakupy spożywcze), Entertainment (Rozrywka)

@@ -4,7 +4,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.OwnerNameRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
@@ -16,15 +16,15 @@ sealed interface RenameResult {
     data class NameTaken(val existingId: Long, val existingName: String) : RenameResult
 }
 
-class RenameSourceUseCase @Inject constructor(
-    private val repository: SourceRepository,
+class RenameAccountUseCase @Inject constructor(
+    private val repository: AccountRepository,
 ) {
     suspend operator fun invoke(id: Long, name: String): RenameResult =
         renameUnique(
             id = id,
             name = name,
-            existing = { repository.observeSources().first().map { it.id to it.name } },
-            rename = { repository.renameSource(id, it) },
+            existing = { repository.observeAccounts().first().map { it.id to it.name } },
+            rename = { repository.renameAccount(id, it) },
         )
 }
 

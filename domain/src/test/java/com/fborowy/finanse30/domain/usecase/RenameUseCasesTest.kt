@@ -1,13 +1,13 @@
 package com.fborowy.finanse30.domain.usecase
 
-import com.fborowy.finanse30.domain.model.SourceEntries
+import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.Category
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
@@ -16,20 +16,20 @@ import org.junit.Test
 
 class RenameUseCasesTest {
 
-    private class FakeSources(vararg names: Pair<Long, String>) : SourceRepository {
+    private class FakeAccounts(vararg names: Pair<Long, String>) : AccountRepository {
         val names = mutableMapOf(*names)
-        override fun observeSources(): Flow<List<Source>> = flow {
-            emit(names.map { (id, name) -> Source(id, name, isInvestment = false) })
+        override fun observeAccounts(): Flow<List<Account>> = flow {
+            emit(names.map { (id, name) -> Account(id, name, isInvestment = false) })
         }
-        override suspend fun addSource(name: String): Boolean = false
-        override suspend fun renameSource(id: Long, name: String) {
+        override suspend fun addAccount(name: String): Boolean = false
+        override suspend fun renameAccount(id: Long, name: String) {
             names[id] = name
         }
         override suspend fun setInvestment(id: Long, isInvestment: Boolean) = Unit
-        override suspend fun countSourceUses(id: Long): Int = 0
-        override suspend fun deleteSource(id: Long, replacementId: Long?) = Unit
-        override suspend fun getSourceEntries(id: Long) = SourceEntries(0, 0, 0)
-        override suspend fun deleteSourceWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) = Unit
+        override suspend fun countAccountUses(id: Long): Int = 0
+        override suspend fun deleteAccount(id: Long, replacementId: Long?) = Unit
+        override suspend fun getAccountEntries(id: Long) = AccountEntries(0, 0, 0)
+        override suspend fun deleteAccountWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) = Unit
     }
 
     private class FakeCategories(vararg categories: Category) : CategoryRepository {
@@ -60,33 +60,33 @@ class RenameUseCasesTest {
     }
 
     @Test
-    fun `renaming a source trims the name`() = runBlocking {
-        val repository = FakeSources(1L to "Gotówka")
-        assertEquals(RenameResult.Renamed, RenameSourceUseCase(repository)(1, "  Portfel "))
+    fun `renaming an account trims the name`() = runBlocking {
+        val repository = FakeAccounts(1L to "Gotówka")
+        assertEquals(RenameResult.Renamed, RenameAccountUseCase(repository)(1, "  Portfel "))
         assertEquals("Portfel", repository.names[1])
     }
 
     @Test
     fun `a blank name is rejected and nothing is renamed`() = runBlocking {
-        val repository = FakeSources(1L to "Gotówka")
-        assertEquals(RenameResult.BlankName, RenameSourceUseCase(repository)(1, "   "))
+        val repository = FakeAccounts(1L to "Gotówka")
+        assertEquals(RenameResult.BlankName, RenameAccountUseCase(repository)(1, "   "))
         assertEquals("Gotówka", repository.names[1])
     }
 
     @Test
-    fun `a name taken by another source offers that source, ignoring case and Polish letters`() = runBlocking {
-        val repository = FakeSources(1L to "Gotówka", 2L to "Łódź konto")
+    fun `a name taken by another account offers that account, ignoring case and Polish letters`() = runBlocking {
+        val repository = FakeAccounts(1L to "Gotówka", 2L to "Łódź konto")
         assertEquals(
             RenameResult.NameTaken(existingId = 2, existingName = "Łódź konto"),
-            RenameSourceUseCase(repository)(1, "łÓDŹ KONTO"),
+            RenameAccountUseCase(repository)(1, "łÓDŹ KONTO"),
         )
         assertEquals("Gotówka", repository.names[1])
     }
 
     @Test
-    fun `a source can change only the letter case of its own name`() = runBlocking {
-        val repository = FakeSources(1L to "ing")
-        assertEquals(RenameResult.Renamed, RenameSourceUseCase(repository)(1, "ING"))
+    fun `an account can change only the letter case of its own name`() = runBlocking {
+        val repository = FakeAccounts(1L to "ing")
+        assertEquals(RenameResult.Renamed, RenameAccountUseCase(repository)(1, "ING"))
         assertEquals("ING", repository.names[1])
     }
 

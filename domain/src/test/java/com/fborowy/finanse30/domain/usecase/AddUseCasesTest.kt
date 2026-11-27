@@ -1,10 +1,10 @@
 package com.fborowy.finanse30.domain.usecase
 
-import com.fborowy.finanse30.domain.model.SourceEntries
+import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.RefundLink
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
@@ -12,7 +12,7 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -25,19 +25,19 @@ import org.junit.Test
 
 class AddUseCasesTest {
 
-    private class FakeSources : SourceRepository {
+    private class FakeAccounts : AccountRepository {
         val names = mutableListOf<String>()
-        override fun observeSources(): Flow<List<Source>> = flow {
-            emit(names.map { Source(id = 0, name = it, isInvestment = false) })
+        override fun observeAccounts(): Flow<List<Account>> = flow {
+            emit(names.map { Account(id = 0, name = it, isInvestment = false) })
         }
-        override suspend fun addSource(name: String): Boolean =
+        override suspend fun addAccount(name: String): Boolean =
             if (name in names) false else names.add(name)
-        override suspend fun renameSource(id: Long, name: String) = Unit
+        override suspend fun renameAccount(id: Long, name: String) = Unit
         override suspend fun setInvestment(id: Long, isInvestment: Boolean) = Unit
-        override suspend fun countSourceUses(id: Long): Int = 0
-        override suspend fun deleteSource(id: Long, replacementId: Long?) = Unit
-        override suspend fun getSourceEntries(id: Long) = SourceEntries(0, 0, 0)
-        override suspend fun deleteSourceWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) = Unit
+        override suspend fun countAccountUses(id: Long): Int = 0
+        override suspend fun deleteAccount(id: Long, replacementId: Long?) = Unit
+        override suspend fun getAccountEntries(id: Long) = AccountEntries(0, 0, 0)
+        override suspend fun deleteAccountWithEntries(id: Long, expenseCategoryId: Long?, incomeCategoryId: Long?) = Unit
     }
 
     private class FakeCategories : CategoryRepository {
@@ -88,30 +88,30 @@ class AddUseCasesTest {
         override suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>) = Unit
     }
 
-    private val source = Source(id = 1, name = "Gotówka", isInvestment = false)
+    private val account = Account(id = 1, name = "Gotówka", isInvestment = false)
     private val category = Category(id = 2, name = "Rozrywka", type = TransactionType.EXPENSE)
     private val date = LocalDate.of(2026, 11, 5)
 
     @Test
-    fun `adding a source trims the name`() = runBlocking {
-        val repository = FakeSources()
-        assertEquals(AddNameResult.ADDED, AddSourceUseCase(repository)("  mBank "))
+    fun `adding an account trims the name`() = runBlocking {
+        val repository = FakeAccounts()
+        assertEquals(AddNameResult.ADDED, AddAccountUseCase(repository)("  mBank "))
         assertEquals(listOf("mBank"), repository.names)
     }
 
     @Test
-    fun `adding a source rejects blank and duplicate names`() = runBlocking {
-        val repository = FakeSources()
-        val useCase = AddSourceUseCase(repository)
+    fun `adding an account rejects blank and duplicate names`() = runBlocking {
+        val repository = FakeAccounts()
+        val useCase = AddAccountUseCase(repository)
         assertEquals(AddNameResult.BLANK_NAME, useCase("   "))
         assertEquals(AddNameResult.ADDED, useCase("mBank"))
         assertEquals(AddNameResult.ALREADY_EXISTS, useCase("mBank"))
     }
 
     @Test
-    fun `a source name differing only in Polish letter case is rejected`() = runBlocking {
-        val repository = FakeSources().apply { names.add("Gotówka") }
-        assertEquals(AddNameResult.ALREADY_EXISTS, AddSourceUseCase(repository)("GOTÓWKA"))
+    fun `an account name differing only in Polish letter case is rejected`() = runBlocking {
+        val repository = FakeAccounts().apply { names.add("Gotówka") }
+        assertEquals(AddNameResult.ALREADY_EXISTS, AddAccountUseCase(repository)("GOTÓWKA"))
         assertEquals(listOf("Gotówka"), repository.names)
     }
 
@@ -145,11 +145,11 @@ class AddUseCasesTest {
     fun `saving without an id adds a transaction with a trimmed title`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository, NoRefunds())(
-            null, "  Kino ", "19,99", "EUR", source, category, date, null,
+            null, "  Kino ", "19,99", "EUR", account, category, date, null,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
         assertEquals(
-            listOf(TransactionInput("Kino", 1999, "EUR", date, source.id, category.id, null)),
+            listOf(TransactionInput("Kino", 1999, "EUR", date, account.id, category.id, null)),
             repository.added,
         )
         assertTrue(repository.updated.isEmpty())
@@ -159,11 +159,11 @@ class AddUseCasesTest {
     fun `saving with an id updates that transaction and keeps its group`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository, NoRefunds())(
-            7, "Czynsz", "1 234,50", "PLN", source, category, date, 3,
+            7, "Czynsz", "1 234,50", "PLN", account, category, date, 3,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
         assertEquals(
-            listOf(7L to TransactionInput("Czynsz", 123450, "PLN", date, source.id, category.id, 3)),
+            listOf(7L to TransactionInput("Czynsz", 123450, "PLN", date, account.id, category.id, 3)),
             repository.updated,
         )
         assertTrue(repository.added.isEmpty())
@@ -175,23 +175,23 @@ class AddUseCasesTest {
         val useCase = SaveTransactionUseCase(repository, NoRefunds())
         assertEquals(
             SaveTransactionResult.MISSING_TITLE,
-            useCase(null, "   ", "10", "PLN", source, category, date, null),
+            useCase(null, "   ", "10", "PLN", account, category, date, null),
         )
         assertEquals(
             SaveTransactionResult.INVALID_AMOUNT,
-            useCase(null, "Kino", "abc", "PLN", source, category, date, null),
+            useCase(null, "Kino", "abc", "PLN", account, category, date, null),
         )
         assertEquals(
             SaveTransactionResult.MISSING_CURRENCY,
-            useCase(null, "Kino", "10", null, source, category, date, null),
+            useCase(null, "Kino", "10", null, account, category, date, null),
         )
         assertEquals(
-            SaveTransactionResult.MISSING_SOURCE,
+            SaveTransactionResult.MISSING_ACCOUNT,
             useCase(null, "Kino", "10", "PLN", null, category, date, null),
         )
         assertEquals(
             SaveTransactionResult.MISSING_CATEGORY,
-            useCase(7, "Kino", "10", "PLN", source, null, date, null),
+            useCase(7, "Kino", "10", "PLN", account, null, date, null),
         )
         assertTrue(repository.added.isEmpty())
         assertTrue(repository.updated.isEmpty())

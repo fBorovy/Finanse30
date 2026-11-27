@@ -21,13 +21,13 @@ import kotlin.math.abs
 /** How many days apart a statement row and an entry typed by hand can be and still match. */
 const val MATCH_DAYS = 3
 
-/** What to do with one statement row. A null category or source still has to be chosen. */
+/** What to do with one statement row. A null category or account still has to be chosen. */
 sealed interface ImportDecision {
     data class Expense(val categoryId: Long?) : ImportDecision
     data class Income(val categoryId: Long?) : ImportDecision
 
-    /** Money moved between the imported source and [otherSourceId]. */
-    data class Transfer(val otherSourceId: Long?) : ImportDecision
+    /** Money moved between the imported account and [otherAccountId]. */
+    data class Transfer(val otherAccountId: Long?) : ImportDecision
     data object Skip : ImportDecision
 }
 
@@ -39,7 +39,7 @@ sealed interface ExistingMatch {
         override val date get() = transaction.date
     }
 
-    /** The row is the [transfer] seen from the source it left ([isFromSide]) or reached. */
+    /** The row is the [transfer] seen from the account it left ([isFromSide]) or reached. */
     data class OfTransfer(val transfer: Transfer, val isFromSide: Boolean) : ExistingMatch {
         override val date get() = transfer.date
     }
@@ -68,19 +68,19 @@ data class ImportPreview(
 )
 
 /**
- * Prepares rows read from a statement of [sourceId] for the user to check.
+ * Prepares rows read from a statement of [accountId] for the user to check.
  *
  * Rows whose key is in [importedKeys] are left out. A row matching an entry typed by hand in
- * [existingTransactions] or [existingTransfers] (same source, amount and currency, at most
+ * [existingTransactions] or [existingTransfers] (same account, amount and currency, at most
  * [MATCH_DAYS] apart, with no key yet) is linked to it; each entry is used once, by the row
  * closest in date. Other rows get a decision from [rules] or from what the statement suggests. A
  * row whose payee has one of [ownerNames] is money from or to the user's other account, so without
  * a rule it's suggested as a transfer. A row whose other party has an account number in
- * [accountSources], which maps numbers to their sources, is a transfer to or from that source; an
+ * [accountsByNumber], which maps numbers to their accounts, is a transfer to or from that account; an
  * account number is exact, so this comes before rules.
  */
 fun buildImportPreview(
-    sourceId: Long,
+    accountId: Long,
     rows: List<StatementRow>,
     importedKeys: Set<String>,
     rules: List<PayeeRule>,
@@ -88,20 +88,20 @@ fun buildImportPreview(
     existingTransactions: List<Transaction>,
     existingTransfers: List<Transfer>,
     ownerNames: Collection<String> = emptyList(),
-    accountSources: Map<String, Long> = emptyMap(),
+    accountsByNumber: Map<String, Long> = emptyMap(),
 ): ImportPreview {
     val newRows = rows.filterNot { it.importKey in importedKeys }
-    val matches = findMatches(sourceId, newRows, existingTransactions, existingTransfers)
+    val matches = findMatches(accountId, newRows, existingTransactions, existingTransfers)
     val categoryTypes = categories.associate { it.id to it.type }
 
     val previewRows = newRows.mapIndexed { index, row ->
         val rule = rules.matching(row.payee)
         val isOwner = ownerNames.any { containsName(row.payee, it) }
         // The statement's own account can be on a row too, such as a payment between its sub-accounts.
-        val otherSourceId = row.otherAccount?.let(accountSources::get)?.takeIf { it != sourceId }
+        val otherAccountId = row.otherAccount?.let(accountsByNumber::get)?.takeIf { it != accountId }
         PreviewRow(
             row = row,
-            decision = decide(row, rule?.target, categoryTypes, isOwner, otherSourceId),
+            decision = decide(row, rule?.target, categoryTypes, isOwner, otherAccountId),
             match = matches[index],
             rule = rule?.keyword,
             title = rule?.title,
@@ -121,13 +121,13 @@ private fun decide(
     target: PayeeRuleTarget?,
     categoryTypes: Map<Long, TransactionType>,
     isOwner: Boolean,
-    otherSourceId: Long?,
+    otherAccountId: Long?,
 ): ImportDecision {
     val isOut = row.amountMinor < 0
     return when {
         row.suggestion == RowSuggestion.SKIP -> ImportDecision.Skip
-        otherSourceId != null -> ImportDecision.Transfer(otherSourceId)
-        target is PayeeRuleTarget.OwnSource -> ImportDecision.Transfer(target.sourceId)
+        otherAccountId != null -> ImportDecision.Transfer(otherAccountId)
+        target is PayeeRuleTarget.OwnAccount -> ImportDecision.Transfer(target.accountId)
         row.suggestion == RowSuggestion.TRANSFER -> ImportDecision.Transfer(null)
         // A rule the user made knows better, such as a category for the owner's own business.
         isOwner && target == null -> ImportDecision.Transfer(null)
@@ -141,17 +141,17 @@ private fun decide(
 }
 
 private fun findMatches(
-    sourceId: Long,
+    accountId: Long,
     rows: List<StatementRow>,
     transactions: List<Transaction>,
     transfers: List<Transfer>,
 ): Map<Int, ExistingMatch> {
     val candidates = transactions
-        .filter { it.sourceId == sourceId && it.importKey == null }
+        .filter { it.accountId == accountId && it.importKey == null }
         .map { ExistingMatch.OfTransaction(it) } +
-        transfers.filter { it.fromSourceId == sourceId && it.fromImportKey == null }
+        transfers.filter { it.fromAccountId == accountId && it.fromImportKey == null }
             .map { ExistingMatch.OfTransfer(it, isFromSide = true) } +
-        transfers.filter { it.toSourceId == sourceId && it.toImportKey == null }
+        transfers.filter { it.toAccountId == accountId && it.toImportKey == null }
             .map { ExistingMatch.OfTransfer(it, isFromSide = false) }
 
     // Every possible pair, closest dates first, so each row and entry is used once.
@@ -199,13 +199,13 @@ sealed interface ImportProblem {
     val row: StatementRow
 
     data class MissingCategory(override val row: StatementRow) : ImportProblem
-    data class MissingOtherSource(override val row: StatementRow) : ImportProblem
+    data class MissingOtherAccount(override val row: StatementRow) : ImportProblem
 
     /** The user cleared a transaction's title, so they most likely meant to type another. */
     data class MissingTitle(override val row: StatementRow) : ImportProblem
 
-    /** Transferring to the source being imported would be a transfer to itself. */
-    data class SameSource(override val row: StatementRow) : ImportProblem
+    /** Transferring to the account being imported would be a transfer to itself. */
+    data class SameAccount(override val row: StatementRow) : ImportProblem
     data class CurrencyNotOnList(override val row: StatementRow) : ImportProblem
 }
 
@@ -216,11 +216,11 @@ sealed interface BatchResult {
 
 /**
  * Turns the checked preview into what gets saved. Rows linked to an entry give it their key;
- * other rows become transactions or transfers of [sourceId], unless skipped. [rules] are saved too,
- * and so are [balances] as [sourceId]'s balance entries, except in a currency not on the list.
+ * other rows become transactions or transfers of [accountId], unless skipped. [rules] are saved too,
+ * and so are [balances] as [accountId]'s balance entries, except in a currency not on the list.
  */
 fun buildImportBatch(
-    sourceId: Long,
+    accountId: Long,
     rows: List<PreviewRow>,
     currencyCodes: Set<String>,
     rules: List<NewPayeeRule> = emptyList(),
@@ -264,7 +264,7 @@ fun buildImportBatch(
                         amountMinor = magnitude,
                         currencyCode = row.currencyCode,
                         date = row.date,
-                        sourceId = sourceId,
+                        accountId = accountId,
                         categoryId = categoryId,
                         groupId = null,
                     )
@@ -272,19 +272,19 @@ fun buildImportBatch(
                 }
             }
             is ImportDecision.Transfer -> {
-                val other = decision.otherSourceId
+                val other = decision.otherAccountId
                 when {
-                    other == null -> problems.add(ImportProblem.MissingOtherSource(row))
-                    other == sourceId -> problems.add(ImportProblem.SameSource(row))
+                    other == null -> problems.add(ImportProblem.MissingOtherAccount(row))
+                    other == accountId -> problems.add(ImportProblem.SameAccount(row))
                     else -> {
                         val isOut = row.amountMinor < 0
                         val input = TransferInput(
                             title = preview.typedTitle(),
                             date = row.date,
-                            fromSourceId = if (isOut) sourceId else other,
+                            fromAccountId = if (isOut) accountId else other,
                             sentAmountMinor = magnitude,
                             sentCurrencyCode = row.currencyCode,
-                            toSourceId = if (isOut) other else sourceId,
+                            toAccountId = if (isOut) other else accountId,
                             receivedAmountMinor = magnitude,
                             receivedCurrencyCode = row.currencyCode,
                         )
@@ -311,7 +311,7 @@ fun buildImportBatch(
             // A balance in a currency the user doesn't keep would make the whole save fail.
             balances = balances
                 .filter { it.currencyCode in currencyCodes }
-                .map { BalanceEntryInput(sourceId, it.date, it.amountMinor, it.currencyCode) },
+                .map { BalanceEntryInput(accountId, it.date, it.amountMinor, it.currencyCode) },
         ),
     )
 }

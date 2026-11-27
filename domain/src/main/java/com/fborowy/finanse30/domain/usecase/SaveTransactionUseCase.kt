@@ -2,7 +2,7 @@ package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.RefundLink
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.RefundDraft
@@ -19,7 +19,7 @@ enum class SaveTransactionResult {
     MISSING_TITLE,
     INVALID_AMOUNT,
     MISSING_CURRENCY,
-    MISSING_SOURCE,
+    MISSING_ACCOUNT,
     MISSING_CATEGORY,
 
     /** An income's paybacks don't add up; [checkRefunds] says which. */
@@ -51,7 +51,7 @@ class SaveTransactionUseCase @Inject constructor(
         title: String,
         amountText: String,
         currencyCode: String?,
-        source: Source?,
+        account: Account?,
         category: Category?,
         date: LocalDate,
         groupId: Long?,
@@ -61,7 +61,7 @@ class SaveTransactionUseCase @Inject constructor(
         if (trimmedTitle.isEmpty()) return SaveTransactionResult.MISSING_TITLE
         val amountMinor = parseAmount(amountText) ?: return SaveTransactionResult.INVALID_AMOUNT
         if (currencyCode == null) return SaveTransactionResult.MISSING_CURRENCY
-        if (source == null) return SaveTransactionResult.MISSING_SOURCE
+        if (account == null) return SaveTransactionResult.MISSING_ACCOUNT
         if (category == null) return SaveTransactionResult.MISSING_CATEGORY
 
         val allLinks = refundRepository.getAllLinks()
@@ -94,7 +94,7 @@ class SaveTransactionUseCase @Inject constructor(
             amountMinor = amountMinor,
             currencyCode = currencyCode,
             date = date,
-            sourceId = source.id,
+            accountId = account.id,
             categoryId = category.id,
             groupId = groupId,
         )

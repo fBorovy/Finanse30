@@ -1,13 +1,13 @@
 package com.fborowy.finanse30.domain.chart
 
 import com.fborowy.finanse30.domain.model.DateRange
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.sortedByPolishName
 import com.fborowy.finanse30.domain.money.Refunds
-import com.fborowy.finanse30.domain.money.SourceBalances
+import com.fborowy.finanse30.domain.money.AccountBalances
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -84,21 +84,21 @@ fun totalsByCategory(
         .sortedByPolishName { it.name }
         .sortedByDescending { it.amountMinor }
 
-/** The balance at the end of each step. [amountsMinor] is empty when no source has a balance in the currency. */
+/** The balance at the end of each step. [amountsMinor] is empty when no account has a balance in the currency. */
 data class BalanceSeries(val amountsMinor: List<Long>)
 
 /**
- * The balances of [sourceIds] added up in [currencyCode] at the end of each of [steps]. A source
+ * The balances of [accountIds] added up in [currencyCode] at the end of each of [steps]. An account
  * with entries or movements in the currency has a balance in it. Throws [ArithmeticException] if a
  * sum overflows.
  */
 fun balanceSeries(
-    balances: SourceBalances,
-    sourceIds: Collection<Long>,
+    balances: AccountBalances,
+    accountIds: Collection<Long>,
     currencyCode: String,
     steps: List<DateRange>,
 ): BalanceSeries {
-    val counted = sourceIds.filter { balances.hasEntry(it, currencyCode) || balances.hasMovements(it, currencyCode) }
+    val counted = accountIds.filter { balances.hasEntry(it, currencyCode) || balances.hasMovements(it, currencyCode) }
     val amounts = if (counted.isEmpty()) {
         emptyList()
     } else {
@@ -122,20 +122,20 @@ data class InvestmentSeries(
 )
 
 /**
- * The investment accounts among [sources] (only [sourceId] when it isn't null) in [currencyCode] at
+ * The investment accounts among [accounts] (only [accountId] when it isn't null) in [currencyCode] at
  * the end of each of [steps]. Net money is transfers received minus transfers sent by each account,
  * added up over the accounts that have a value, so the gap matches the sum of their gains. Throws
  * [ArithmeticException] if a sum overflows.
  */
 fun investmentSeries(
-    sources: List<Source>,
+    accounts: List<Account>,
     transfers: List<Transfer>,
-    balances: SourceBalances,
+    balances: AccountBalances,
     currencyCode: String,
     steps: List<DateRange>,
-    sourceId: Long? = null,
+    accountId: Long? = null,
 ): InvestmentSeries {
-    val accounts = sources.filter { it.isInvestment && (sourceId == null || it.id == sourceId) }.map { it.id }
+    val accounts = accounts.filter { it.isInvestment && (accountId == null || it.id == accountId) }.map { it.id }
     val known = accounts.filter { balances.hasEntry(it, currencyCode) }.toSet()
     val unknown = accounts.count { it !in known && balances.hasMovements(it, currencyCode) }
     if (known.isEmpty()) return InvestmentSeries(emptyList(), emptyList(), unknown)
@@ -143,10 +143,10 @@ fun investmentSeries(
     // Each transfer once, as what it adds to the accounts with a value: received minus sent.
     val changes = transfers.mapNotNull { transfer ->
         var change = 0L
-        if (transfer.toSourceId in known && transfer.receivedCurrencyCode == currencyCode) {
+        if (transfer.toAccountId in known && transfer.receivedCurrencyCode == currencyCode) {
             change = Math.addExact(change, transfer.receivedAmountMinor)
         }
-        if (transfer.fromSourceId in known && transfer.sentCurrencyCode == currencyCode) {
+        if (transfer.fromAccountId in known && transfer.sentCurrencyCode == currencyCode) {
             change = Math.subtractExact(change, transfer.sentAmountMinor)
         }
         if (change == 0L) null else transfer.date to change

@@ -61,7 +61,7 @@ class ImportAcceptanceTest {
     @Test
     fun anAccountNumberTypedOnAKontoMakesItTheOneAStatementWithThatNumberIsImportedInto() {
         val account = "Osobiste ${Random.nextInt(1000, 10000)}"
-        addSource(account)
+        addAccount(account)
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account)) }.isSuccess
@@ -91,11 +91,11 @@ class ImportAcceptanceTest {
     fun aStatementIsImportedOnceAndACategoryChosenOnceCoversTheSamePayee() {
         val account = "ING ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
-        addSource(account)
+        addAccount(account)
         answerFilePickerWith(statementFile(shop))
 
         openImport()
-        // The source named like the bank is chosen by itself.
+        // The account named like the bank is chosen by itself.
         waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
         waitUntilExists(hasText(account))
         waitUntilCount(hasText(shop), 2)
@@ -139,16 +139,16 @@ class ImportAcceptanceTest {
 
         openImport()
         waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
-        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
-        chooseFromMenu(string(R.string.source_new))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
         addInDialog(account)
         waitUntilExists(hasText(account))
         waitUntilCount(hasText(shop), 2)
 
         // The first row is a transfer to an account that doesn't exist yet.
         composeRule.onAllNodesWithText(string(R.string.type_transfer)).onFirst().performClick()
-        composeRule.onNodeWithText(string(R.string.field_other_source)).performClick()
-        chooseFromMenu(string(R.string.source_new))
+        composeRule.onNodeWithText(string(R.string.field_other_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
         addInDialog(savings)
         waitUntilExists(hasText(savings))
         // A transfer starts untitled; this one gets a title.
@@ -183,8 +183,8 @@ class ImportAcceptanceTest {
 
         openImport()
         waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
-        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
-        chooseFromMenu(string(R.string.source_new))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
         addInDialog(account)
         waitUntilCount(hasText(shop), 2)
 
@@ -201,7 +201,7 @@ class ImportAcceptanceTest {
         answerFilePickerWith(statementFile(shop, firstReference = 3, amounts = "3,10" to "4,20"))
         openImport()
         waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
-        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
         chooseFromMenu(account)
         waitUntilExists(hasText(string(R.string.import_rule, shop.uppercase())))
         waitUntilCount(hasSetTextAction() and hasText(title), 2)
@@ -220,8 +220,8 @@ class ImportAcceptanceTest {
         openImport()
         waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
         // Nothing has been changed yet, so the account is switched without asking.
-        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
-        chooseFromMenu(string(R.string.source_new))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
         addInDialog(first)
         waitUntilCount(hasText(shop), 2)
 
@@ -230,17 +230,17 @@ class ImportAcceptanceTest {
         waitUntilExists(hasText(GROCERY))
 
         // Cancelling keeps the account and the chosen category.
-        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
-        chooseFromMenu(string(R.string.source_new))
-        waitUntilExists(hasText(string(R.string.import_switch_source_title)))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
+        waitUntilExists(hasText(string(R.string.import_switch_account_title)))
         composeRule.onNodeWithText(string(R.string.action_cancel)).performClick()
         composeRule.onNodeWithText(first).assertExists()
         waitUntilExists(hasText(GROCERY))
 
         // Confirming switches, and the rows start again without the category.
-        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
-        chooseFromMenu(string(R.string.source_new))
-        composeRule.onNodeWithText(string(R.string.import_switch_source_confirm)).performClick()
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
+        composeRule.onNodeWithText(string(R.string.import_switch_account_confirm)).performClick()
         addInDialog(second)
         waitUntilExists(hasText(second))
         composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(GROCERY)).fetchSemanticsNodes().isEmpty() }
@@ -261,10 +261,10 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.match_bank_name)).performTextInput(bank)
         composeRule.onNodeWithText(string(R.string.match_confirm)).performScrollTo().performClick()
 
-        // There's no source for this bank yet, so it's added here; its name starts as the bank's.
+        // There's no account for this bank yet, so it's added here; its name starts as the bank's.
         waitUntilExists(hasText(string(R.string.import_recognised, bank)))
-        composeRule.onNodeWithText(string(R.string.field_import_source)).performClick()
-        chooseFromMenu(string(R.string.source_new))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
         waitUntilExists(hasSetTextAction() and hasText(bank))
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
         waitUntilCount(hasText(shop), 2)
@@ -389,9 +389,9 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.import_title)).performClick()
     }
 
-    private fun addSource(name: String) {
+    private fun addAccount(name: String) {
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
-        composeRule.onNodeWithText(string(R.string.sources_new)).performTextInput(name)
+        composeRule.onNodeWithText(string(R.string.accounts_new)).performTextInput(name)
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
         // A keyboard left open can cover the menus opened later.
         Espresso.closeSoftKeyboard()

@@ -34,10 +34,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** A source, category or group as shown on its list screen. */
+/** An account, category or group as shown on its list screen. */
 data class NamedItem(val id: Long, val name: String)
 
-/** What the list screens of sources, categories and groups do when renaming and deleting. */
+/** What the list screens of accounts, categories and groups do when renaming and deleting. */
 interface NamedItemOperations {
     suspend fun rename(id: Long, name: String): RenameResult
     suspend fun countUses(id: Long): Int
@@ -46,7 +46,7 @@ interface NamedItemOperations {
     /** Whether entries can be left without a replacement, as transactions can leave a group. */
     val canDeleteWithoutReplacement: Boolean get() = false
 
-    /** Whether the item can be deleted together with its entries, as a source can. */
+    /** Whether the item can be deleted together with its entries, as an account can. */
     val canDeleteWithEntries: Boolean get() = false
 
     /** Called when the user chooses to delete [item] with its entries, which the caller confirms first. */
@@ -64,7 +64,7 @@ sealed interface NameDialog {
     /**
      * [useCount] entries use the item. With none, deleting just needs confirming. Otherwise they
      * move to one of [options], or nowhere if [selectedId] is null, which only groups allow, or are
-     * deleted with the item when [deletesEntries], which only sources allow.
+     * deleted with the item when [deletesEntries], which only accounts allow.
      */
     data class ConfirmDelete(
         override val item: NamedItem,

@@ -4,20 +4,20 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.OwnerNameRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
 enum class AddNameResult { ADDED, BLANK_NAME, ALREADY_EXISTS }
 
-class AddSourceUseCase @Inject constructor(
-    private val repository: SourceRepository,
+class AddAccountUseCase @Inject constructor(
+    private val repository: AccountRepository,
 ) {
     suspend operator fun invoke(name: String): AddNameResult =
         addUniqueName(
             name = name,
-            existingNames = { repository.observeSources().first().map { it.name } },
-            add = { repository.addSource(it) },
+            existingNames = { repository.observeAccounts().first().map { it.name } },
+            add = { repository.addAccount(it) },
         )
 }
 

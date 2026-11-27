@@ -97,7 +97,7 @@ fun TransactionFormScreen(
                 when (item) {
                     NewItem.GROUP -> R.string.groups_new
                     NewItem.CATEGORY -> R.string.categories_new
-                    NewItem.SOURCE, NewItem.TO_SOURCE -> R.string.sources_new
+                    NewItem.ACCOUNT, NewItem.TO_ACCOUNT -> R.string.accounts_new
                 },
             ),
             label = stringResource(if (item == NewItem.GROUP) R.string.group_name else R.string.name_label),
@@ -193,14 +193,14 @@ fun TransactionFormScreen(
             )
 
             SelectionField(
-                label = stringResource(if (isTransfer) R.string.field_from else R.string.field_source),
-                options = state.sources,
-                selected = state.selectedSource,
+                label = stringResource(if (isTransfer) R.string.field_from else R.string.field_account),
+                options = state.accounts,
+                selected = state.selectedAccount,
                 optionLabel = { it.name },
-                onSelect = viewModel::onSourceChange,
+                onSelect = viewModel::onAccountChange,
                 modifier = Modifier.fillMaxWidth(),
-                newOptionLabel = stringResource(R.string.source_new),
-                onNewOption = { viewModel.startNewItem(NewItem.SOURCE) },
+                newOptionLabel = stringResource(R.string.account_new),
+                onNewOption = { viewModel.startNewItem(NewItem.ACCOUNT) },
             )
 
             if (isTransfer) {
@@ -253,13 +253,13 @@ fun TransactionFormScreen(
 private fun TransferFields(state: TransactionFormUiState, viewModel: TransactionFormViewModel) {
     SelectionField(
         label = stringResource(R.string.field_to),
-        options = state.sources,
-        selected = state.selectedToSource,
+        options = state.accounts,
+        selected = state.selectedToAccount,
         optionLabel = { it.name },
-        onSelect = viewModel::onToSourceChange,
+        onSelect = viewModel::onToAccountChange,
         modifier = Modifier.fillMaxWidth(),
-        newOptionLabel = stringResource(R.string.source_new),
-        onNewOption = { viewModel.startNewItem(NewItem.TO_SOURCE) },
+        newOptionLabel = stringResource(R.string.account_new),
+        onNewOption = { viewModel.startNewItem(NewItem.TO_ACCOUNT) },
     )
 
     SelectionField(
@@ -479,7 +479,7 @@ private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
     SaveTransactionResult.MISSING_TITLE -> R.string.error_missing_title
     SaveTransactionResult.INVALID_AMOUNT -> R.string.error_invalid_amount
     SaveTransactionResult.MISSING_CURRENCY -> R.string.error_missing_currency
-    SaveTransactionResult.MISSING_SOURCE -> R.string.error_missing_source
+    SaveTransactionResult.MISSING_ACCOUNT -> R.string.error_missing_account
     SaveTransactionResult.MISSING_CATEGORY -> R.string.error_missing_category
     SaveTransactionResult.INVALID_REFUNDS -> R.string.error_refunds_invalid
     SaveTransactionResult.AMOUNT_BELOW_PAID_BACK -> R.string.error_amount_below_paid_back
@@ -490,9 +490,9 @@ private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
 private fun transferErrorMessage(error: SaveTransferResult?): Int? = when (error) {
     SaveTransferResult.INVALID_AMOUNT -> R.string.error_invalid_amount
     SaveTransferResult.MISSING_CURRENCY -> R.string.error_missing_currency
-    SaveTransferResult.MISSING_FROM_SOURCE -> R.string.error_missing_from_source
-    SaveTransferResult.MISSING_TO_SOURCE -> R.string.error_missing_to_source
-    SaveTransferResult.SAME_SOURCE -> R.string.error_same_source
+    SaveTransferResult.MISSING_FROM_ACCOUNT -> R.string.error_missing_from_account
+    SaveTransferResult.MISSING_TO_ACCOUNT -> R.string.error_missing_to_account
+    SaveTransferResult.SAME_ACCOUNT -> R.string.error_same_account
     SaveTransferResult.INVALID_RECEIVED_AMOUNT -> R.string.error_invalid_received_amount
     SaveTransferResult.SAVED, null -> null
 }

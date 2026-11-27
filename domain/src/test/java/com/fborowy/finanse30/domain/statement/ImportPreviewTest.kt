@@ -73,7 +73,7 @@ class ImportPreviewTest {
             row("e", -400, payee = "Jan Kowalski", otherAccount = "33333333333333333333333333"),
         )
 
-        val preview = preview(rows, rules = rules, accountSources = mapOf(revolutNumber to revolut, bankNumber to bank))
+        val preview = preview(rows, rules = rules, accountsByNumber = mapOf(revolutNumber to revolut, bankNumber to bank))
 
         assertEquals(
             listOf(
@@ -109,7 +109,7 @@ class ImportPreviewTest {
     fun `a rule decides a row from the owner's name, and other suggestions stay`() {
         val rules = listOf(
             PayeeRule(1, "PIOTR ZAWADA ACME", PayeeRuleTarget.Category(salary.id), null),
-            PayeeRule(2, "TO PIOTR", PayeeRuleTarget.OwnSource(revolut), null),
+            PayeeRule(2, "TO PIOTR", PayeeRuleTarget.OwnAccount(revolut), null),
         )
         val rows = listOf(
             row("a", 500000, payee = "Piotr Zawada ACME"),
@@ -153,8 +153,8 @@ class ImportPreviewTest {
     }
 
     @Test
-    fun `transfers come from own-source rules or the statement, and skipped rows stay skipped`() {
-        val rules = listOf(PayeeRule(1, "REVOLUT", PayeeRuleTarget.OwnSource(revolut), null))
+    fun `transfers come from own-account rules or the statement, and skipped rows stay skipped`() {
+        val rules = listOf(PayeeRule(1, "REVOLUT", PayeeRuleTarget.OwnAccount(revolut), null))
         val rows = listOf(
             row("a", -50000, payee = "Revolut**9475*"),
             row("b", -20000, payee = "Bankomat", suggestion = RowSuggestion.TRANSFER),
@@ -170,15 +170,15 @@ class ImportPreviewTest {
     }
 
     @Test
-    fun `a row matches an entry typed by hand in the same source with the same amount within three days`() {
+    fun `a row matches an entry typed by hand in the same account with the same amount within three days`() {
         val typed = transaction(id = 7, amountMinor = 4520, date = nov10.minusDays(3))
         val tooEarly = transaction(id = 8, amountMinor = 4520, date = nov10.minusDays(4))
-        val otherSource = transaction(id = 9, amountMinor = 4520, date = nov10, sourceId = cash)
+        val otherAccount = transaction(id = 9, amountMinor = 4520, date = nov10, accountId = cash)
         val alreadyKeyed = transaction(id = 10, amountMinor = 4520, date = nov10, importKey = "old")
 
         val preview = preview(
             listOf(row("a", -4520)),
-            transactions = listOf(tooEarly, otherSource, alreadyKeyed, typed),
+            transactions = listOf(tooEarly, otherAccount, alreadyKeyed, typed),
         )
 
         assertEquals(ExistingMatch.OfTransaction(typed), preview.rows.single().match)
@@ -206,12 +206,12 @@ class ImportPreviewTest {
     fun `a transfer matches from the side the statement belongs to`() {
         val topUp = transfer(id = 4, from = bank, to = revolut, amountMinor = 50000)
 
-        val fromBank = preview(listOf(row("ing", -50000)), transfers = listOf(topUp), sourceId = bank)
-        val toRevolut = preview(listOf(row("rev", 50000)), transfers = listOf(topUp), sourceId = revolut)
+        val fromBank = preview(listOf(row("ing", -50000)), transfers = listOf(topUp), accountId = bank)
+        val toRevolut = preview(listOf(row("rev", 50000)), transfers = listOf(topUp), accountId = revolut)
         val bankKeyed = preview(
             listOf(row("ing2", -50000)),
             transfers = listOf(topUp.copy(fromImportKey = "ing")),
-            sourceId = bank,
+            accountId = bank,
         )
 
         assertEquals(ExistingMatch.OfTransfer(topUp, isFromSide = true), fromBank.rows.single().match)
@@ -285,8 +285,8 @@ class ImportPreviewTest {
         assertEquals(
             listOf(
                 ImportProblem.MissingCategory(rows[0].row),
-                ImportProblem.MissingOtherSource(rows[1].row),
-                ImportProblem.SameSource(rows[2].row),
+                ImportProblem.MissingOtherAccount(rows[1].row),
+                ImportProblem.SameAccount(rows[2].row),
                 ImportProblem.CurrencyNotOnList(rows[3].row),
             ),
             problems,
@@ -294,7 +294,7 @@ class ImportPreviewTest {
     }
 
     @Test
-    fun `statement balances become the source's balance entries, except in a currency not on the list`() {
+    fun `statement balances become the account's balance entries, except in a currency not on the list`() {
         val balances = listOf(
             StatementBalance(nov10, 123456, "PLN"),
             StatementBalance(nov10, 2340, "EUR"),
@@ -352,10 +352,10 @@ class ImportPreviewTest {
         rules: List<PayeeRule> = emptyList(),
         transactions: List<Transaction> = emptyList(),
         transfers: List<Transfer> = emptyList(),
-        sourceId: Long = bank,
+        accountId: Long = bank,
         ownerNames: List<String> = emptyList(),
-        accountSources: Map<String, Long> = emptyMap(),
-    ) = buildImportPreview(sourceId, rows, importedKeys, rules, categories, transactions, transfers, ownerNames, accountSources)
+        accountsByNumber: Map<String, Long> = emptyMap(),
+    ) = buildImportPreview(accountId, rows, importedKeys, rules, categories, transactions, transfers, ownerNames, accountsByNumber)
 
     private fun row(
         key: String,
@@ -372,7 +372,7 @@ class ImportPreviewTest {
         id: Long,
         amountMinor: Long,
         date: LocalDate = nov10,
-        sourceId: Long = bank,
+        accountId: Long = bank,
         importKey: String? = null,
     ) = Transaction(
         id = id,
@@ -381,8 +381,8 @@ class ImportPreviewTest {
         amountMinor = amountMinor,
         currencyCode = "PLN",
         date = date,
-        sourceId = sourceId,
-        sourceName = "Bank",
+        accountId = accountId,
+        accountName = "Bank",
         categoryId = grocery.id,
         categoryName = grocery.name,
         groupId = null,
@@ -394,12 +394,12 @@ class ImportPreviewTest {
         id = id,
         title = null,
         date = nov10,
-        fromSourceId = from,
-        fromSourceName = "Bank",
+        fromAccountId = from,
+        fromAccountName = "Bank",
         sentAmountMinor = amountMinor,
         sentCurrencyCode = "PLN",
-        toSourceId = to,
-        toSourceName = "Revolut",
+        toAccountId = to,
+        toAccountName = "Revolut",
         receivedAmountMinor = amountMinor,
         receivedCurrencyCode = "PLN",
     )

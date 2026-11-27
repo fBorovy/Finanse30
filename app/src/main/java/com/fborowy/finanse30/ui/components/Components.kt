@@ -260,7 +260,7 @@ fun DateField(
 }
 
 /**
- * A list of names with a form for adding a new one. Used for sources, categories and groups.
+ * A list of names with a form for adding a new one. Used for accounts, categories and groups.
  * [hint] shows under the name field while there's no error. [trailing] shows on the right of
  * each item, a pencil unless given.
  */
@@ -351,7 +351,7 @@ fun NewGroupDialog(
     onDismiss = onDismiss,
 )
 
-/** Asks for the name of something to add without leaving the current screen, such as a group or a source. */
+/** Asks for the name of something to add without leaving the current screen, such as a group or an account. */
 @Composable
 fun NewNameDialog(
     title: String,

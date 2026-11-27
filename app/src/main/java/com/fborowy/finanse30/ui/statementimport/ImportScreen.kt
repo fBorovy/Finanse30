@@ -52,7 +52,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.formatAmount
@@ -104,18 +104,18 @@ fun ImportScreen(
         }
     }
 
-    if (state.pendingSourceSwitch != null) {
+    if (state.pendingAccountSwitch != null) {
         AlertDialog(
-            onDismissRequest = viewModel::cancelSourceSwitch,
-            title = { Text(stringResource(R.string.import_switch_source_title)) },
-            text = { Text(stringResource(R.string.import_switch_source_message)) },
+            onDismissRequest = viewModel::cancelAccountSwitch,
+            title = { Text(stringResource(R.string.import_switch_account_title)) },
+            text = { Text(stringResource(R.string.import_switch_account_message)) },
             confirmButton = {
-                TextButton(onClick = viewModel::confirmSourceSwitch) {
-                    Text(stringResource(R.string.import_switch_source_confirm))
+                TextButton(onClick = viewModel::confirmAccountSwitch) {
+                    Text(stringResource(R.string.import_switch_account_confirm))
                 }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::cancelSourceSwitch) { Text(stringResource(R.string.action_cancel)) }
+                TextButton(onClick = viewModel::cancelAccountSwitch) { Text(stringResource(R.string.action_cancel)) }
             },
         )
     }
@@ -123,7 +123,7 @@ fun ImportScreen(
     state.creating?.let { item ->
         NewNameDialog(
             title = stringResource(
-                if (item is ImportNewItem.Category) R.string.categories_new else R.string.sources_new,
+                if (item is ImportNewItem.Category) R.string.categories_new else R.string.accounts_new,
             ),
             label = stringResource(R.string.name_label),
             name = viewModel.newItemName,
@@ -157,29 +157,29 @@ fun ImportScreen(
                         onConfirm = viewModel::confirmMatching,
                     )
                 }
-                ImportStage.CHOOSING_SOURCE, ImportStage.PREVIEW -> Preview(state, viewModel)
+                ImportStage.CHOOSING_ACCOUNT, ImportStage.PREVIEW -> Preview(state, viewModel)
             }
         }
     }
 }
 
-/** The source the statement belongs to, with a way to add one when the bank's account isn't there yet. */
+/** The account the statement belongs to, with a way to add one when the bank's account isn't there yet. */
 @Composable
-private fun SourceField(
-    sources: List<Source>,
-    selected: Source?,
-    onSelect: (Source) -> Unit,
-    onNewSource: () -> Unit,
+private fun AccountField(
+    accounts: List<Account>,
+    selected: Account?,
+    onSelect: (Account) -> Unit,
+    onNewAccount: () -> Unit,
 ) {
     SelectionField(
-        label = stringResource(R.string.field_import_source),
-        options = sources,
+        label = stringResource(R.string.field_import_account),
+        options = accounts,
         selected = selected,
         optionLabel = { it.name },
         onSelect = onSelect,
         modifier = Modifier.fillMaxWidth(),
-        newOptionLabel = stringResource(R.string.source_new),
-        onNewOption = onNewSource,
+        newOptionLabel = stringResource(R.string.account_new),
+        onNewOption = onNewAccount,
     )
 }
 
@@ -212,11 +212,11 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
                         Text(stringResource(R.string.import_match_again))
                     }
                 }
-                SourceField(
-                    sources = state.sources,
-                    selected = state.selectedSource,
-                    onSelect = viewModel::chooseSource,
-                    onNewSource = viewModel::chooseNewSource,
+                AccountField(
+                    accounts = state.accounts,
+                    selected = state.selectedAccount,
+                    onSelect = viewModel::chooseAccount,
+                    onNewAccount = viewModel::chooseNewAccount,
                 )
                 if (state.stage == ImportStage.PREVIEW) {
                     if (state.alreadyImportedCount > 0) {
@@ -309,9 +309,9 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
                 Text(
                     text = when (problem) {
                         is ImportProblem.MissingCategory -> stringResource(R.string.error_missing_category)
-                        is ImportProblem.MissingOtherSource -> stringResource(R.string.import_error_other_source)
+                        is ImportProblem.MissingOtherAccount -> stringResource(R.string.import_error_other_account)
                         is ImportProblem.MissingTitle -> stringResource(R.string.error_missing_title)
-                        is ImportProblem.SameSource -> stringResource(R.string.import_error_same_source)
+                        is ImportProblem.SameAccount -> stringResource(R.string.import_error_same_account)
                         is ImportProblem.CurrencyNotOnList -> stringResource(R.string.import_currency_missing, row.currencyCode)
                     },
                     color = MaterialTheme.colorScheme.error,
@@ -407,18 +407,18 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             decision.categoryId != null
         }
         is ImportDecision.Transfer -> {
-            val others = state.sources.filter { it.id != state.selectedSource?.id }
+            val others = state.accounts.filter { it.id != state.selectedAccount?.id }
             SelectionField(
-                label = stringResource(R.string.field_other_source),
+                label = stringResource(R.string.field_other_account),
                 options = others,
-                selected = others.firstOrNull { it.id == decision.otherSourceId },
+                selected = others.firstOrNull { it.id == decision.otherAccountId },
                 optionLabel = { it.name },
-                onSelect = { viewModel.onOtherSourceChange(index, it) },
+                onSelect = { viewModel.onOtherAccountChange(index, it) },
                 modifier = Modifier.fillMaxWidth(),
-                newOptionLabel = stringResource(R.string.source_new),
-                onNewOption = { viewModel.startNewItem(ImportNewItem.OtherSource(index)) },
+                newOptionLabel = stringResource(R.string.account_new),
+                onNewOption = { viewModel.startNewItem(ImportNewItem.OtherAccount(index)) },
             )
-            decision.otherSourceId != null
+            decision.otherAccountId != null
         }
         ImportDecision.Skip -> false
     }
@@ -462,7 +462,7 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
 private fun ExistingMatch.label(): String = when (this) {
     is ExistingMatch.OfTransaction -> transaction.title
     is ExistingMatch.OfTransfer -> transfer.title
-        ?: stringResource(R.string.transfer_route, transfer.fromSourceName, transfer.toSourceName)
+        ?: stringResource(R.string.transfer_route, transfer.fromAccountName, transfer.toAccountName)
 }
 
 @Composable

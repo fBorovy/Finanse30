@@ -51,8 +51,8 @@ data class ColumnMapping(
  * text rather than amounts or dates. Lines about the account above it have fewer cells, and data
  * rows have numbers. Ties go to the earliest row.
  */
-fun detectHeaderIndex(source: RawTable): Int =
-    source.rows.take(HEADER_SEARCH_ROWS).withIndex()
+fun detectHeaderIndex(account: RawTable): Int =
+    account.rows.take(HEADER_SEARCH_ROWS).withIndex()
         .filter { (_, row) ->
             val filled = row.filter { it.isNotBlank() }
             filled.size >= 2 && filled.count { it.looksLikeValue() } * 2 < filled.size

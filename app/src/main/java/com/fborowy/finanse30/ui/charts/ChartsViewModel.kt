@@ -12,23 +12,23 @@ import com.fborowy.finanse30.domain.chart.incomeAndExpenses
 import com.fborowy.finanse30.domain.chart.investmentSeries
 import com.fborowy.finanse30.domain.chart.stepsOf
 import com.fborowy.finanse30.domain.chart.totalsByCategory
-import com.fborowy.finanse30.domain.list.fromSource
+import com.fborowy.finanse30.domain.list.fromAccount
 import com.fborowy.finanse30.domain.list.inCategories
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.DateRange
-import com.fborowy.finanse30.domain.model.Source
+import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.Refunds
-import com.fborowy.finanse30.domain.money.SourceBalances
+import com.fborowy.finanse30.domain.money.AccountBalances
 import com.fborowy.finanse30.domain.money.movementsOf
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
-import com.fborowy.finanse30.domain.repository.SourceRepository
+import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,12 +47,12 @@ import kotlinx.coroutines.flow.update
 /** How far back the charts reach, or [CUSTOM] for the days in [ChartSettings.customRange]. */
 enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
 
-/** What the user picked above the charts. [sourceId] null means every Konto. */
+/** What the user picked above the charts. [accountId] null means every Konto. */
 data class ChartSettings(
     val currencyCode: String = DEFAULT_CURRENCY_CODE,
     val period: ChartPeriod = ChartPeriod.TWELVE_MONTHS,
     val step: ChartStep = ChartStep.MONTH,
-    val sourceId: Long? = null,
+    val accountId: Long? = null,
     /** Set together with [ChartPeriod.CUSTOM]. */
     val customRange: DateRange? = null,
     /** The categories the income and expense charts count; empty counts every category. */
@@ -63,7 +63,7 @@ data class ChartsUiState(
     val isLoading: Boolean = true,
     val settings: ChartSettings = ChartSettings(),
     val currencyCodes: List<String> = listOf(DEFAULT_CURRENCY_CODE),
-    val sources: List<Source> = emptyList(),
+    val accounts: List<Account> = emptyList(),
     /** The categories the filter offers. */
     val expenseCategoryOptions: List<Category> = emptyList(),
     val incomeCategoryOptions: List<Category> = emptyList(),
@@ -79,7 +79,7 @@ data class ChartsUiState(
 
 @HiltViewModel
 class ChartsViewModel @Inject constructor(
-    sourceRepository: SourceRepository,
+    accountRepository: AccountRepository,
     currencyRepository: CurrencyRepository,
     transactionRepository: TransactionRepository,
     transferRepository: TransferRepository,
@@ -99,7 +99,7 @@ class ChartsViewModel @Inject constructor(
         ChartData(
             transactions = transactions,
             transfers = transfers,
-            balances = SourceBalances(entries, movementsOf(transactions, transfers)),
+            balances = AccountBalances(entries, movementsOf(transactions, transfers)),
             refunds = Refunds(links),
             firstDate = (transactions.map { it.date } + transfers.map { it.date } + entries.map { it.date }).minOrNull(),
         )
@@ -111,29 +111,29 @@ class ChartsViewModel @Inject constructor(
     ) { expenses, incomes -> expenses to incomes }
 
     val uiState: StateFlow<ChartsUiState> = combine(
-        sourceRepository.observeSources(),
+        accountRepository.observeAccounts(),
         currencyRepository.observeCurrencyCodes(),
         data,
         settings,
         categories,
-    ) { sources, currencyCodes, data, chosen, (expenseCategories, incomeCategories) ->
+    ) { accounts, currencyCodes, data, chosen, (expenseCategories, incomeCategories) ->
         // A Konto, currency or category removed elsewhere stops being picked.
         val existingCategoryIds = (expenseCategories + incomeCategories).map { it.id }.toSet()
         val current = chosen.copy(
             currencyCode = chosen.currencyCode.takeIf { it in currencyCodes } ?: DEFAULT_CURRENCY_CODE,
-            sourceId = chosen.sourceId?.takeIf { id -> sources.any { it.id == id } },
+            accountId = chosen.accountId?.takeIf { id -> accounts.any { it.id == id } },
             categoryIds = chosen.categoryIds intersect existingCategoryIds,
         )
         val today = LocalDate.now()
         val steps = stepsOf(rangeOf(current, data.firstDate, today), current.step)
-        val transactions = data.transactions.fromSource(current.sourceId).inCategories(current.categoryIds)
-        val chosenSource = sources.firstOrNull { it.id == current.sourceId }
+        val transactions = data.transactions.fromAccount(current.accountId).inCategories(current.categoryIds)
+        val chosenAccount = accounts.firstOrNull { it.id == current.accountId }
         val period = DateRange(steps.first().from, steps.last().to)
         ChartsUiState(
             isLoading = false,
             settings = current,
             currencyCodes = currencyCodes,
-            sources = sources,
+            accounts = accounts,
             expenseCategoryOptions = expenseCategories,
             incomeCategoryOptions = incomeCategories,
             steps = steps,
@@ -142,12 +142,12 @@ class ChartsViewModel @Inject constructor(
             incomeCategories = totalsByCategory(transactions, TransactionType.INCOME, data.refunds, current.currencyCode, period),
             balance = balanceSeries(
                 data.balances,
-                chosenSource?.let { listOf(it.id) } ?: sources.map { it.id },
+                chosenAccount?.let { listOf(it.id) } ?: accounts.map { it.id },
                 current.currencyCode,
                 steps,
             ),
-            investments = if (chosenSource?.isInvestment ?: sources.any { it.isInvestment }) {
-                investmentSeries(sources, data.transfers, data.balances, current.currencyCode, steps, chosenSource?.id)
+            investments = if (chosenAccount?.isInvestment ?: accounts.any { it.isInvestment }) {
+                investmentSeries(accounts, data.transfers, data.balances, current.currencyCode, steps, chosenAccount?.id)
             } else {
                 null
             },
@@ -164,14 +164,14 @@ class ChartsViewModel @Inject constructor(
 
     fun chooseStep(step: ChartStep) = settings.update { it.copy(step = step) }
 
-    fun chooseSource(sourceId: Long?) = settings.update { it.copy(sourceId = sourceId) }
+    fun chooseAccount(accountId: Long?) = settings.update { it.copy(accountId = accountId) }
 
     fun chooseCategories(categoryIds: Set<Long>) = settings.update { it.copy(categoryIds = categoryIds) }
 
     private class ChartData(
         val transactions: List<Transaction>,
         val transfers: List<Transfer>,
-        val balances: SourceBalances,
+        val balances: AccountBalances,
         val refunds: Refunds,
         val firstDate: LocalDate?,
     )
