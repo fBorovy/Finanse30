@@ -25,10 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -62,6 +59,7 @@ import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
+import com.fborowy.finanse30.ui.components.CurrencyFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
@@ -170,7 +168,7 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier:
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
             if (state.currencyCodes.size > 1) {
-                CurrencyChip(state.currencyCodes, state.settings.currencyCode, viewModel::chooseCurrency)
+                CurrencyFilterChip(state.currencyCodes, state.settings.currencyCode, onChoose = { code -> code?.let(viewModel::chooseCurrency) })
             }
             AccountFilterChip(state.accounts, state.settings.accountId, viewModel::chooseAccount)
             CategoryFilterChip(
@@ -220,30 +218,6 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier:
             selected = state.settings.step,
             onSelect = viewModel::chooseStep,
         )
-    }
-}
-
-@Composable
-private fun CurrencyChip(codes: List<String>, selected: String, onChoose: (String) -> Unit) {
-    var isOpen by remember { mutableStateOf(false) }
-    Box {
-        FilterChip(
-            selected = true,
-            onClick = { isOpen = true },
-            label = { Text(selected, maxLines = 1) },
-            trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
-        )
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
-            codes.forEach { code ->
-                DropdownMenuItem(
-                    text = { Text(code) },
-                    onClick = {
-                        isOpen = false
-                        onChoose(code)
-                    },
-                )
-            }
-        }
     }
 }
 
