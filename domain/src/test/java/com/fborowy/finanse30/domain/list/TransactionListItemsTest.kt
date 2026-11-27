@@ -212,6 +212,58 @@ class TransactionListItemsTest {
         assertEquals(emptyList<String>(), ofAccount(3, EntryKind.TRANSFER).labels())
     }
 
+    // Everything above is in PLN except the refund. These are in EUR, and the exchange sends PLN and receives EUR.
+    private val euroLunch = transaction(id = 14, day = 10, amountMinor = 2500, currencyCode = "EUR")
+    private val exchange = transfer(id = 2, day = 11, sentAmountMinor = 4300).copy(receivedAmountMinor = 1000, receivedCurrencyCode = "EUR")
+    private val euroCorrection = BalanceCorrection(
+        BalanceEntry(id = 8, accountId = 3, date = LocalDate.of(2026, 11, 12), amountMinor = 5000, currencyCode = "EUR"),
+        isFirst = false,
+        differenceMinor = 700,
+    )
+
+    private fun inCurrency(currencyCode: String?, kinds: Set<EntryKind> = emptySet()) = buildListItems(
+        transactions + euroLunch,
+        listOf(deposit, exchange),
+        TransactionSort.NEWEST,
+        listOf(correction, euroCorrection),
+        kinds = kinds,
+        currencyCode = currencyCode,
+    )
+
+    @Test
+    fun `no currency picked shows every row`() {
+        assertEquals(
+            listOf("correction 8", "transfer 2", "14", "group 7", "4", "transfer 1", "correction 9", "1"),
+            inCurrency(null).labels(),
+        )
+    }
+
+    @Test
+    fun `picking a currency shows its transactions and corrections and the transfers sent or received in it`() {
+        assertEquals(listOf("correction 8", "transfer 2", "14", "group 7"), inCurrency("EUR").labels())
+        assertEquals(listOf("transfer 2", "group 7", "4", "transfer 1", "correction 9", "1"), inCurrency("PLN").labels())
+    }
+
+    @Test
+    fun `a group keeps and totals only its transactions in the picked currency`() {
+        val group = inCurrency("EUR").last() as TransactionListItem.Group
+
+        assertEquals(listOf(refund), group.transactions)
+        assertEquals(emptyList<CurrencyAmount>(), group.totals.expenses)
+        assertEquals(listOf(CurrencyAmount("EUR", 500)), group.totals.incomes)
+    }
+
+    @Test
+    fun `a currency and kinds narrow the list together`() {
+        assertEquals(listOf("transfer 2"), inCurrency("EUR", setOf(EntryKind.TRANSFER)).labels())
+    }
+
+    @Test
+    fun `inCurrency keeps the transactions in the picked currency, or all when none is picked`() {
+        assertEquals(listOf(refund, euroLunch), (transactions + euroLunch).inCurrency("EUR"))
+        assertEquals(transactions + euroLunch, (transactions + euroLunch).inCurrency(null))
+    }
+
     // Category 1 has every transaction above; these two are in category 2.
     private val cinema = transaction(id = 12, day = 8, amountMinor = 3000, categoryId = 2)
     private val museum = transaction(id = 13, day = 9, amountMinor = 1500, group = trip, categoryId = 2)
