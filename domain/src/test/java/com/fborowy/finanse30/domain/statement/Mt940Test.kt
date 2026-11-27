@@ -77,7 +77,7 @@ class Mt940Test {
         val result = readCp852()
 
         assertEquals("61105000000000000000000001", result.accountNumber)
-        assertEquals(listOf(null, null, "22203000000000000000000002", null), result.rows.map { it.otherAccount })
+        assertEquals(listOf(null, null, "22203000000000000000000002", null), result.rows.map { it.counterpartyAccountNumber })
     }
 
     @Test

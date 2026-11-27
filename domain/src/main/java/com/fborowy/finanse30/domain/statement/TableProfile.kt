@@ -250,7 +250,7 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String, owners: Se
     val keyPayee = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }.orEmpty().collapseSpaces()
     val party = payeeColumns.map { partyName(cell(it)) }.firstOrNull { it.isNotEmpty() }.orEmpty()
     val payee = if (profile.readsCardPayments) cardPaymentShop(party, owners) ?: party else party
-    val otherAccount = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }?.let(::partyAccount)
+    val counterpartyAccountNumber = payeeColumns.map(cell).firstOrNull { it.isNotEmpty() }?.let(::partyAccount)
     val description = profile.description.map(cell).filter { it.isNotEmpty() }.joinToString(" ").collapseSpaces()
     val typeSuggestion = profile.type?.let { cell(it) }?.let { type ->
         profile.suggestionsByType.entries.firstOrNull { it.key.equals(type, ignoreCase = true) }?.value
@@ -263,7 +263,7 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String, owners: Se
         description = description,
         suggestion = typeSuggestion ?: if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
         importKey = "${profile.id}:$rawDate:${amountMinor.toKeyAmount()}:$currency:$keyPayee:$description",
-        otherAccount = otherAccount,
+        counterpartyAccountNumber = counterpartyAccountNumber,
     )
 }
 

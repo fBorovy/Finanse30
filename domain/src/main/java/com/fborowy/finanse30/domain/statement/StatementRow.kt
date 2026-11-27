@@ -28,8 +28,8 @@ data class StatementRow(
     val description: String,
     val suggestion: RowSuggestion,
     val importKey: String,
-    /** The other party's account number, normalized, when the statement gives it. */
-    val otherAccount: String? = null,
+    /** The counterparty's account number, normalized, when the statement gives it. It may be one of the user's own accounts. */
+    val counterpartyAccountNumber: String? = null,
 )
 
 /** How much was in the account in [currencyCode] at the end of [date], as the statement says. */

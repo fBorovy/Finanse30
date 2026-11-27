@@ -65,12 +65,12 @@ class ImportPreviewTest {
         val bankNumber = "11111111111111111111111111"
         val rules = listOf(PayeeRule(1, "PIOTR", PayeeRuleTarget.Category(grocery.id), null))
         val rows = listOf(
-            row("a", -50000, payee = "Piotr Zawada", otherAccount = revolutNumber),
-            row("b", 20000, payee = "Piotr Zawada", otherAccount = revolutNumber),
-            row("c", -100, payee = "Piotr", otherAccount = revolutNumber, suggestion = RowSuggestion.SKIP),
+            row("a", -50000, payee = "Piotr Zawada", counterpartyAccountNumber = revolutNumber),
+            row("b", 20000, payee = "Piotr Zawada", counterpartyAccountNumber = revolutNumber),
+            row("c", -100, payee = "Piotr", counterpartyAccountNumber = revolutNumber, suggestion = RowSuggestion.SKIP),
             // The statement's own account on a row isn't a transfer to another Konto.
-            row("d", -300, payee = "Lokata", otherAccount = bankNumber),
-            row("e", -400, payee = "Jan Kowalski", otherAccount = "33333333333333333333333333"),
+            row("d", -300, payee = "Lokata", counterpartyAccountNumber = bankNumber),
+            row("e", -400, payee = "Jan Kowalski", counterpartyAccountNumber = "33333333333333333333333333"),
         )
 
         val preview = preview(rows, rules = rules, accountsByNumber = mapOf(revolutNumber to revolut, bankNumber to bank))
@@ -365,8 +365,8 @@ class ImportPreviewTest {
         date: LocalDate = nov10,
         currency: String = "PLN",
         suggestion: RowSuggestion = if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
-        otherAccount: String? = null,
-    ) = StatementRow(date, amountMinor, currency, payee, description, suggestion, key, otherAccount)
+        counterpartyAccountNumber: String? = null,
+    ) = StatementRow(date, amountMinor, currency, payee, description, suggestion, key, counterpartyAccountNumber)
 
     private fun transaction(
         id: Long,

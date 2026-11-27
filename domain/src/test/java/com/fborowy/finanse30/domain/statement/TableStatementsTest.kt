@@ -154,7 +154,7 @@ class TableStatementsTest {
         // The numbers are read apart from the names: the other party's on each row, and the owner's for the statement.
         assertEquals(
             listOf("12123456789012345678901234", "99888877776666555544443333", "55666677778888999900001111"),
-            result.rows.map { it.otherAccount },
+            result.rows.map { it.counterpartyAccountNumber },
         )
         assertEquals("11222233334444555566667777", result.accountNumber)
     }

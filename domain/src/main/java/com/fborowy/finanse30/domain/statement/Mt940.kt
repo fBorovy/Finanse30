@@ -133,7 +133,7 @@ private fun parseEntry(line: String, details: String, currency: String, account:
         description = title,
         suggestion = suggestion,
         importKey = "mt940:$account:$keyBody:${amountMinor.toKeyAmount()}",
-        otherAccount = fields[38]?.let(::normalizeAccountNumber),
+        counterpartyAccountNumber = fields[38]?.let(::normalizeAccountNumber),
     )
 }
 

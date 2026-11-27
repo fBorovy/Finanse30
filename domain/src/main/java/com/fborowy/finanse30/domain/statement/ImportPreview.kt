@@ -98,7 +98,7 @@ fun buildImportPreview(
         val rule = rules.matching(row.payee)
         val isOwner = ownerNames.any { containsName(row.payee, it) }
         // The statement's own account can be on a row too, such as a payment between its sub-accounts.
-        val otherAccountId = row.otherAccount?.let(accountsByNumber::get)?.takeIf { it != accountId }
+        val otherAccountId = row.counterpartyAccountNumber?.let(accountsByNumber::get)?.takeIf { it != accountId }
         PreviewRow(
             row = row,
             decision = decide(row, rule?.target, categoryTypes, isOwner, otherAccountId),
