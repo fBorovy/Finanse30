@@ -236,6 +236,13 @@ fun TransactionsScreen(
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
                         .horizontalScroll(rememberScrollState()),
+                ) {
+                    KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
+                }
+                Row(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AccountFilterChip(accounts = state.accounts, selectedId = state.accountId, onChoose = viewModel::chooseAccount)
@@ -245,7 +252,6 @@ fun TransactionsScreen(
                         selectedIds = state.categoryIds,
                         onChoose = viewModel::chooseCategories,
                     )
-                    KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
                 }
                 val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
                 val showsIncomes = state.kinds.shows(EntryKind.INCOME)
