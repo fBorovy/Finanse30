@@ -169,6 +169,9 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier:
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
+            if (state.currencyCodes.size > 1) {
+                CurrencyChip(state.currencyCodes, state.settings.currencyCode, viewModel::chooseCurrency)
+            }
             AccountFilterChip(state.accounts, state.settings.accountId, viewModel::chooseAccount)
             CategoryFilterChip(
                 expenseCategories = state.expenseCategoryOptions,
@@ -176,9 +179,6 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier:
                 selectedIds = state.settings.categoryIds,
                 onChoose = viewModel::chooseCategories,
             )
-            if (state.currencyCodes.size > 1) {
-                CurrencyChip(state.currencyCodes, state.settings.currencyCode, viewModel::chooseCurrency)
-            }
         }
         var isPickingRange by rememberSaveable { mutableStateOf(false) }
         SegmentedSelector(
