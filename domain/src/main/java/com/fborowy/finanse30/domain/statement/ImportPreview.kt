@@ -78,6 +78,9 @@ data class ImportPreview(
  * a rule it's suggested as a transfer. A row whose other party has an account number in
  * [accountsByNumber], which maps numbers to their accounts, is a transfer to or from that account; an
  * account number is exact, so this comes before rules.
+ *
+ * Rows come oldest first. A file listing the newest first is read backwards, so rows on the same day
+ * also keep the order they happened in, and are saved in that order.
  */
 fun buildImportPreview(
     accountId: Long,
@@ -90,7 +93,7 @@ fun buildImportPreview(
     ownerNames: Collection<String> = emptyList(),
     accountsByNumber: Map<String, Long> = emptyMap(),
 ): ImportPreview {
-    val newRows = rows.filterNot { it.importKey in importedKeys }
+    val newRows = rows.oldestFirst().filterNot { it.importKey in importedKeys }
     val matches = findMatches(accountId, newRows, existingTransactions, existingTransfers)
     val categoryTypes = categories.associate { it.id to it.type }
 
@@ -108,6 +111,12 @@ fun buildImportPreview(
         )
     }
     return ImportPreview(previewRows, alreadyImportedCount = rows.size - newRows.size)
+}
+
+/** These rows sorted by date, read backwards first when they run from the newest to the oldest. */
+private fun List<StatementRow>.oldestFirst(): List<StatementRow> {
+    val inOrder = if (size > 1 && first().date > last().date) asReversed() else this
+    return inOrder.sortedBy { it.date }
 }
 
 /** The rule with the longest keyword found in [payee], ignoring case. */

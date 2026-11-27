@@ -39,6 +39,52 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `rows of a file listed oldest first keep its order`() {
+        val rows = listOf(
+            row("a", -100, date = nov10),
+            row("b", -200, date = nov10),
+            row("c", -300, date = nov10.plusDays(1)),
+        )
+
+        assertEquals(listOf("a", "b", "c"), preview(rows).rows.map { it.row.importKey })
+    }
+
+    @Test
+    fun `a file listed newest first is read backwards, so a day's rows keep the order they happened in`() {
+        // As exported newest first: c happened last, and on nov 10 b happened after a.
+        val rows = listOf(
+            row("c", -300, date = nov10.plusDays(1)),
+            row("b", -200, date = nov10),
+            row("a", -100, date = nov10),
+        )
+
+        assertEquals(listOf("a", "b", "c"), preview(rows).rows.map { it.row.importKey })
+    }
+
+    @Test
+    fun `rows out of date order are sorted oldest first`() {
+        val rows = listOf(
+            row("b", -200, date = nov10.plusDays(1)),
+            row("a", -100, date = nov10),
+            row("c", -300, date = nov10.plusDays(2)),
+        )
+
+        assertEquals(listOf("a", "b", "c"), preview(rows).rows.map { it.row.importKey })
+    }
+
+    @Test
+    fun `rows imported before don't change which way the file is read`() {
+        // Newest first, with the newest row already imported.
+        val rows = listOf(
+            row("c", -300, date = nov10.plusDays(1)),
+            row("b", -200, date = nov10),
+            row("a", -100, date = nov10),
+        )
+
+        assertEquals(listOf("a", "b"), preview(rows, importedKeys = setOf("c")).rows.map { it.row.importKey })
+    }
+
+    @Test
     fun `a rule fills in the category, matching part of the payee and preferring the longest keyword`() {
         val rules = listOf(
             PayeeRule(1, "BIEDRONKA", PayeeRuleTarget.Category(grocery.id), null),
