@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -275,7 +276,12 @@ fun TransactionsScreen(
                     )
                 }
             } else {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                // Room under the last row so it can scroll above the add button.
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 88.dp),
+                ) {
                     state.items.forEach { row ->
                         when (row) {
                             is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
