@@ -1,7 +1,10 @@
 package com.fborowy.finanse30.domain.money
 
+import com.fborowy.finanse30.domain.model.ExchangeRate
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
+import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -54,6 +57,53 @@ class TotalsTest {
         )
 
         assertThrows(ArithmeticException::class.java) { summarize(transactions) }
+    }
+
+    // A rate from the day before the transactions' date, so they use it.
+    private val rates = Rates(listOf(ExchangeRate("EUR", LocalDate.of(2026, 11, 4), BigDecimal("4.25"))))
+
+    @Test
+    fun `converted totals add every currency in the chosen one`() {
+        val totals = summarizeIn(
+            listOf(
+                transaction(TransactionType.EXPENSE, 1000),
+                transaction(TransactionType.EXPENSE, 2000, "EUR"),
+                transaction(TransactionType.INCOME, 500000),
+            ),
+            Refunds.NONE,
+            rates,
+            "PLN",
+        )
+
+        // 20 EUR at 4,25 is 85 zł, plus 10 zł.
+        assertEquals(ConvertedTotal(CurrencyAmount("PLN", 9500), missingRateCount = 0), totals.expenses)
+        assertEquals(ConvertedTotal(CurrencyAmount("PLN", 500000), missingRateCount = 0), totals.incomes)
+    }
+
+    @Test
+    fun `an entry without a rate is left out and counted`() {
+        val totals = summarizeIn(
+            listOf(transaction(TransactionType.EXPENSE, 1000), transaction(TransactionType.EXPENSE, 500, "GBP")),
+            Refunds.NONE,
+            rates,
+            "PLN",
+        )
+
+        assertEquals(ConvertedTotal(CurrencyAmount("PLN", 1000), missingRateCount = 1), totals.expenses)
+        assertEquals(ConvertedTotal(CurrencyAmount("PLN", 0), missingRateCount = 0), totals.incomes)
+    }
+
+    @Test
+    fun `converted totals count what was paid back, in the chosen currency`() {
+        val expense = transaction(TransactionType.EXPENSE, 2000, "EUR").copy(id = 1)
+        val income = transaction(TransactionType.INCOME, 3000, "EUR").copy(id = 2)
+        // 15 EUR of the income pays back the expense.
+        val refunds = Refunds(listOf(RefundLink(incomeId = 2, expenseId = 1, amountMinor = 1500)))
+
+        val totals = summarizeIn(listOf(expense, income), refunds, rates, "EUR")
+
+        assertEquals(CurrencyAmount("EUR", 500), totals.expenses.amount)
+        assertEquals(CurrencyAmount("EUR", 1500), totals.incomes.amount)
     }
 
     private fun transaction(type: TransactionType, amountMinor: Long, currencyCode: String = "PLN") =

@@ -73,6 +73,8 @@ import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.ConvertedTotal
+import com.fborowy.finanse30.domain.money.ConvertedTotals
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
@@ -270,6 +272,7 @@ fun TransactionsScreen(
                 if (showsExpenses || showsIncomes) {
                     Totals(
                         totals = state.totals,
+                        converted = state.convertedTotals,
                         showsExpenses = showsExpenses,
                         showsIncomes = showsIncomes,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -435,6 +438,7 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
 @Composable
 private fun Totals(
     totals: TransactionTotals,
+    converted: ConvertedTotals?,
     showsExpenses: Boolean,
     showsIncomes: Boolean,
     modifier: Modifier = Modifier,
@@ -450,6 +454,7 @@ private fun Totals(
             TotalLine(
                 label = stringResource(R.string.totals_expenses),
                 amounts = totals.expenses,
+                converted = converted?.expenses,
                 type = TransactionType.EXPENSE,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -458,6 +463,7 @@ private fun Totals(
             TotalLine(
                 label = stringResource(R.string.totals_incomes),
                 amounts = totals.incomes,
+                converted = converted?.incomes,
                 type = TransactionType.INCOME,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -465,24 +471,49 @@ private fun Totals(
     }
 }
 
+/**
+ * One total: [converted] into the preferred currency when given, with the sums per currency in a
+ * smaller line under it if any other currency is in it, and how many entries had no rate. Without
+ * [converted] the sums per currency are the total.
+ */
 @Composable
-private fun TotalLine(label: String, amounts: List<CurrencyAmount>, type: TransactionType, color: Color) {
-    val text = if (amounts.isEmpty()) {
-        stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
-    } else {
-        amounts
-            .map { signedAmount(type, it.amountMinor, it.currencyCode) }
-            .joinToString(stringResource(R.string.amounts_separator))
+private fun TotalLine(label: String, amounts: List<CurrencyAmount>, converted: ConvertedTotal?, type: TransactionType, color: Color) {
+    val perCurrency = amounts
+        .map { signedAmount(type, it.amountMinor, it.currencyCode) }
+        .joinToString(stringResource(R.string.amounts_separator))
+    val text = when {
+        converted != null -> signedAmount(type, converted.amount.amountMinor, converted.amount.currencyCode)
+        amounts.isEmpty() -> stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
+        else -> perCurrency
     }
-    Row {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
-        Text(
-            text = text,
-            style = MaterialTheme.typography.titleMedium,
-            color = color,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(),
-        )
+    Column {
+        Row {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
+            Text(
+                text = text,
+                style = MaterialTheme.typography.titleMedium,
+                color = color,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(),
+            )
+        }
+        if (converted != null) {
+            val notes = listOfNotNull(
+                perCurrency.takeIf { amounts.any { it.currencyCode != converted.amount.currencyCode } },
+                converted.missingRateCount.takeIf { it > 0 }?.let {
+                    pluralStringResource(R.plurals.totals_missing_rate, it, it)
+                },
+            )
+            if (notes.isNotEmpty()) {
+                Text(
+                    text = notes.joinToString(stringResource(R.string.amounts_separator)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 

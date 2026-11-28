@@ -22,11 +22,16 @@ import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.BalanceCorrection
+import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
+import com.fborowy.finanse30.domain.money.ConvertedTotals
+import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.summarize
+import com.fborowy.finanse30.domain.money.summarizeIn
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
@@ -46,6 +51,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -106,6 +112,9 @@ data class TransactionsUiState(
     val items: List<TransactionListItem> = emptyList(),
     val expandedGroupIds: Set<Long> = emptySet(),
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
+    /** The totals in [preferredCurrencyCode], or null when the list shows one currency, which is then shown as it is. */
+    val convertedTotals: ConvertedTotals? = null,
+    val preferredCurrencyCode: String = DEFAULT_CURRENCY_CODE,
     val selection: Selection = Selection(),
     val groups: List<TransactionGroup> = emptyList(),
     /** What was paid back of each expense, and what each income paid back. */
@@ -139,6 +148,8 @@ private data class Lookups(
     val expenseCategories: List<Category>,
     val incomeCategories: List<Category>,
     val currencyCodes: List<String>,
+    val rates: Rates,
+    val preferredCurrencyCode: String,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -151,6 +162,7 @@ class TransactionsViewModel @Inject constructor(
     refundRepository: RefundRepository,
     categoryRepository: CategoryRepository,
     currencyRepository: CurrencyRepository,
+    exchangeRateRepository: ExchangeRateRepository,
     private val entryRepository: EntryRepository,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
@@ -188,8 +200,10 @@ class TransactionsViewModel @Inject constructor(
         categoryRepository.observeCategories(TransactionType.EXPENSE),
         categoryRepository.observeCategories(TransactionType.INCOME),
         currencyRepository.observeCurrencyCodes(),
-        ::Lookups,
-    )
+        combine(exchangeRateRepository.observeRates().map(::Rates), currencyRepository.observePreferredCurrencyCode(), ::Pair),
+    ) { groups, expense, income, codes, (rates, preferred) ->
+        Lookups(groups, expense, income, codes, rates, preferred)
+    }
 
     init {
         // A deleted or merged account's or category's id could later be given to a new one, so the filter drops it.
@@ -224,6 +238,8 @@ class TransactionsViewModel @Inject constructor(
         val (period, transactions, transfers, corrections, accounts, refunds) = loaded
         val (sort, kinds, accountId, categoryIds, currencyCode) = options
         val accountNames = accounts.associate { it.id to it.name }
+        // The transactions the filters leave, which the totals count.
+        val counted = kinds.matching(transactions.fromAccount(accountId).inCategories(categoryIds).inCurrency(currencyCode))
         TransactionsUiState(
             period = period,
             isLoading = false,
@@ -238,7 +254,14 @@ class TransactionsViewModel @Inject constructor(
             currencyCodes = lookups.currencyCodes,
             items = buildListItems(transactions, transfers, sort, corrections, accountNames, kinds, accountId, refunds, categoryIds, currencyCode),
             expandedGroupIds = expanded,
-            totals = summarize(kinds.matching(transactions.fromAccount(accountId).inCategories(categoryIds).inCurrency(currencyCode)), refunds),
+            totals = summarize(counted, refunds),
+            // Filtered to one currency, the list shows that currency as it is.
+            convertedTotals = if (currencyCode == null) {
+                summarizeIn(counted, refunds, lookups.rates, lookups.preferredCurrencyCode)
+            } else {
+                null
+            },
+            preferredCurrencyCode = lookups.preferredCurrencyCode,
             refunds = refunds,
             selection = selection,
             groups = lookups.groups,
