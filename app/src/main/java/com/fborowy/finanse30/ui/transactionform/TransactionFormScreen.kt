@@ -133,6 +133,12 @@ fun TransactionFormScreen(
             )
         },
     ) { padding ->
+        // The error is shown under the field it is about, which is marked too.
+        val message = (if (isTransfer) transferErrorMessage(state.transferError) else errorMessage(state.error))
+            ?.let { stringResource(it) }
+        val errorAt = if (isTransfer) transferErrorField(state.transferError) else errorField(state.error)
+        val errors = if (message != null && errorAt != null) mapOf(errorAt to message) else emptyMap()
+
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier
@@ -161,7 +167,8 @@ fun TransactionFormScreen(
                     Text(stringResource(if (isTransfer) R.string.field_title_optional else R.string.field_title))
                 },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                isError = state.error == SaveTransactionResult.MISSING_TITLE,
+                isError = errors[ErrorField.TITLE] != null,
+                supportingText = supportingText(errors[ErrorField.TITLE]),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -171,8 +178,8 @@ fun TransactionFormScreen(
                 singleLine = true,
                 label = { Text(stringResource(R.string.field_amount)) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = state.error == SaveTransactionResult.INVALID_AMOUNT ||
-                    state.transferError == SaveTransferResult.INVALID_AMOUNT,
+                isError = errors[ErrorField.AMOUNT] != null,
+                supportingText = supportingText(errors[ErrorField.AMOUNT]),
                 modifier = Modifier.fillMaxWidth(),
             )
 
@@ -183,6 +190,8 @@ fun TransactionFormScreen(
                 optionLabel = { it },
                 onSelect = viewModel::onCurrencyChange,
                 modifier = Modifier.fillMaxWidth(),
+                isError = errors[ErrorField.CURRENCY] != null,
+                supportingText = errors[ErrorField.CURRENCY],
             )
 
             DateField(
@@ -201,10 +210,12 @@ fun TransactionFormScreen(
                 modifier = Modifier.fillMaxWidth(),
                 newOptionLabel = stringResource(R.string.account_new),
                 onNewOption = { viewModel.startNewItem(NewItem.ACCOUNT) },
+                isError = errors[ErrorField.ACCOUNT] != null,
+                supportingText = errors[ErrorField.ACCOUNT],
             )
 
             if (isTransfer) {
-                TransferFields(state, viewModel)
+                TransferFields(state, viewModel, errors)
             } else {
                 SelectionField(
                     label = stringResource(R.string.field_category),
@@ -215,6 +226,8 @@ fun TransactionFormScreen(
                     modifier = Modifier.fillMaxWidth(),
                     newOptionLabel = stringResource(R.string.category_new),
                     onNewOption = { viewModel.startNewItem(NewItem.CATEGORY) },
+                    isError = errors[ErrorField.CATEGORY] != null,
+                    supportingText = errors[ErrorField.CATEGORY],
                 )
 
                 GroupField(
@@ -228,10 +241,10 @@ fun TransactionFormScreen(
                 if (state.kind == FormKind.INCOME) RefundSection(state, viewModel)
             }
 
-            val message = if (isTransfer) transferErrorMessage(state.transferError) else errorMessage(state.error)
-            message?.let {
+            // An error about the paybacks belongs to no single field.
+            if (message != null && errorAt == null) {
                 Text(
-                    text = stringResource(it),
+                    text = message,
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -250,7 +263,11 @@ fun TransactionFormScreen(
 
 /** Where a transfer goes and, when its currency differs, how much arrives. */
 @Composable
-private fun TransferFields(state: TransactionFormUiState, viewModel: TransactionFormViewModel) {
+private fun TransferFields(
+    state: TransactionFormUiState,
+    viewModel: TransactionFormViewModel,
+    errors: Map<ErrorField, String>,
+) {
     SelectionField(
         label = stringResource(R.string.field_to),
         options = state.accounts,
@@ -260,6 +277,8 @@ private fun TransferFields(state: TransactionFormUiState, viewModel: Transaction
         modifier = Modifier.fillMaxWidth(),
         newOptionLabel = stringResource(R.string.account_new),
         onNewOption = { viewModel.startNewItem(NewItem.TO_ACCOUNT) },
+        isError = errors[ErrorField.TO_ACCOUNT] != null,
+        supportingText = errors[ErrorField.TO_ACCOUNT],
     )
 
     SelectionField(
@@ -278,7 +297,8 @@ private fun TransferFields(state: TransactionFormUiState, viewModel: Transaction
             singleLine = true,
             label = { Text(stringResource(R.string.field_received_amount)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            isError = state.transferError == SaveTransferResult.INVALID_RECEIVED_AMOUNT,
+            isError = errors[ErrorField.RECEIVED_AMOUNT] != null,
+            supportingText = supportingText(errors[ErrorField.RECEIVED_AMOUNT]),
             modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -474,6 +494,33 @@ private fun DeleteConfirmationDialog(isTransfer: Boolean, onConfirm: () -> Unit,
         },
     )
 }
+
+/** The field of the form an error is shown under. */
+private enum class ErrorField { TITLE, AMOUNT, CURRENCY, ACCOUNT, CATEGORY, TO_ACCOUNT, RECEIVED_AMOUNT }
+
+/** Where [error] is shown, or null for one about the paybacks, shown above the save button. */
+private fun errorField(error: SaveTransactionResult?): ErrorField? = when (error) {
+    SaveTransactionResult.MISSING_TITLE -> ErrorField.TITLE
+    SaveTransactionResult.INVALID_AMOUNT, SaveTransactionResult.AMOUNT_BELOW_PAID_BACK -> ErrorField.AMOUNT
+    SaveTransactionResult.MISSING_CURRENCY -> ErrorField.CURRENCY
+    SaveTransactionResult.MISSING_ACCOUNT -> ErrorField.ACCOUNT
+    SaveTransactionResult.MISSING_CATEGORY -> ErrorField.CATEGORY
+    SaveTransactionResult.INVALID_REFUNDS, SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED,
+    SaveTransactionResult.SAVED, null -> null
+}
+
+private fun transferErrorField(error: SaveTransferResult?): ErrorField? = when (error) {
+    SaveTransferResult.INVALID_AMOUNT -> ErrorField.AMOUNT
+    SaveTransferResult.MISSING_CURRENCY -> ErrorField.CURRENCY
+    SaveTransferResult.MISSING_FROM_ACCOUNT -> ErrorField.ACCOUNT
+    // The account it goes to is what usually changes, or else the currency next to it.
+    SaveTransferResult.MISSING_TO_ACCOUNT, SaveTransferResult.SAME_ACCOUNT -> ErrorField.TO_ACCOUNT
+    SaveTransferResult.INVALID_RECEIVED_AMOUNT -> ErrorField.RECEIVED_AMOUNT
+    SaveTransferResult.SAVED, null -> null
+}
+
+/** The error's message as a text field's supporting text. */
+private fun supportingText(message: String?): (@Composable () -> Unit)? = message?.let { { Text(it) } }
 
 private fun errorMessage(error: SaveTransactionResult?): Int? = when (error) {
     SaveTransactionResult.MISSING_TITLE -> R.string.error_missing_title
