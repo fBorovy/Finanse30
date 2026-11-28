@@ -1,0 +1,46 @@
+package com.fborowy.finanse30.domain.money
+
+import com.fborowy.finanse30.domain.model.ExchangeRate
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+
+/** NBP publishes every rate in złoty, so any conversion goes through it. */
+private const val RATE_CURRENCY_CODE = "PLN"
+
+/**
+ * Converts amounts between currencies with NBP's [rates], going through złoty when neither side is
+ * złoty. Results are rounded half up to hundredths, and are null when a rate is missing.
+ */
+class Rates(rates: List<ExchangeRate>) {
+
+    private val byCurrency: Map<String, List<ExchangeRate>> =
+        rates.groupBy { it.currencyCode }.mapValues { (_, list) -> list.sortedBy { it.date } }
+
+    /**
+     * [amount] of an entry dated [date] in [toCurrencyCode], at the rates of the last table
+     * published before that day, as Polish rules count a day's transactions.
+     */
+    fun convert(amount: CurrencyAmount, date: LocalDate, toCurrencyCode: String): Long? =
+        convert(amount, toCurrencyCode) { code -> rateBefore(code, date) }
+
+    /** [amount] in [toCurrencyCode] at the newest rates, for what an account holds now. */
+    fun convertAtLatest(amount: CurrencyAmount, toCurrencyCode: String): Long? =
+        convert(amount, toCurrencyCode) { code -> byCurrency[code]?.lastOrNull()?.plnPerUnit }
+
+    private fun convert(amount: CurrencyAmount, toCurrencyCode: String, rateOf: (String) -> BigDecimal?): Long? {
+        if (amount.currencyCode == toCurrencyCode) return amount.amountMinor
+        val from = plnPerUnit(amount.currencyCode, rateOf) ?: return null
+        val to = plnPerUnit(toCurrencyCode, rateOf) ?: return null
+        return BigDecimal.valueOf(amount.amountMinor)
+            .multiply(from)
+            .divide(to, 0, RoundingMode.HALF_UP)
+            .longValueExact()
+    }
+
+    private fun plnPerUnit(code: String, rateOf: (String) -> BigDecimal?): BigDecimal? =
+        if (code == RATE_CURRENCY_CODE) BigDecimal.ONE else rateOf(code)
+
+    private fun rateBefore(code: String, date: LocalDate): BigDecimal? =
+        byCurrency[code]?.lastOrNull { it.date.isBefore(date) }?.plnPerUnit
+}
