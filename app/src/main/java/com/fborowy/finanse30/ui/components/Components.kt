@@ -137,7 +137,8 @@ fun <T> SegmentedSelector(
 
 /**
  * A dropdown of [options]. When [newOptionLabel] is given, the menu ends with that item, which
- * calls [onNewOption], so a missing entry can be added without leaving the screen.
+ * calls [onNewOption], so a missing entry can be added without leaving the screen. [isError] marks
+ * the field in the error colour, and [supportingText] is shown under it, such as what to choose.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -150,6 +151,8 @@ fun <T> SelectionField(
     modifier: Modifier = Modifier,
     newOptionLabel: String? = null,
     onNewOption: () -> Unit = {},
+    isError: Boolean = false,
+    supportingText: String? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
@@ -165,6 +168,8 @@ fun <T> SelectionField(
             singleLine = true,
             label = { Text(label) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
+            isError = isError,
+            supportingText = supportingText?.let { { Text(it) } },
             modifier = Modifier
                 .fillMaxWidth()
                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
