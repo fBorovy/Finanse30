@@ -46,6 +46,11 @@ sealed interface ExistingMatch {
     data class OfTransfer(val transfer: Transfer, val isFromSide: Boolean) : ExistingMatch {
         override val date get() = transfer.date
     }
+
+    /** Both sides of an exchange row are the exchange [transfer], from an account to itself. */
+    data class OfExchange(val transfer: Transfer) : ExistingMatch {
+        override val date get() = transfer.date
+    }
 }
 
 /**
@@ -88,7 +93,8 @@ data class ImportPreview(
  * Rows whose key is in [importedKeys] are left out. A row matching an entry typed by hand in
  * [existingTransactions] or [existingTransfers] (same account, amount and currency, at most
  * [MATCH_DAYS] apart, with no key yet) is linked to it; each entry is used once, by the row
- * closest in date. Other rows get a decision from [rules] or from what the statement suggests. A
+ * closest in date. A paired exchange matches an exchange typed by hand with both of its amounts
+ * instead. Other rows get a decision from [rules] or from what the statement suggests. A
  * row whose payee has one of [ownerNames] is money from or to the user's other account, so without
  * a rule it's suggested as a transfer. A row whose other party has an account number in
  * [accountsByNumber], which maps numbers to their accounts, is a transfer to or from that account; an
@@ -130,15 +136,13 @@ fun buildImportPreview(
     }.toMap()
     val received = exchanges.values.toSet()
     val newRows = unimported.filterNot { it in received }
-    // An exchange is no entry typed by hand, as those are always between two accounts.
-    val matches = findMatches(accountId, newRows, existingTransactions, existingTransfers)
-        .filterKeys { newRows[it] !in exchanges }
+    val matches = findMatches(accountId, newRows, exchanges, existingTransactions, existingTransfers)
     val categoryTypes = categories.associate { it.id to it.type }
 
     val previewRows = newRows.mapIndexed { index, row ->
         val exchangeReceived = exchanges[row]
         if (exchangeReceived != null) {
-            return@mapIndexed PreviewRow(row, ImportDecision.Exchange, exchangeReceived = exchangeReceived)
+            return@mapIndexed PreviewRow(row, ImportDecision.Exchange, match = matches[index], exchangeReceived = exchangeReceived)
         }
         if (row.currencyCode !in currencyCodes) {
             return@mapIndexed PreviewRow(row, ImportDecision.Skip, missingCurrency = row.currencyCode)
@@ -251,9 +255,15 @@ private fun decide(
     }
 }
 
+/**
+ * Entries typed by hand that [rows] most likely are. A paired exchange row, a key of [exchanges],
+ * matches only an exchange typed by hand, with both of its amounts; other rows match a transaction
+ * or one side of a transfer.
+ */
 private fun findMatches(
     accountId: Long,
     rows: List<StatementRow>,
+    exchanges: Map<StatementRow, StatementRow>,
     transactions: List<Transaction>,
     transfers: List<Transfer>,
 ): Map<Int, ExistingMatch> {
@@ -264,19 +274,28 @@ private fun findMatches(
             .map { ExistingMatch.OfTransfer(it, isFromSide = true) } +
         transfers.filter { it.toAccountId == accountId && it.toImportKey == null }
             .map { ExistingMatch.OfTransfer(it, isFromSide = false) }
+    val exchangeCandidates = transfers
+        .filter { it.fromAccountId == accountId && it.isExchange && it.fromImportKey == null && it.toImportKey == null }
+        .map { ExistingMatch.OfExchange(it) }
 
     // Every possible pair, closest dates first, so each row and entry is used once.
     val pairs = rows.withIndex().flatMap { (index, row) ->
-        candidates.filter { it.fits(row) }.map { Triple(index, it, abs(ChronoUnit.DAYS.between(row.date, it.date))) }
+        val received = exchanges[row]
+        val fitting = if (received != null) {
+            exchangeCandidates.filter { it.fits(row, received) }
+        } else {
+            candidates.filter { it.fits(row) }
+        }
+        fitting.map { Triple(index, it, abs(ChronoUnit.DAYS.between(row.date, it.date))) }
     }.sortedWith(compareBy({ it.third }, { it.first }))
 
     val matches = mutableMapOf<Int, ExistingMatch>()
     val usedEntries = mutableSetOf<Any>()
     for ((index, match, _) in pairs) {
-        val entry = match.entryIdentity()
-        if (index in matches || entry in usedEntries) continue
+        val entries = match.entryIdentities()
+        if (index in matches || entries.any { it in usedEntries }) continue
         matches[index] = match
-        usedEntries.add(entry)
+        usedEntries.addAll(entries)
     }
     return matches
 }
@@ -296,13 +315,24 @@ private fun ExistingMatch.fits(row: StatementRow): Boolean {
             row.amountMinor > 0 && transfer.receivedAmountMinor == magnitude &&
                 transfer.receivedCurrencyCode == row.currencyCode
         }
+        is ExistingMatch.OfExchange -> false
     }
 }
 
-/** A transfer can be matched once from each side, so its side is part of its identity. */
-private fun ExistingMatch.entryIdentity(): Any = when (this) {
-    is ExistingMatch.OfTransaction -> "t" to transaction.id
-    is ExistingMatch.OfTransfer -> Triple("x", transfer.id, isFromSide)
+/** Whether the exchange typed by hand sent what [out] took and received what [received] brought. */
+private fun ExistingMatch.OfExchange.fits(out: StatementRow, received: StatementRow): Boolean =
+    abs(ChronoUnit.DAYS.between(out.date, date)) <= MATCH_DAYS &&
+        transfer.sentAmountMinor == abs(out.amountMinor) && transfer.sentCurrencyCode == out.currencyCode &&
+        transfer.receivedAmountMinor == received.amountMinor && transfer.receivedCurrencyCode == received.currencyCode
+
+/**
+ * A transfer can be matched once from each side, so its side is part of its identity. An exchange
+ * takes both sides.
+ */
+private fun ExistingMatch.entryIdentities(): List<Any> = when (this) {
+    is ExistingMatch.OfTransaction -> listOf("t" to transaction.id)
+    is ExistingMatch.OfTransfer -> listOf(Triple("x", transfer.id, isFromSide))
+    is ExistingMatch.OfExchange -> listOf(Triple("x", transfer.id, true), Triple("x", transfer.id, false))
 }
 
 /** Why a preview can't be saved yet. */
@@ -354,6 +384,8 @@ fun buildImportBatch(
                 is ExistingMatch.OfTransaction -> transactionKeys[match.transaction.id] = row.importKey
                 is ExistingMatch.OfTransfer -> transferKeys[match.transfer.id] =
                     if (match.isFromSide) row.importKey to null else null to row.importKey
+                is ExistingMatch.OfExchange -> transferKeys[match.transfer.id] =
+                    row.importKey to checkNotNull(preview.exchangeReceived) { "An exchange needs both of its rows" }.importKey
             }
             continue
         }

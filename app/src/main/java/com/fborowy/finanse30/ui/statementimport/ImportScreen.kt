@@ -500,6 +500,8 @@ private fun ExistingMatch.label(): String = when (this) {
     is ExistingMatch.OfTransaction -> transaction.title
     is ExistingMatch.OfTransfer -> transfer.title
         ?: transferRoute(transfer)
+    is ExistingMatch.OfExchange -> transfer.title
+        ?: transferRoute(transfer)
 }
 
 @Composable

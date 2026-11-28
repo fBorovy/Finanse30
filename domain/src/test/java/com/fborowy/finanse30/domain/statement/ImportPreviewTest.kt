@@ -423,6 +423,40 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `an exchange matches an exchange typed by hand with both amounts, and saving gives it both keys`() {
+        val out = exchangeRow("out", -10000, "PLN", key = "t1")
+        val into = exchangeRow("in", 2340, "EUR", key = "t1")
+        val typed = exchange(id = 7, date = nov10.minusDays(2))
+        val otherAmount = exchange(id = 8).copy(receivedAmountMinor = 2300)
+        val keyed = exchange(id = 9).copy(fromImportKey = "old")
+        // A transfer to another account with the same amount sent isn't the exchange.
+        val toOtherAccount = transfer(id = 10, from = revolut, to = cash, amountMinor = 10000)
+
+        val preview = preview(listOf(out, into), transfers = listOf(otherAmount, keyed, toOtherAccount, typed), accountId = revolut)
+
+        val row = preview.rows.single()
+        assertEquals(ExistingMatch.OfExchange(typed), row.match)
+        val batch = (buildImportBatch(revolut, preview.rows, setOf("PLN", "EUR")) as BatchResult.Ready).batch
+        assertEquals(ExistingEntryKeys(transferKeys = mapOf(7L to ("out" to "in"))), batch.existingEntryKeys)
+        assertEquals(emptyList<ImportedTransfer>(), batch.transfers)
+    }
+
+    @Test
+    fun `an exchange typed by hand matches no more than one exchange, the closest`() {
+        val rows = listOf(
+            exchangeRow("far", -10000, "PLN", key = "t1").copy(date = nov10.plusDays(2)),
+            exchangeRow("farIn", 2340, "EUR", key = "t1").copy(date = nov10.plusDays(2)),
+            exchangeRow("near", -10000, "PLN", key = "t2"),
+            exchangeRow("nearIn", 2340, "EUR", key = "t2"),
+        )
+
+        val preview = preview(rows, transfers = listOf(exchange(id = 7)), accountId = revolut).rows.associateBy { it.row.importKey }
+
+        assertNull(preview.getValue("far").match)
+        assertEquals(7L, (preview.getValue("near").match as ExistingMatch.OfExchange).transfer.id)
+    }
+
+    @Test
     fun `an exchange is saved as a transfer to the same account keyed by both sides`() {
         val into = exchangeRow("in", 2340, "EUR", key = "t1")
         val rows = listOf(PreviewRow(exchangeRow("out", -10000, "PLN", key = "t1"), ImportDecision.Exchange, exchangeReceived = into))
@@ -622,4 +656,8 @@ class ImportPreviewTest {
         receivedAmountMinor = amountMinor,
         receivedCurrencyCode = "PLN",
     )
+
+    /** 100 PLN exchanged into 23,40 EUR on Revolut, typed by hand. */
+    private fun exchange(id: Long, date: LocalDate = nov10) = transfer(id, from = revolut, to = revolut, amountMinor = 10000)
+        .copy(date = date, fromAccountName = "Revolut", receivedAmountMinor = 2340, receivedCurrencyCode = "EUR")
 }
