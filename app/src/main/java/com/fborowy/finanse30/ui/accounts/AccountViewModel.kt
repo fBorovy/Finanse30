@@ -16,7 +16,9 @@ import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.normalizeAccountNumber
 import com.fborowy.finanse30.domain.money.BalanceCorrection
+import com.fborowy.finanse30.domain.money.Conversion
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.AccountBalances
 import com.fborowy.finanse30.domain.money.formatAmount
 import com.fborowy.finanse30.domain.money.parseSignedAmount
@@ -24,6 +26,7 @@ import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
@@ -78,6 +81,8 @@ data class AccountUiState(
     val allAccounts: List<Account> = emptyList(),
     /** Today's balance in each currency the account has an entry in. */
     val balances: List<CurrencyAmount> = emptyList(),
+    /** [balances] added up in the preferred currency, or null when they're all in it or one has no rate yet. */
+    val convertedBalance: CurrencyAmount? = null,
     /** This account's entries, newest first, each with what it adds to the calculated balance. */
     val entries: List<BalanceCorrection> = emptyList(),
     val currencies: List<String> = emptyList(),
@@ -116,6 +121,7 @@ class AccountViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     private val accountNumberRepository: AccountNumberRepository,
     transferRepository: TransferRepository,
+    exchangeRateRepository: ExchangeRateRepository,
     private val observeBalances: ObserveAccountBalancesUseCase,
     private val renameAccount: RenameAccountUseCase,
 ) : ViewModel() {
@@ -172,13 +178,18 @@ class AccountViewModel @Inject constructor(
         ),
         extras,
         transferRepository.observeAllTransfers(),
-    ) { (accounts, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog), transfers ->
+        combine(exchangeRateRepository.observeRates(), currencyRepository.observePreferredCurrencyCode()) { rates, code ->
+            Conversion(Rates(rates), code)
+        },
+    ) { (accounts, balances, currencies, entryDialog, nameDialog), (deleteDialog, expenses, incomes, numbers, numberDialog), transfers, conversion ->
         val ownNumbers = numbers.filter { it.accountId == accountId }.map { it.number }
+        val today = balances.balances(accountId, LocalDate.now())
         AccountUiState(
             isLoading = false,
             account = accounts.firstOrNull { it.id == accountId },
             allAccounts = accounts,
-            balances = balances.balances(accountId, LocalDate.now()),
+            balances = today,
+            convertedBalance = conversion.totalAtLatest(today),
             entries = balances.corrections()
                 .filter { it.entry.accountId == accountId }
                 .sortedWith(compareByDescending<BalanceCorrection> { it.entry.date }.thenBy { it.entry.currencyCode }),

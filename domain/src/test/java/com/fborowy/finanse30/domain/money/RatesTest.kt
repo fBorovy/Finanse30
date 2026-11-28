@@ -79,5 +79,19 @@ class RatesTest {
         assertNull(inZloty.convert(CurrencyAmount("GBP", 2340), monday))
     }
 
+    @Test
+    fun `balances in several currencies add up at the newest rates`() {
+        val inZloty = Conversion(rates, "PLN")
+
+        // 23,40 EUR at Monday's 4,30 is 100,62 zł.
+        assertEquals(
+            CurrencyAmount("PLN", 15062),
+            inZloty.totalAtLatest(listOf(CurrencyAmount("PLN", 5000), CurrencyAmount("EUR", 2340))),
+        )
+        // All in złoty already, or one without a rate, they're shown as they are.
+        assertNull(inZloty.totalAtLatest(listOf(CurrencyAmount("PLN", 5000))))
+        assertNull(inZloty.totalAtLatest(listOf(CurrencyAmount("PLN", 5000), CurrencyAmount("GBP", 100))))
+    }
+
     private fun rate(code: String, date: LocalDate, plnPerUnit: String) = ExchangeRate(code, date, BigDecimal(plnPerUnit))
 }

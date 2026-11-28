@@ -57,4 +57,15 @@ class Conversion(val rates: Rates, val currencyCode: String) {
         } else {
             rates.convert(amount, date, currencyCode)?.let { CurrencyAmount(currencyCode, it) }
         }
+
+    /**
+     * [amounts], such as an account's balance in each currency, added up in [currencyCode] at the
+     * newest rates. Null when they're all in that currency already, or one has no rate yet, so they're
+     * shown as they are. Throws [ArithmeticException] if the sum overflows.
+     */
+    fun totalAtLatest(amounts: List<CurrencyAmount>): CurrencyAmount? {
+        if (amounts.all { it.currencyCode == currencyCode }) return null
+        val converted = amounts.map { rates.convertAtLatest(it, currencyCode) ?: return null }
+        return CurrencyAmount(currencyCode, converted.fold(0L) { sum, amount -> Math.addExact(sum, amount) })
+    }
 }

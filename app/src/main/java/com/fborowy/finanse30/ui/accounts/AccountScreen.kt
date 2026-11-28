@@ -52,6 +52,7 @@ import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
 import com.fborowy.finanse30.ui.components.NameDialogs
 import com.fborowy.finanse30.ui.components.SelectionField
+import com.fborowy.finanse30.ui.components.ConvertedAmounts
 import com.fborowy.finanse30.ui.components.amountsText
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
@@ -131,7 +132,7 @@ fun AccountScreen(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item(key = "balance") { BalanceCard(state.balances, state.unconfirmedTransferCount) }
+            item(key = "balance") { BalanceCard(state.balances, state.convertedBalance, state.unconfirmedTransferCount) }
             item(key = "investment") {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -200,7 +201,7 @@ fun AccountScreen(
 }
 
 @Composable
-private fun BalanceCard(balances: List<CurrencyAmount>, unconfirmedTransferCount: Int) {
+private fun BalanceCard(balances: List<CurrencyAmount>, converted: CurrencyAmount?, unconfirmedTransferCount: Int) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
@@ -212,7 +213,7 @@ private fun BalanceCard(balances: List<CurrencyAmount>, unconfirmedTransferCount
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(stringResource(R.string.balance_today), style = MaterialTheme.typography.titleMedium)
-            Text(amountsText(balances), style = MaterialTheme.typography.headlineSmall)
+            ConvertedAmounts(balances, converted, MaterialTheme.typography.headlineSmall, alignment = Alignment.Start)
             if (unconfirmedTransferCount > 0) {
                 Text(
                     pluralStringResource(R.plurals.balance_unconfirmed_transfers, unconfirmedTransferCount, unconfirmedTransferCount),

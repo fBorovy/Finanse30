@@ -1,6 +1,12 @@
 package com.fborowy.finanse30.ui.components
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
@@ -43,4 +49,28 @@ fun amountsText(amounts: List<CurrencyAmount>): String {
         )
     }
     return texts.joinToString(stringResource(R.string.amounts_separator))
+}
+
+/**
+ * [amounts] as one [converted] total in [style] when given, with the amounts themselves in a smaller
+ * line under it; without it, the amounts as [amountsText] writes them. Aligned to [alignment].
+ */
+@Composable
+fun ConvertedAmounts(
+    amounts: List<CurrencyAmount>,
+    converted: CurrencyAmount?,
+    style: TextStyle,
+    modifier: Modifier = Modifier,
+    alignment: Alignment.Horizontal = Alignment.End,
+) {
+    Column(horizontalAlignment = alignment, modifier = modifier) {
+        Text(amountsText(listOfNotNull(converted).ifEmpty { amounts }), style = style)
+        if (converted != null) {
+            Text(
+                amountsText(amounts),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }

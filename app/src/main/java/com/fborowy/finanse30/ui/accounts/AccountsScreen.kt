@@ -14,21 +14,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.money.Conversion
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.Rates
+import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
 import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
 import com.fborowy.finanse30.ui.components.NameListContent
 import com.fborowy.finanse30.ui.components.NamedItem
-import com.fborowy.finanse30.ui.components.amountsText
+import com.fborowy.finanse30.ui.components.ConvertedAmounts
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -43,6 +46,8 @@ data class AccountsUiState(
     val items: List<NamedItem> = emptyList(),
     /** Today's balance of each account by id; an account without a balance entry has none. */
     val balances: Map<Long, List<CurrencyAmount>> = emptyMap(),
+    /** Each balance with another currency in it, added up in the preferred currency; missing when it can't be. */
+    val convertedBalances: Map<Long, CurrencyAmount> = emptyMap(),
     val error: AddNameResult? = null,
 )
 
@@ -50,6 +55,8 @@ data class AccountsUiState(
 class AccountsViewModel @Inject constructor(
     repository: AccountRepository,
     observeBalances: ObserveAccountBalancesUseCase,
+    currencyRepository: CurrencyRepository,
+    exchangeRateRepository: ExchangeRateRepository,
     private val addAccount: AddAccountUseCase,
 ) : ViewModel() {
 
@@ -62,11 +69,16 @@ class AccountsViewModel @Inject constructor(
         repository.observeAccounts(),
         observeBalances(),
         error,
-    ) { accounts, balances, error ->
+        combine(exchangeRateRepository.observeRates(), currencyRepository.observePreferredCurrencyCode()) { rates, code ->
+            Conversion(Rates(rates), code)
+        },
+    ) { accounts, balances, error, conversion ->
         val today = LocalDate.now()
+        val accountBalances = accounts.associate { it.id to balances.balances(it.id, today) }
         AccountsUiState(
             items = accounts.map { NamedItem(it.id, it.name) },
-            balances = accounts.associate { it.id to balances.balances(it.id, today) },
+            balances = accountBalances,
+            convertedBalances = accountBalances.mapNotNull { (id, amounts) -> conversion.totalAtLatest(amounts)?.let { id to it } }.toMap(),
             error = error,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AccountsUiState())
@@ -107,10 +119,10 @@ fun AccountsScreen(
             onAdd = viewModel::add,
             onItemClick = { onOpenAccount(it.id) },
             trailing = { item ->
-                Text(
-                    amountsText(state.balances[item.id].orEmpty()),
+                ConvertedAmounts(
+                    amounts = state.balances[item.id].orEmpty(),
+                    converted = state.convertedBalances[item.id],
                     style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.End,
                 )
             },
             modifier = Modifier
