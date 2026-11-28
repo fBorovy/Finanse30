@@ -1,6 +1,6 @@
 # Finanse30
 
-Personal finance tracker for Android. Solo project. Data is stored locally on the device with Room; there is no sign-in and no server.
+Personal finance tracker for Android. Solo project. Data is stored locally on the device with Room; there is no sign-in and no server. The only network use is fetching exchange rates from NBP, the Polish central bank, which sends dates and currency codes and nothing about the user.
 
 Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 
@@ -12,7 +12,8 @@ Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 - Expenses and incomes have separate category lists. Initial categories, shown in Polish in the app:
   - Expenses: Grocery (Zakupy spożywcze), Entertainment (Rozrywka)
   - Incomes: Salary (Wynagrodzenie)
-- Each expense or income has a currency, which must be on the user's list. Users add currencies to that list from a built-in list of world currencies. The app starts with PLN. Amounts aren't converted between currencies.
+- Each expense or income has a currency, which must be on the user's list. Users add currencies to that list from a built-in list of world currencies. The app starts with PLN.
+- Amounts are stored in their own currency and never changed. For display they're converted into the user's preferred currency (Waluta główna, PLN unless chosen on Waluty) at NBP rates kept on the device: an entry at the last table published before its date, a balance at the newest table. The converted amount comes first and the original under it in smaller text. An amount without a rate yet is shown as it is, and a total says how many it left out. Filtering a list or chart to one currency shows that currency as it is.
 - The app's language is Polish.
 
 ## Commands
