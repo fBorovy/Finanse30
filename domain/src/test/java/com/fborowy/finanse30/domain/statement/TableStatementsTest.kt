@@ -46,10 +46,18 @@ class TableStatementsTest {
         assertEquals(
             listOf(
                 RowSuggestion.TRANSFER, RowSuggestion.EXPENSE, RowSuggestion.EXPENSE,
-                RowSuggestion.SKIP, RowSuggestion.SKIP, RowSuggestion.TRANSFER,
+                RowSuggestion.EXCHANGE, RowSuggestion.EXCHANGE, RowSuggestion.TRANSFER,
             ),
             result.rows.map { it.suggestion },
         )
+    }
+
+    @Test
+    fun `both sides of a Revolut exchange share an exchange key that other rows lack`() {
+        val rows = (readStatement(revolutPolish.toByteArray()) as StatementReadResult.Read).rows
+
+        val exchangeKey = "revolut:2025-10-14 20:50:02"
+        assertEquals(listOf(null, null, null, exchangeKey, exchangeKey, null), rows.map { it.exchangeKey })
     }
 
     @Test
@@ -59,6 +67,7 @@ class TableStatementsTest {
 
         assertEquals(polish.rows.map { it.importKey }, english.rows.map { it.importKey })
         assertEquals(polish.rows.map { it.suggestion }, english.rows.map { it.suggestion })
+        assertEquals(polish.rows.map { it.exchangeKey }, english.rows.map { it.exchangeKey })
     }
 
     @Test

@@ -134,7 +134,8 @@ private fun decide(
 ): ImportDecision {
     val isOut = row.amountMinor < 0
     return when {
-        row.suggestion == RowSuggestion.SKIP -> ImportDecision.Skip
+        // An exchange isn't imported yet, so it is skipped as before.
+        row.suggestion == RowSuggestion.SKIP || row.suggestion == RowSuggestion.EXCHANGE -> ImportDecision.Skip
         otherAccountId != null -> ImportDecision.Transfer(otherAccountId)
         target is PayeeRuleTarget.OwnAccount -> ImportDecision.Transfer(target.accountId)
         row.suggestion == RowSuggestion.TRANSFER -> ImportDecision.Transfer(null)

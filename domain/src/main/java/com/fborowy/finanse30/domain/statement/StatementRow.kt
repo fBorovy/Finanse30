@@ -10,7 +10,10 @@ enum class RowSuggestion {
     /** Money moved between the user's own accounts, such as a top-up or a cash withdrawal. */
     TRANSFER,
 
-    /** Not money in or out, such as a currency exchange inside one account. */
+    /** One side of a currency exchange inside the account; [StatementRow.exchangeKey] finds the other. */
+    EXCHANGE,
+
+    /** Not money in or out. */
     SKIP,
 }
 
@@ -30,6 +33,11 @@ data class StatementRow(
     val importKey: String,
     /** The counterparty's account number, normalized, when the statement gives it. It may be one of the user's own accounts. */
     val counterpartyAccountNumber: String? = null,
+    /**
+     * The same on both sides of one currency exchange, such as the time it started, so they can be
+     * paired. Null for a row that isn't an exchange.
+     */
+    val exchangeKey: String? = null,
 )
 
 /** How much was in the account in [currencyCode] at the end of [date], as the statement says. */

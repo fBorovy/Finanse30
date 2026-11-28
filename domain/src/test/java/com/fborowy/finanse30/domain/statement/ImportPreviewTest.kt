@@ -204,13 +204,14 @@ class ImportPreviewTest {
         val rows = listOf(
             row("a", -50000, payee = "Revolut**9475*"),
             row("b", -20000, payee = "Bankomat", suggestion = RowSuggestion.TRANSFER),
-            row("c", -10000, payee = "Wymiana", suggestion = RowSuggestion.SKIP),
+            row("c", -10000, payee = "Odsetki", suggestion = RowSuggestion.SKIP),
+            row("d", -10000, payee = "Wymieniono na EUR", suggestion = RowSuggestion.EXCHANGE),
         )
 
         val decisions = preview(rows, rules = rules).rows.map { it.decision }
 
         assertEquals(
-            listOf(ImportDecision.Transfer(revolut), ImportDecision.Transfer(null), ImportDecision.Skip),
+            listOf(ImportDecision.Transfer(revolut), ImportDecision.Transfer(null), ImportDecision.Skip, ImportDecision.Skip),
             decisions,
         )
     }

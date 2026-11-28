@@ -89,8 +89,8 @@ data class BalanceColumns(
 internal fun normalizeColumn(name: String): String = name.trim().removePrefix("#").trim().lowercase()
 
 private val REVOLUT_TYPES = mapOf(
-    "Wymiana" to RowSuggestion.SKIP,
-    "Exchange" to RowSuggestion.SKIP,
+    "Wymiana" to RowSuggestion.EXCHANGE,
+    "Exchange" to RowSuggestion.EXCHANGE,
     "Zasilenie" to RowSuggestion.TRANSFER,
     "Topup" to RowSuggestion.TRANSFER,
     "Bankomat" to RowSuggestion.TRANSFER,
@@ -264,6 +264,8 @@ private fun readRow(profile: TableProfile, cell: (String?) -> String, owners: Se
         suggestion = typeSuggestion ?: if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
         importKey = "${profile.id}:$rawDate:${amountMinor.toKeyAmount()}:$currency:$keyPayee:$description",
         counterpartyAccountNumber = counterpartyAccountNumber,
+        // Both sides of an exchange start at the same moment, which a full time such as Revolut's tells apart.
+        exchangeKey = "${profile.id}:$rawDate".takeIf { typeSuggestion == RowSuggestion.EXCHANGE },
     )
 }
 
