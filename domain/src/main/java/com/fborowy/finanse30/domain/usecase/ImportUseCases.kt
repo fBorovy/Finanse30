@@ -33,6 +33,7 @@ class PrepareImportUseCase @Inject constructor(
     private val categoryRepository: CategoryRepository,
     private val transactionRepository: TransactionRepository,
     private val transferRepository: TransferRepository,
+    private val currencyRepository: CurrencyRepository,
     private val ownerNameRepository: OwnerNameRepository,
     private val accountNumberRepository: AccountNumberRepository,
 ) {
@@ -57,6 +58,7 @@ class PrepareImportUseCase @Inject constructor(
             categories = categories,
             existingTransactions = transactionRepository.observeTransactions(range).first(),
             existingTransfers = transferRepository.observeTransfers(range).first(),
+            currencyCodes = currencyRepository.observeCurrencyCodes().first().toSet(),
             ownerNames = ownerNameRepository.observeOwnerNames().first().map { it.name } + ownerNames,
             accountsByNumber = accountNumberRepository.observeAccountNumbers().first().associate { it.number to it.accountId },
         )

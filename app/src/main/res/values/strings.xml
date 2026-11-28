@@ -209,6 +209,8 @@
     <string name="import_remember">Zapamiętaj dla płatności zawierających</string>
     <string name="import_currency_missing">Waluty %1$s nie ma na Twojej liście</string>
     <string name="import_add_currency">Dodaj %1$s</string>
+    <string name="import_skipped_currency">Pominięty, bo waluty %1$s nie ma na Twojej liście</string>
+    <string name="import_exchange_currency">Druga strona wymiany jest w walucie %1$s, której nie ma na Twojej liście</string>
     <string name="import_error_other_account">Wybierz drugie konto</string>
     <string name="import_error_same_account">Drugie konto musi być inne niż konto z wyciągu</string>
     <string name="import_save">Importuj</string>

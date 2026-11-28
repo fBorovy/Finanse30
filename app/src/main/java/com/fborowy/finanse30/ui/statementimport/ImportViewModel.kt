@@ -37,6 +37,7 @@ import com.fborowy.finanse30.domain.statement.detectHeaderIndex
 import com.fborowy.finanse30.domain.statement.guessMapping
 import com.fborowy.finanse30.domain.statement.readStatement
 import com.fborowy.finanse30.domain.statement.readTable
+import com.fborowy.finanse30.domain.statement.resuggestWithCurrency
 import com.fborowy.finanse30.domain.statement.suggestKeyword
 import com.fborowy.finanse30.domain.statement.suggestedTitle
 import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
@@ -493,7 +494,10 @@ class ImportViewModel @Inject constructor(
                 isEdited = true,
                 rows = state.rows.mapIndexed { i, other ->
                     when {
-                        i == index -> other.copy(problem = other.problem.takeUnless { it is ImportProblem.MissingTitle })
+                        i == index -> other.copy(
+                            problem = other.problem.takeUnless { it is ImportProblem.MissingTitle },
+                            preview = other.preview.copy(missingCurrency = null),
+                        )
                         row.remember && keyword.isNotEmpty() && other.preview.rule == keyword && titles[i] == null ->
                             other.copy(preview = other.preview.copy(title = passedOn))
                         else -> other
@@ -503,10 +507,38 @@ class ImportViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Adds [code] to the currency list, and suggests again the rows suggested without it, such as
+     * rows skipped in it or the sides of an exchange into it. Rows the user decided on stay.
+     */
     fun addCurrency(code: String) {
         viewModelScope.launch {
             currencyRepository.addCurrency(code)
-            session.update { it.copy(rows = it.rows.map { row -> row.copy(problem = null) }) }
+            val before = session.value
+            val accountId = before.accountId ?: return@launch
+            val fresh = prepareImport(accountId, before.statementRows, before.ownerNames)
+            val current = session.value
+            if (current.accountId != accountId) return@launch
+
+            val oldIndexByKey = current.rows.withIndex().associate { (index, row) -> row.preview.row.importKey to index }
+            val merged = resuggestWithCurrency(current.rows.map { it.preview }, fresh.rows, code)
+            val oldKeywords = keywords.toMap()
+            val oldTitles = titles.toMap()
+            keywords.clear()
+            titles.clear()
+            val rows = merged.mapIndexed { index, preview ->
+                val oldIndex = oldIndexByKey[preview.row.importKey]
+                val old = oldIndex?.let { current.rows[it] }?.takeIf { it.preview == preview }
+                if (old != null) {
+                    oldKeywords[oldIndex]?.let { keywords[index] = it }
+                    oldTitles[oldIndex]?.let { titles[index] = it }
+                    old.copy(problem = null)
+                } else {
+                    keywords[index] = preview.rule ?: suggestKeyword(preview.row.payee)
+                    ImportRowState(preview)
+                }
+            }
+            session.update { it.copy(rows = rows) }
         }
     }
 
@@ -573,7 +605,7 @@ class ImportViewModel @Inject constructor(
                 rows = state.rows.mapIndexed { i, row ->
                     val preview = row.preview
                     when {
-                        i == index -> row.copy(preview = preview.copy(decision = decision, rule = null), problem = null)
+                        i == index -> row.copy(preview = preview.copy(decision = decision, rule = null)).decided()
                         chosen.remember && keyword.isNotEmpty() && isOpen(preview.decision) &&
                             !(preview.match != null && preview.useMatch) &&
                             preview.row.payee.uppercase().contains(keyword) ->
@@ -585,8 +617,7 @@ class ImportViewModel @Inject constructor(
                                     rule = keyword,
                                     title = titles[index]?.takeIf { it.isNotBlank() } ?: preview.title,
                                 ),
-                                problem = null,
-                            )
+                            ).decided()
                         else -> row
                     }
                 },
@@ -599,8 +630,11 @@ class ImportViewModel @Inject constructor(
     }
 
     private fun updateRow(index: Int, change: (ImportRowState) -> ImportRowState) = session.update { state ->
-        state.copy(isEdited = true, rows = state.rows.mapIndexed { i, row -> if (i == index) change(row).copy(problem = null) else row })
+        state.copy(isEdited = true, rows = state.rows.mapIndexed { i, row -> if (i == index) change(row).decided() else row })
     }
+
+    /** The row as the user decided it, so adding a currency no longer suggests it again. */
+    private fun ImportRowState.decided(): ImportRowState = copy(problem = null, preview = preview.copy(missingCurrency = null))
 }
 
 enum class DecisionKind { TRANSACTION, TRANSFER, EXCHANGE, SKIP }

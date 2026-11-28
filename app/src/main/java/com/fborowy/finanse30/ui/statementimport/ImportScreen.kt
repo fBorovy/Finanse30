@@ -474,6 +474,25 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             }
         }
     }
+
+    // Why the row was suggested this way. Adding the currency suggests it again.
+    val missing = preview.missingCurrency
+    if (missing != null && missing !in state.currencies && missing !in currencies) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(
+                    if (missing == preview.row.currencyCode) R.string.import_skipped_currency else R.string.import_exchange_currency,
+                    missing,
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { viewModel.addCurrency(missing) }) {
+                Text(stringResource(R.string.import_add_currency, missing))
+            }
+        }
+    }
 }
 
 @Composable

@@ -457,6 +457,73 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `a row in a currency not on the list is skipped and marked with it`() {
+        val preview = preview(listOf(row("jpy", -150000, currency = "JPY"), row("pln", -500)))
+
+        assertEquals(PreviewRow(row("jpy", -150000, currency = "JPY"), ImportDecision.Skip, missingCurrency = "JPY"), preview.rows[0])
+        assertEquals(ImportDecision.Expense(null), preview.rows[1].decision)
+        assertNull(preview.rows[1].missingCurrency)
+    }
+
+    @Test
+    fun `an exchange with a currency not on the list stays two rows, and its side on the list is money spent or got back`() {
+        val rules = listOf(PayeeRule(1, "WYMIANA", PayeeRuleTarget.Category(fun_.id), null))
+        val rows = listOf(
+            exchangeRow("plnOut", -100000, "PLN", key = "t1"),
+            exchangeRow("jpyIn", 1_000_000, "JPY", key = "t1"),
+            exchangeRow("jpyOut", -900_000, "JPY", key = "t2"),
+            exchangeRow("plnIn", 88000, "PLN", key = "t2"),
+        )
+
+        val preview = preview(rows, rules = rules).rows.associateBy { it.row.importKey }
+
+        assertEquals(setOf("plnOut", "jpyIn", "jpyOut", "plnIn"), preview.keys)
+        assertEquals(ImportDecision.Expense(fun_.id), preview.getValue("plnOut").decision)
+        assertEquals(ImportDecision.Income(null), preview.getValue("plnIn").decision)
+        assertEquals(ImportDecision.Skip, preview.getValue("jpyIn").decision)
+        assertEquals(ImportDecision.Skip, preview.getValue("jpyOut").decision)
+        assertEquals(setOf("JPY"), preview.values.map { it.missingCurrency }.toSet())
+        assertNull(preview.getValue("plnOut").exchangeReceived)
+    }
+
+    @Test
+    fun `adding the currency suggests again the rows that missed it, unless the user decided on them`() {
+        val rows = listOf(
+            exchangeRow("plnOut", -100000, "PLN", key = "t1"),
+            exchangeRow("jpyIn", 1_000_000, "JPY", key = "t1"),
+            row("jpyShop", -5000, currency = "JPY"),
+            row("jpyDecided", -7000, currency = "JPY"),
+            row("usd", -1000, currency = "USD"),
+        )
+        val before = preview(rows).rows.map {
+            // The user chose an expense for one row skipped for JPY, which clears its mark.
+            if (it.row.importKey == "jpyDecided") it.copy(decision = ImportDecision.Expense(grocery.id), missingCurrency = null) else it
+        }
+        val fresh = preview(rows, currencyCodes = setOf("PLN", "EUR", "JPY")).rows
+
+        val merged = resuggestWithCurrency(before, fresh, "JPY")
+
+        assertEquals(listOf("plnOut", "jpyShop", "jpyDecided", "usd"), merged.map { it.row.importKey })
+        assertEquals(ImportDecision.Exchange, merged[0].decision)
+        assertEquals("jpyIn", merged[0].exchangeReceived?.importKey)
+        assertEquals(ImportDecision.Expense(null), merged[1].decision)
+        assertEquals(ImportDecision.Expense(grocery.id), merged[2].decision)
+        assertEquals(ImportDecision.Skip, merged[3].decision)
+        assertEquals("USD", merged[3].missingCurrency)
+    }
+
+    @Test
+    fun `a side of an exchange the user decided on keeps both sides apart when the currency is added`() {
+        val rows = listOf(exchangeRow("plnOut", -100000, "PLN", key = "t1"), exchangeRow("jpyIn", 1_000_000, "JPY", key = "t1"))
+        val before = preview(rows).rows.map {
+            if (it.row.importKey == "plnOut") it.copy(decision = ImportDecision.Expense(fun_.id), missingCurrency = null) else it
+        }
+        val fresh = preview(rows, currencyCodes = setOf("PLN", "JPY")).rows
+
+        assertEquals(before, resuggestWithCurrency(before, fresh, "JPY"))
+    }
+
+    @Test
     fun `suggested keywords keep the first words without numbers`() {
         assertEquals("JMP S.A. BIEDRONKA", suggestKeyword("JMP S.A. BIEDRONKA 730 RADOM"))
         assertEquals("ŻABKA", suggestKeyword("Żabka Z1234 K.1"))
@@ -473,7 +540,10 @@ class ImportPreviewTest {
         accountId: Long = bank,
         ownerNames: List<String> = emptyList(),
         accountsByNumber: Map<String, Long> = emptyMap(),
-    ) = buildImportPreview(accountId, rows, importedKeys, rules, categories, transactions, transfers, ownerNames, accountsByNumber)
+        currencyCodes: Set<String> = setOf("PLN", "EUR"),
+    ) = buildImportPreview(
+        accountId, rows, importedKeys, rules, categories, transactions, transfers, currencyCodes, ownerNames, accountsByNumber,
+    )
 
     private fun row(
         key: String,

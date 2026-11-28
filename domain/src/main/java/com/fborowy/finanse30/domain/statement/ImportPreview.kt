@@ -68,6 +68,12 @@ data class PreviewRow(
      * other decision leaves it out.
      */
     val exchangeReceived: StatementRow? = null,
+    /**
+     * A currency not on the user's list, which the suggestion had to do without: [row]'s own, so it
+     * is skipped, or the other side's of its exchange, so it isn't suggested as an exchange. Adding
+     * the currency suggests the row again, until the user decides it, which clears this.
+     */
+    val missingCurrency: String? = null,
 )
 
 data class ImportPreview(
@@ -93,6 +99,10 @@ data class ImportPreview(
  * one going out, with the other as [PreviewRow.exchangeReceived], suggested as an exchange. A side
  * without its pair is skipped.
  *
+ * A row in a currency not in [currencyCodes] is skipped, as it can't be saved. An exchange with such
+ * a currency stays two rows, and its side in a currency on the list is suggested as an expense or
+ * income, such as PLN spent on JPY for a trip. Both are marked with [PreviewRow.missingCurrency].
+ *
  * Rows come oldest first. A file listing the newest first is read backwards, so rows on the same day
  * also keep the order they happened in, and are saved in that order.
  */
@@ -104,11 +114,19 @@ fun buildImportPreview(
     categories: List<Category>,
     existingTransactions: List<Transaction>,
     existingTransfers: List<Transfer>,
+    currencyCodes: Set<String>,
     ownerNames: Collection<String> = emptyList(),
     accountsByNumber: Map<String, Long> = emptyMap(),
 ): ImportPreview {
     val unimported = rows.oldestFirst().filterNot { it.importKey in importedKeys }
-    val exchanges = pairExchanges(unimported)
+    val (exchanges, outsideList) = pairExchanges(unimported).entries
+        .partition { (out, into) -> out.currencyCode in currencyCodes && into.currencyCode in currencyCodes }
+        .let { (kept, split) -> kept.associate { it.toPair() } to split }
+    // Each side of an exchange split up, with the currency it misses.
+    val splitSides = outsideList.flatMap { (out, into) ->
+        val missing = if (out.currencyCode in currencyCodes) into.currencyCode else out.currencyCode
+        listOf(out to missing, into to missing)
+    }.toMap()
     val received = exchanges.values.toSet()
     val newRows = unimported.filterNot { it in received }
     // An exchange is no entry typed by hand, as those are always between two accounts.
@@ -121,20 +139,53 @@ fun buildImportPreview(
         if (exchangeReceived != null) {
             return@mapIndexed PreviewRow(row, ImportDecision.Exchange, exchangeReceived = exchangeReceived)
         }
+        if (row.currencyCode !in currencyCodes) {
+            return@mapIndexed PreviewRow(row, ImportDecision.Skip, missingCurrency = row.currencyCode)
+        }
+        val missingCurrency = splitSides[row]
+        // A side of a split exchange is money spent or got back, like any other row.
+        val decided = if (missingCurrency == null) {
+            row
+        } else {
+            row.copy(suggestion = if (row.amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME)
+        }
         val rule = rules.matching(row.payee)
         val isOwner = ownerNames.any { containsName(row.payee, it) }
         // The statement's own account can be on a row too, such as a payment between its sub-accounts.
         val otherAccountId = row.counterpartyAccountNumber?.let(accountsByNumber::get)?.takeIf { it != accountId }
         PreviewRow(
             row = row,
-            decision = decide(row, rule?.target, categoryTypes, isOwner, otherAccountId),
+            decision = decide(decided, rule?.target, categoryTypes, isOwner, otherAccountId),
             match = matches[index],
             rule = rule?.keyword,
             title = rule?.title,
+            missingCurrency = missingCurrency,
         )
     }
     return ImportPreview(previewRows, alreadyImportedCount = rows.size - unimported.size)
 }
+
+/**
+ * The rows of [fresh], a preview prepared again after [currencyCode] was added to the list, in place
+ * of the rows of [current] that were suggested without it. Rows the user decided on (with no
+ * [PreviewRow.missingCurrency] left) or that miss another currency stay as they are, so when a side
+ * of an exchange was decided on, both sides stay apart.
+ */
+fun resuggestWithCurrency(current: List<PreviewRow>, fresh: List<PreviewRow>, currencyCode: String): List<PreviewRow> {
+    val currentByKey = current.flatMap { row -> row.importKeys().map { it to row } }.toMap()
+    val kept = mutableSetOf<String>()
+    return fresh.flatMap { row ->
+        val before = row.importKeys().mapNotNull(currentByKey::get).distinct()
+        if (before.all { it.missingCurrency == currencyCode }) {
+            listOf(row)
+        } else {
+            before.filter { kept.add(it.row.importKey) }
+        }
+    }
+}
+
+/** The keys of the statement rows this preview row stands for. */
+private fun PreviewRow.importKeys(): List<String> = listOfNotNull(row.importKey, exchangeReceived?.importKey)
 
 /**
  * Each exchange row going out, with the row of the same exchange coming in another currency. Each
