@@ -21,7 +21,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -263,12 +262,8 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
     val match = preview.match
     val linked = match != null && preview.useMatch
 
+    // A row saving refused looks like any other; the field to fix is marked and says why.
     Card(
-        colors = if (rowState.problem != null) {
-            CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
-        } else {
-            CardDefaults.cardColors()
-        },
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -317,19 +312,6 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
             }
 
             if (!linked) DecisionControls(index, rowState, state, viewModel)
-
-            rowState.problem?.let { problem ->
-                Text(
-                    text = when (problem) {
-                        is ImportProblem.MissingCategory -> stringResource(R.string.error_missing_category)
-                        is ImportProblem.MissingOtherAccount -> stringResource(R.string.import_error_other_account)
-                        is ImportProblem.MissingTitle -> stringResource(R.string.error_missing_title)
-                        is ImportProblem.SameAccount -> stringResource(R.string.import_error_same_account)
-                        is ImportProblem.CurrencyNotOnList -> stringResource(R.string.import_currency_missing, problem.currencyCode)
-                    },
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
         }
     }
 }
@@ -357,6 +339,13 @@ private fun ExpandableDescription(text: String) {
 private fun DecisionControls(index: Int, rowState: ImportRowState, state: ImportUiState, viewModel: ImportViewModel) {
     val preview = rowState.preview
     val decision = preview.decision
+    val problem = rowState.problem
+    val categoryError = stringResource(R.string.error_missing_category).takeIf { problem is ImportProblem.MissingCategory }
+    val otherAccountError = when (problem) {
+        is ImportProblem.MissingOtherAccount -> stringResource(R.string.import_error_other_account)
+        is ImportProblem.SameAccount -> stringResource(R.string.import_error_same_account)
+        else -> null
+    }
 
     // Chips take the width of their labels, which equal segments can't fit on a narrow phone.
     Row(
@@ -387,7 +376,12 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             onValueChange = { viewModel.onTitleChange(index, it) },
             singleLine = true,
             label = { Text(stringResource(if (isTitleOptional) R.string.field_title_optional else R.string.field_title)) },
-            isError = rowState.problem is ImportProblem.MissingTitle,
+            isError = problem is ImportProblem.MissingTitle,
+            supportingText = if (problem is ImportProblem.MissingTitle) {
+                { Text(stringResource(R.string.error_missing_title)) }
+            } else {
+                null
+            },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -404,6 +398,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                 modifier = Modifier.fillMaxWidth(),
                 newOptionLabel = stringResource(R.string.category_new),
                 onNewOption = { viewModel.startNewItem(ImportNewItem.Category(index, TransactionType.EXPENSE)) },
+                isError = categoryError != null,
+                supportingText = categoryError,
             )
             decision.categoryId != null
         }
@@ -417,6 +413,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                 modifier = Modifier.fillMaxWidth(),
                 newOptionLabel = stringResource(R.string.category_new),
                 onNewOption = { viewModel.startNewItem(ImportNewItem.Category(index, TransactionType.INCOME)) },
+                isError = categoryError != null,
+                supportingText = categoryError,
             )
             decision.categoryId != null
         }
@@ -431,6 +429,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                 modifier = Modifier.fillMaxWidth(),
                 newOptionLabel = stringResource(R.string.account_new),
                 onNewOption = { viewModel.startNewItem(ImportNewItem.OtherAccount(index)) },
+                isError = otherAccountError != null,
+                supportingText = otherAccountError,
             )
             decision.otherAccountId != null
         }
