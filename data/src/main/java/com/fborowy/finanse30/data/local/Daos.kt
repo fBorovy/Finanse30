@@ -80,7 +80,25 @@ internal interface CurrencyDao {
 
     @Query("DELETE FROM currencies WHERE code = :code")
     suspend fun delete(code: String)
+
+    /** Each currency with an entry, with the day of its first: a transaction, either side of a transfer or a balance. */
+    @Query(
+        """
+        SELECT currencyCode, MIN(epochDay) AS firstEpochDay FROM (
+            SELECT currencyCode, epochDay FROM transactions
+            UNION ALL SELECT sentCurrencyCode, epochDay FROM transfers
+            UNION ALL SELECT receivedCurrencyCode, epochDay FROM transfers
+            UNION ALL SELECT currencyCode, epochDay FROM balance_entries
+        ) GROUP BY currencyCode
+        """,
+    )
+    fun observeFirstUses(): Flow<List<CurrencyFirstUse>>
+
+    @Query("SELECT preferredCurrencyCode FROM settings WHERE id = $SETTINGS_ID")
+    fun observePreferredCurrencyCode(): Flow<String>
 }
+
+internal data class CurrencyFirstUse(val currencyCode: String, val firstEpochDay: Long)
 
 @Dao
 internal interface AccountNumberDao {

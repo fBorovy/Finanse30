@@ -22,6 +22,7 @@ import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.money.RateRequest
 import com.fborowy.finanse30.domain.statement.TableProfile
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 interface AccountRepository {
@@ -91,6 +92,12 @@ interface CurrencyRepository {
 
     /** The currency must be unused. */
     suspend fun removeCurrency(code: String)
+
+    /** Each currency with any entry, transfer or balance in it, with the date of its first. */
+    fun observeFirstUseDates(): Flow<Map<String, LocalDate>>
+
+    /** The currency amounts are converted into; złoty unless the user chose another. */
+    fun observePreferredCurrencyCode(): Flow<String>
 }
 
 /** NBP's (Polish central bank) exchange rates kept on the device, and fetching more of them. */

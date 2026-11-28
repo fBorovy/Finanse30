@@ -1,8 +1,10 @@
 package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -17,6 +19,8 @@ class RemoveCurrencyUseCaseTest {
         override suspend fun removeCurrency(code: String) {
             codes.remove(code)
         }
+        override fun observeFirstUseDates(): Flow<Map<String, LocalDate>> = flowOf(emptyMap())
+        override fun observePreferredCurrencyCode(): Flow<String> = flowOf("PLN")
     }
 
     @Test

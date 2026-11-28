@@ -235,6 +235,11 @@ internal class CurrencyRepositoryImpl @Inject constructor(
     override suspend fun removeCurrency(code: String) {
         dao.delete(code)
     }
+
+    override fun observeFirstUseDates(): Flow<Map<String, LocalDate>> =
+        dao.observeFirstUses().map { rows -> rows.associate { it.currencyCode to LocalDate.ofEpochDay(it.firstEpochDay) } }
+
+    override fun observePreferredCurrencyCode(): Flow<String> = dao.observePreferredCurrencyCode()
 }
 
 internal class AccountNumberRepositoryImpl @Inject constructor(
