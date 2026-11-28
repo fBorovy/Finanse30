@@ -9,6 +9,10 @@ import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CategoryEntity
 import com.fborowy.finanse30.data.local.CurrencyDao
 import com.fborowy.finanse30.data.local.CurrencyEntity
+import com.fborowy.finanse30.data.local.ExchangeRateDao
+import com.fborowy.finanse30.data.local.ExchangeRateEntity
+import com.fborowy.finanse30.data.local.RateCoverageEntity
+import com.fborowy.finanse30.data.remote.NbpClient
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.GroupDao
 import com.fborowy.finanse30.data.local.OwnerNameDao
@@ -37,6 +41,8 @@ import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.EntryIds
+import com.fborowy.finanse30.domain.model.ExchangeRate
+import com.fborowy.finanse30.domain.money.RateRequest
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
@@ -58,6 +64,7 @@ import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
@@ -67,6 +74,7 @@ import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
 import com.fborowy.finanse30.domain.statement.TableProfile
+import java.math.BigDecimal
 import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -636,3 +644,38 @@ internal class RefundRepositoryImpl @Inject constructor(
 }
 
 private fun RefundLinkEntity.toDomain() = RefundLink(incomeId, expenseId, amountMinor)
+
+internal class ExchangeRateRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
+    private val dao: ExchangeRateDao,
+    private val nbp: NbpClient,
+) : ExchangeRateRepository {
+
+    override fun observeRates(): Flow<List<ExchangeRate>> =
+        dao.observeAll().map { rows ->
+            rows.map { ExchangeRate(it.currencyCode, LocalDate.ofEpochDay(it.epochDay), BigDecimal(it.plnPerUnit)) }
+        }
+
+    override suspend fun getFetchedRanges(): Map<String, DateRange> =
+        dao.getCoverage().associate { it.currencyCode to DateRange(LocalDate.ofEpochDay(it.fromEpochDay), LocalDate.ofEpochDay(it.toEpochDay)) }
+
+    override suspend fun fetchRates(request: RateRequest): Boolean {
+        val code = request.currencyCode
+        val rates = nbp.rates(code, request.range) ?: return false
+        database.withTransaction {
+            dao.insertAll(rates.map { ExchangeRateEntity(code, it.date.toEpochDay(), it.plnPerUnit.toPlainString()) })
+            // The request adjoins the days fetched before, so together they stay one piece.
+            val before = dao.getCoverage(code)
+            val from = request.range.from.toEpochDay()
+            val to = request.range.to.toEpochDay()
+            dao.setCoverage(
+                RateCoverageEntity(
+                    currencyCode = code,
+                    fromEpochDay = minOf(from, before?.fromEpochDay ?: from),
+                    toEpochDay = maxOf(to, before?.toEpochDay ?: to),
+                ),
+            )
+        }
+        return true
+    }
+}

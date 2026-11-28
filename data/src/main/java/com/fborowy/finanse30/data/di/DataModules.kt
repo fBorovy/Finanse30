@@ -6,6 +6,7 @@ import com.fborowy.finanse30.data.local.AccountNumberDao
 import com.fborowy.finanse30.data.local.BalanceEntryDao
 import com.fborowy.finanse30.data.local.CategoryDao
 import com.fborowy.finanse30.data.local.CurrencyDao
+import com.fborowy.finanse30.data.local.ExchangeRateDao
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.GroupDao
 import com.fborowy.finanse30.data.local.ImportProfileDao
@@ -31,6 +32,7 @@ import com.fborowy.finanse30.data.local.AccountDao
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransferDao
 import com.fborowy.finanse30.data.repository.AccountNumberRepositoryImpl
+import com.fborowy.finanse30.data.repository.ExchangeRateRepositoryImpl
 import com.fborowy.finanse30.data.repository.BalanceRepositoryImpl
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
 import com.fborowy.finanse30.data.repository.CurrencyRepositoryImpl
@@ -43,6 +45,7 @@ import com.fborowy.finanse30.data.repository.AccountRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
@@ -124,6 +127,9 @@ internal object DatabaseModule {
 
     @Provides
     fun provideAccountNumberDao(database: FinanseDatabase): AccountNumberDao = database.accountNumberDao()
+
+    @Provides
+    fun provideExchangeRateDao(database: FinanseDatabase): ExchangeRateDao = database.exchangeRateDao()
 }
 
 @Module
@@ -165,4 +171,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindAccountNumberRepository(impl: AccountNumberRepositoryImpl): AccountNumberRepository
+
+    @Binds
+    abstract fun bindExchangeRateRepository(impl: ExchangeRateRepositoryImpl): ExchangeRateRepository
 }

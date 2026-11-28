@@ -45,6 +45,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun refundLinkDao(): RefundLinkDao
     abstract fun ownerNameDao(): OwnerNameDao
     abstract fun accountNumberDao(): AccountNumberDao
+    abstract fun exchangeRateDao(): ExchangeRateDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */

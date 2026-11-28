@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Only to fetch exchange rates from NBP, the Polish central bank. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:name=".FinanseApplication"
         android:allowBackup="true"

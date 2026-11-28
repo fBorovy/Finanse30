@@ -467,3 +467,22 @@ internal interface RefundLinkDao {
     @Insert
     suspend fun insertAll(links: List<RefundLinkEntity>)
 }
+
+@Dao
+internal interface ExchangeRateDao {
+    @Query("SELECT * FROM exchange_rates")
+    fun observeAll(): Flow<List<ExchangeRateEntity>>
+
+    /** A rate fetched again replaces the one kept for its currency and day. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(rates: List<ExchangeRateEntity>)
+
+    @Query("SELECT * FROM rate_coverage")
+    suspend fun getCoverage(): List<RateCoverageEntity>
+
+    @Query("SELECT * FROM rate_coverage WHERE currencyCode = :currencyCode")
+    suspend fun getCoverage(currencyCode: String): RateCoverageEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun setCoverage(coverage: RateCoverageEntity)
+}

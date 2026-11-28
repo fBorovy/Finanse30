@@ -6,6 +6,7 @@ import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.EntryIds
+import com.fborowy.finanse30.domain.model.ExchangeRate
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
@@ -19,6 +20,7 @@ import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
+import com.fborowy.finanse30.domain.money.RateRequest
 import com.fborowy.finanse30.domain.statement.TableProfile
 import kotlinx.coroutines.flow.Flow
 
@@ -89,6 +91,21 @@ interface CurrencyRepository {
 
     /** The currency must be unused. */
     suspend fun removeCurrency(code: String)
+}
+
+/** NBP's (Polish central bank) exchange rates kept on the device, and fetching more of them. */
+interface ExchangeRateRepository {
+    fun observeRates(): Flow<List<ExchangeRate>>
+
+    /** For each currency, the days whose rates were fetched, in one piece. */
+    suspend fun getFetchedRanges(): Map<String, DateRange>
+
+    /**
+     * Fetches the rates [request] asks for and keeps them, counting its days as fetched. The days must
+     * adjoin those fetched before, as [rateRequests][com.fborowy.finanse30.domain.money.rateRequests]
+     * gives them. Returns false when NBP couldn't be reached or answered with an error; nothing is kept then.
+     */
+    suspend fun fetchRates(request: RateRequest): Boolean
 }
 
 /** The bank account numbers of the user's Konta. Each number belongs to one Konto. */
