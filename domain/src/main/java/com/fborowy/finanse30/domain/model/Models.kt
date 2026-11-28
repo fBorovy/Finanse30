@@ -66,9 +66,10 @@ data class TransactionInput(
 )
 
 /**
- * Money moved between two of the user's own accounts, such as a bank account and a broker. It is
- * neither an expense nor an income. The amount received differs from the amount sent only when
- * the currencies differ. [title] is null when the user didn't give one.
+ * Money moved between two of the user's own accounts, such as a bank account and a broker, or
+ * exchanged inside one ([isExchange]). It is neither an expense nor an income. The amount received
+ * differs from the amount sent only when the currencies differ. [title] is null when the user
+ * didn't give one.
  */
 data class Transfer(
     val id: Long,
@@ -85,7 +86,10 @@ data class Transfer(
     /** Set when the transfer came from, or was matched to, each account's statement row. */
     val fromImportKey: String? = null,
     val toImportKey: String? = null,
-)
+) {
+    /** Money exchanged between two currencies inside one account, such as PLN to EUR on Revolut. */
+    val isExchange: Boolean get() = fromAccountId == toAccountId
+}
 
 /**
  * An account's balance in one currency at the end of [date], as the user entered it. Entries made

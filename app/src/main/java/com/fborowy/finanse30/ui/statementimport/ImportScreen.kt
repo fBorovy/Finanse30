@@ -64,6 +64,7 @@ import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.amountsText
 import com.fborowy.finanse30.ui.components.toDisplayText
+import com.fborowy.finanse30.ui.components.transferRoute
 import kotlin.math.abs
 
 @Composable
@@ -462,7 +463,7 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
 private fun ExistingMatch.label(): String = when (this) {
     is ExistingMatch.OfTransaction -> transaction.title
     is ExistingMatch.OfTransfer -> transfer.title
-        ?: stringResource(R.string.transfer_route, transfer.fromAccountName, transfer.toAccountName)
+        ?: transferRoute(transfer)
 }
 
 @Composable

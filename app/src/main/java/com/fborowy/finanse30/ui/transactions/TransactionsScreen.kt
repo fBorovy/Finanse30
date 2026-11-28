@@ -83,6 +83,8 @@ import com.fborowy.finanse30.ui.components.AccountFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
+import com.fborowy.finanse30.ui.components.transferLabel
+import com.fborowy.finanse30.ui.components.transferRoute
 
 const val TOTALS_TAG = "totals"
 
@@ -656,7 +658,8 @@ private fun TransferRow(
     onOpen: () -> Unit,
     onToggle: () -> Unit,
 ) {
-    val route = stringResource(R.string.transfer_route, transfer.fromAccountName, transfer.toAccountName)
+    val route = transferRoute(transfer)
+    val label = transferLabel(transfer)
     val date = transfer.date.toDisplayText()
     val color = MaterialTheme.colorScheme.onSurfaceVariant
 
@@ -668,9 +671,9 @@ private fun TransferRow(
         supportingContent = {
             Text(
                 if (transfer.title == null) {
-                    stringResource(R.string.transfer_details, stringResource(R.string.transfer_label), date)
+                    stringResource(R.string.transfer_details, label, date)
                 } else {
-                    stringResource(R.string.transaction_details, stringResource(R.string.transfer_label), route, date)
+                    stringResource(R.string.transaction_details, label, route, date)
                 },
             )
         },

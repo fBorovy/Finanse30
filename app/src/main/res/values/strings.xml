@@ -44,6 +44,8 @@
     <string name="transfer_label">Przelew</string>
     <string name="transfer_route">%1$s → %2$s</string>
     <string name="transfer_details">%1$s · %2$s</string>
+    <string name="exchange_label">Wymiana walut</string>
+    <string name="exchange_route">%1$s: %2$s → %3$s</string>
     <string name="amount_received">→ %1$s %2$s</string>
     <string name="group_details">%1$s · %2$s</string>
     <string name="group_expand">Rozwiń</string>
