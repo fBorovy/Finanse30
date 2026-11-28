@@ -125,3 +125,101 @@ private fun Transfer.received() = CurrencyAmount(receivedCurrencyCode, receivedA
 private fun Transfer.sent() = CurrencyAmount(sentCurrencyCode, sentAmountMinor)
 
 private fun CurrencyAmount.negated() = copy(amountMinor = Math.negateExact(amountMinor))
+
+/**
+ * An investment account's numbers converted into one currency: [value] at the newest rates, and
+ * each transfer in [paidIn], [withdrawn] and so [net] at its own date's rate, so [gain] includes what
+ * rates changed since the money went in. [value] and [gain] are null without a balance entry.
+ */
+data class ConvertedInvestment(
+    val paidIn: CurrencyAmount,
+    val withdrawn: CurrencyAmount,
+    val net: CurrencyAmount,
+    val value: CurrencyAmount? = null,
+    val gain: CurrencyGain? = null,
+)
+
+/**
+ * [InvestmentSummary] converted into one currency. [accounts] has each investment account whose
+ * rates are all known, by id; [totals] is null unless every account's are.
+ */
+data class ConvertedInvestmentSummary(
+    val accounts: Map<Long, ConvertedInvestment>,
+    val totals: ConvertedInvestmentTotals?,
+)
+
+/** As in [InvestmentSummary]: [net] leaves out transfers between investment accounts. */
+data class ConvertedInvestmentTotals(
+    val net: CurrencyAmount,
+    val value: CurrencyAmount? = null,
+    val gain: CurrencyGain? = null,
+)
+
+/**
+ * [summarizeInvestments] in [currencyCode]: values at the newest of [rates], transfers at their own
+ * dates' rates. Throws [ArithmeticException] rather than returning a wrong total if a sum overflows.
+ */
+fun convertInvestments(
+    accounts: List<Account>,
+    transfers: List<Transfer>,
+    balances: AccountBalances,
+    today: LocalDate,
+    rates: Rates,
+    currencyCode: String,
+): ConvertedInvestmentSummary {
+    val investments = accounts.filter { it.isInvestment }
+    val investmentIds = investments.map { it.id }.toSet()
+
+    // Each transfer's side in [currencyCode] at its date; null when a rate is missing.
+    fun sumOf(sides: List<Pair<CurrencyAmount, LocalDate>>): Long? {
+        var sum = 0L
+        for ((amount, date) in sides) {
+            sum = Math.addExact(sum, rates.convert(amount, date, currencyCode) ?: return null)
+        }
+        return sum
+    }
+
+    val converted = investments.mapNotNull { account ->
+        val paidIn = sumOf(transfers.filter { it.toAccountId == account.id }.map { it.received() to it.date })
+            ?: return@mapNotNull null
+        val withdrawn = sumOf(transfers.filter { it.fromAccountId == account.id }.map { it.sent() to it.date })
+            ?: return@mapNotNull null
+        val net = Math.subtractExact(paidIn, withdrawn)
+        val entered = balances.enteredBalances(account.id, today)
+        val value = if (entered.isEmpty()) {
+            null
+        } else {
+            entered.fold(0L) { sum, amount ->
+                Math.addExact(sum, rates.convertAtLatest(amount, currencyCode) ?: return@mapNotNull null)
+            }
+        }
+        account.id to ConvertedInvestment(
+            paidIn = CurrencyAmount(currencyCode, paidIn),
+            withdrawn = CurrencyAmount(currencyCode, withdrawn),
+            net = CurrencyAmount(currencyCode, net),
+            value = value?.let { CurrencyAmount(currencyCode, it) },
+            gain = value?.let { gainOf(CurrencyAmount(currencyCode, it), net) },
+        )
+    }.toMap()
+
+    if (converted.size < investments.size) return ConvertedInvestmentSummary(converted, totals = null)
+
+    val fromOutside = transfers.filterNot { it.fromAccountId in investmentIds && it.toAccountId in investmentIds }
+    val paidIn = sumOf(fromOutside.filter { it.toAccountId in investmentIds }.map { it.received() to it.date })
+    val withdrawn = sumOf(fromOutside.filter { it.fromAccountId in investmentIds }.map { it.sent() to it.date })
+    if (paidIn == null || withdrawn == null) return ConvertedInvestmentSummary(converted, totals = null)
+
+    // As in summarizeInvestments, the gain is measured against the net money of the accounts with a value.
+    val withValue = converted.values.filter { it.value != null }
+    val totalValue = withValue.takeIf { it.isNotEmpty() }
+        ?.fold(0L) { sum, account -> Math.addExact(sum, account.value!!.amountMinor) }
+    val netWithValue = withValue.fold(0L) { sum, account -> Math.addExact(sum, account.net.amountMinor) }
+    return ConvertedInvestmentSummary(
+        accounts = converted,
+        totals = ConvertedInvestmentTotals(
+            net = CurrencyAmount(currencyCode, Math.subtractExact(paidIn, withdrawn)),
+            value = totalValue?.let { CurrencyAmount(currencyCode, it) },
+            gain = totalValue?.let { gainOf(CurrencyAmount(currencyCode, it), netWithValue) },
+        ),
+    )
+}

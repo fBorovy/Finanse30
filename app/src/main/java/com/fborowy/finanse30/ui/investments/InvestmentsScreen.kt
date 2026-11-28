@@ -40,11 +40,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.Account
+import com.fborowy.finanse30.domain.money.ConvertedInvestment
+import com.fborowy.finanse30.domain.money.ConvertedInvestmentTotals
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.CurrencyGain
 import com.fborowy.finanse30.domain.money.InvestmentAccount
 import com.fborowy.finanse30.domain.money.InvestmentSummary
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.ConvertedAmounts
 import com.fborowy.finanse30.ui.components.amountsText
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
@@ -102,11 +105,19 @@ fun InvestmentsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Converted only where another currency than the preferred one is in it.
+                val preferred = state.preferredCurrencyCode
+                fun List<CurrencyAmount>.hasOther() = any { it.currencyCode != preferred }
                 if (accounts.isNotEmpty()) {
-                    item(key = "total") { TotalCard(state.summary) }
+                    val summary = state.summary
+                    val converted = state.converted.totals
+                        ?.takeIf { summary.totalNet.hasOther() || summary.totalValue.hasOther() }
+                    item(key = "total") { TotalCard(summary, converted) }
                 }
                 items(accounts, key = { it.account.id }) { investment ->
-                    AccountCard(investment, onClick = { onOpenAccount(investment.account.id) })
+                    val converted = state.converted.accounts[investment.account.id]
+                        ?.takeIf { investment.paidIn.hasOther() || investment.withdrawn.hasOther() || investment.value.hasOther() }
+                    AccountCard(investment, converted, onClick = { onOpenAccount(investment.account.id) })
                 }
             }
         }
@@ -114,7 +125,7 @@ fun InvestmentsScreen(
 }
 
 @Composable
-private fun TotalCard(summary: InvestmentSummary) {
+private fun TotalCard(summary: InvestmentSummary, converted: ConvertedInvestmentTotals?) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
@@ -125,10 +136,15 @@ private fun TotalCard(summary: InvestmentSummary) {
         ) {
             if (summary.totalValue.isNotEmpty()) {
                 Text(stringResource(R.string.investments_total_value), style = MaterialTheme.typography.titleMedium)
-                Text(amountsText(summary.totalValue), style = MaterialTheme.typography.headlineSmall)
-                GainLine(stringResource(R.string.investments_gain), summary.totalGain)
+                ConvertedAmounts(
+                    amounts = summary.totalValue,
+                    converted = converted?.value,
+                    style = MaterialTheme.typography.headlineSmall,
+                    alignment = Alignment.Start,
+                )
+                GainLine(stringResource(R.string.investments_gain), converted?.gain?.let(::listOf) ?: summary.totalGain)
             }
-            AmountLine(stringResource(R.string.investments_total), summary.totalNet)
+            AmountLine(stringResource(R.string.investments_total), summary.totalNet, converted?.net)
             Text(
                 stringResource(R.string.investments_total_note),
                 style = MaterialTheme.typography.bodySmall,
@@ -150,7 +166,7 @@ private fun TotalCard(summary: InvestmentSummary) {
 }
 
 @Composable
-private fun AccountCard(investment: InvestmentAccount, onClick: () -> Unit) {
+private fun AccountCard(investment: InvestmentAccount, converted: ConvertedInvestment?, onClick: () -> Unit) {
     // A clickable card already reads out its contents as one item.
     OutlinedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -161,7 +177,7 @@ private fun AccountCard(investment: InvestmentAccount, onClick: () -> Unit) {
             if (investment.value.isEmpty()) {
                 TextLine(stringResource(R.string.investments_value), stringResource(R.string.balance_missing))
             } else {
-                AmountLine(stringResource(R.string.investments_value), investment.value, isEmphasised = true)
+                AmountLine(stringResource(R.string.investments_value), investment.value, converted?.value, isEmphasised = true)
                 investment.valueDate?.let {
                     Text(
                         stringResource(R.string.investments_value_date, it.toDisplayText()),
@@ -169,18 +185,32 @@ private fun AccountCard(investment: InvestmentAccount, onClick: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                GainLine(stringResource(R.string.investments_gain), investment.gain)
+                // Converted, one gain counts what the rates did as well.
+                GainLine(stringResource(R.string.investments_gain), converted?.gain?.let(::listOf) ?: investment.gain)
             }
-            AmountLine(stringResource(R.string.investments_paid_in), investment.paidIn)
-            AmountLine(stringResource(R.string.investments_withdrawn), investment.withdrawn)
-            AmountLine(stringResource(R.string.investments_net), investment.net)
+            AmountLine(stringResource(R.string.investments_paid_in), investment.paidIn, converted?.paidIn)
+            AmountLine(stringResource(R.string.investments_withdrawn), investment.withdrawn, converted?.withdrawn)
+            AmountLine(stringResource(R.string.investments_net), investment.net, converted?.net)
         }
     }
 }
 
+/**
+ * [amounts], or the [converted] total with the amounts themselves in a smaller line under it, when
+ * they're in another currency than it.
+ */
 @Composable
-private fun AmountLine(label: String, amounts: List<CurrencyAmount>, isEmphasised: Boolean = false) {
-    TextLine(label, amountsText(amounts), isEmphasised = isEmphasised)
+private fun AmountLine(
+    label: String,
+    amounts: List<CurrencyAmount>,
+    converted: CurrencyAmount? = null,
+    isEmphasised: Boolean = false,
+) {
+    if (converted == null || amounts.all { it.currencyCode == converted.currencyCode }) {
+        TextLine(label, amountsText(amounts), isEmphasised = isEmphasised)
+    } else {
+        TextLine(label, amountsText(listOf(converted)), isEmphasised = isEmphasised, original = amountsText(amounts))
+    }
 }
 
 /** Each currency's gain, such as "+120,00 zł (+15,00%)", green when all gained and red when all lost. */
@@ -213,17 +243,30 @@ private fun TextLine(
     value: String,
     isEmphasised: Boolean = false,
     color: Color = Color.Unspecified,
+    /** The amounts a converted [value] came from, in a smaller line under it. */
+    original: String? = null,
 ) {
     val style = if (isEmphasised) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
-    Row {
-        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
-        Text(
-            text = value,
-            style = style,
-            color = color,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(),
-        )
+    Column {
+        Row {
+            Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
+            Text(
+                text = value,
+                style = style,
+                color = color,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(),
+            )
+        }
+        if (original != null) {
+            Text(
+                text = original,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

@@ -2,7 +2,9 @@ package com.fborowy.finanse30.domain.money
 
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.Account
+import com.fborowy.finanse30.domain.model.ExchangeRate
 import com.fborowy.finanse30.domain.model.Transfer
+import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -213,6 +215,67 @@ class InvestmentsTest {
 
         // 0,01 zł on 300 zł is 0,0033%, which rounds to 0.
         assertEquals(listOf(CurrencyGain("PLN", 1, 0)), summary.accounts.single { it.account == xtbPln }.gain)
+    }
+
+    // The euro was 4,00 zł before the transfers of 21 November and 4,50 zł in the newest table.
+    private val rates = Rates(
+        listOf(
+            ExchangeRate("EUR", LocalDate.of(2026, 11, 20), BigDecimal("4.00")),
+            ExchangeRate("EUR", LocalDate.of(2026, 11, 28), BigDecimal("4.50")),
+        ),
+    )
+
+    private fun convert(transfers: List<Transfer>, entries: List<BalanceEntry>): ConvertedInvestmentSummary =
+        convertInvestments(accounts, transfers, AccountBalances(entries, movementsOf(emptyList(), transfers)), TODAY, rates, "PLN")
+
+    @Test
+    fun `converted, money in counts at its day's rate and the value at the newest, so the rate's rise is gain`() {
+        val summary = convert(
+            transfers = listOf(
+                transfer(bank, 400000, "PLN", xtbEur, received = 100000, receivedCurrency = "EUR"),
+                transfer(bank, 100000, "PLN", xtbPln),
+            ),
+            entries = listOf(
+                entry(xtbEur, LocalDate.of(2026, 11, 29), 100000, "EUR"),
+                entry(xtbPln, LocalDate.of(2026, 11, 29), 110000, "PLN"),
+            ),
+        )
+
+        // 1 000 EUR went in as 4 000 zł and is worth 4 500 zł now.
+        assertEquals(
+            ConvertedInvestment(
+                paidIn = CurrencyAmount("PLN", 400000),
+                withdrawn = CurrencyAmount("PLN", 0),
+                net = CurrencyAmount("PLN", 400000),
+                value = CurrencyAmount("PLN", 450000),
+                gain = CurrencyGain("PLN", 50000, basisPoints = 1250),
+            ),
+            summary.accounts[xtbEur.id],
+        )
+        assertEquals(CurrencyGain("PLN", 10000, basisPoints = 1000), summary.accounts[xtbPln.id]?.gain)
+        assertEquals(
+            ConvertedInvestmentTotals(
+                net = CurrencyAmount("PLN", 500000),
+                value = CurrencyAmount("PLN", 560000),
+                gain = CurrencyGain("PLN", 60000, basisPoints = 1200),
+            ),
+            summary.totals,
+        )
+    }
+
+    @Test
+    fun `an account missing a rate is left out, and so are the totals`() {
+        val summary = convert(
+            transfers = listOf(
+                transfer(bank, 100000, "PLN", xtbPln),
+                transfer(bank, 50000, "GBP", xtbEur),
+            ),
+            entries = emptyList(),
+        )
+
+        assertEquals(setOf(xtbPln.id), summary.accounts.keys)
+        assertEquals(null, summary.accounts[xtbPln.id]?.value)
+        assertEquals(null, summary.totals)
     }
 
     private fun summarize(
