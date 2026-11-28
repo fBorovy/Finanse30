@@ -7,8 +7,8 @@ import java.time.LocalDate
 /** The first day NBP's web API has tables for. */
 val NBP_FIRST_DATE: LocalDate = LocalDate.of(2002, 1, 2)
 
-/** The longest range NBP's web API gives in one request. */
-const val NBP_MAX_DAYS = 93L
+/** The most days NBP's web API gives in one request; it refuses a range more than 367 days long. */
+const val NBP_MAX_DAYS = 367L
 
 /**
  * How far before a currency's first entry its tables are needed. An entry uses the last table before

@@ -25,11 +25,11 @@ class RateFetchingTest {
     }
 
     @Test
-    fun `a long history is fetched in pieces of at most 93 days, oldest first`() {
-        val requests = rateRequests(mapOf("EUR" to date(2026, 1, 15)), "PLN", emptyMap(), today)
+    fun `a long history is fetched in pieces of at most 367 days, oldest first`() {
+        val requests = rateRequests(mapOf("EUR" to date(2024, 1, 15)), "PLN", emptyMap(), today)
 
-        assertEquals(4, requests.size)
-        assertEquals(date(2025, 12, 25), requests.first().range.from)
+        assertEquals(3, requests.size)
+        assertEquals(date(2023, 12, 25), requests.first().range.from)
         assertEquals(yesterday, requests.last().range.to)
         assertTrue(requests.all { it.range.dayCount() <= NBP_MAX_DAYS })
         requests.zipWithNext { a, b -> assertEquals(a.range.to.plusDays(1), b.range.from) }
@@ -51,10 +51,10 @@ class RateFetchingTest {
     fun `an older entry adds earlier pieces, fetched back in time from what is there`() {
         val fetched = mapOf("EUR" to DateRange(date(2026, 9, 10), yesterday))
 
-        val requests = rateRequests(mapOf("EUR" to date(2026, 3, 1)), "PLN", fetched, today)
+        val requests = rateRequests(mapOf("EUR" to date(2024, 3, 1)), "PLN", fetched, today)
 
         assertEquals(date(2026, 9, 9), requests.first().range.to)
-        assertEquals(date(2026, 2, 8), requests.last().range.from)
+        assertEquals(date(2024, 2, 9), requests.last().range.from)
         requests.zipWithNext { newer, older -> assertEquals(newer.range.from.minusDays(1), older.range.to) }
     }
 
