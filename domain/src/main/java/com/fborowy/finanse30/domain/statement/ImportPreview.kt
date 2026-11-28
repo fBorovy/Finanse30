@@ -28,6 +28,9 @@ sealed interface ImportDecision {
 
     /** Money moved between the imported account and [otherAccountId]. */
     data class Transfer(val otherAccountId: Long?) : ImportDecision
+
+    /** Money exchanged inside the imported account, into [PreviewRow.exchangeReceived]. */
+    data object Exchange : ImportDecision
     data object Skip : ImportDecision
 }
 
@@ -50,7 +53,7 @@ sealed interface ExistingMatch {
  * attaches the row's key to that entry instead of adding it again; otherwise [decision] applies.
  * [rule] is the keyword whose rule filled in the decision. [title] is the title the user typed;
  * when it is null, a transaction is titled by [suggestedTitle]. A blank one is a problem for a
- * transaction, and leaves a transfer untitled.
+ * transaction, and leaves a transfer or exchange untitled.
  */
 data class PreviewRow(
     val row: StatementRow,
@@ -59,6 +62,12 @@ data class PreviewRow(
     val useMatch: Boolean = match != null,
     val rule: String? = null,
     val title: String? = null,
+    /**
+     * When [row] is the money going out of a currency exchange, the row with the money that came
+     * in. The two are shown and saved as one, so only [ImportDecision.Exchange] imports this one; any
+     * other decision leaves it out.
+     */
+    val exchangeReceived: StatementRow? = null,
 )
 
 data class ImportPreview(
@@ -79,6 +88,11 @@ data class ImportPreview(
  * [accountsByNumber], which maps numbers to their accounts, is a transfer to or from that account; an
  * account number is exact, so this comes before rules.
  *
+ * Both sides of a currency exchange (rows suggested as [RowSuggestion.EXCHANGE] with the same
+ * [StatementRow.exchangeKey], one going out and one coming in another currency) become one row: the
+ * one going out, with the other as [PreviewRow.exchangeReceived], suggested as an exchange. A side
+ * without its pair is skipped.
+ *
  * Rows come oldest first. A file listing the newest first is read backwards, so rows on the same day
  * also keep the order they happened in, and are saved in that order.
  */
@@ -93,11 +107,20 @@ fun buildImportPreview(
     ownerNames: Collection<String> = emptyList(),
     accountsByNumber: Map<String, Long> = emptyMap(),
 ): ImportPreview {
-    val newRows = rows.oldestFirst().filterNot { it.importKey in importedKeys }
+    val unimported = rows.oldestFirst().filterNot { it.importKey in importedKeys }
+    val exchanges = pairExchanges(unimported)
+    val received = exchanges.values.toSet()
+    val newRows = unimported.filterNot { it in received }
+    // An exchange is no entry typed by hand, as those are always between two accounts.
     val matches = findMatches(accountId, newRows, existingTransactions, existingTransfers)
+        .filterKeys { newRows[it] !in exchanges }
     val categoryTypes = categories.associate { it.id to it.type }
 
     val previewRows = newRows.mapIndexed { index, row ->
+        val exchangeReceived = exchanges[row]
+        if (exchangeReceived != null) {
+            return@mapIndexed PreviewRow(row, ImportDecision.Exchange, exchangeReceived = exchangeReceived)
+        }
         val rule = rules.matching(row.payee)
         val isOwner = ownerNames.any { containsName(row.payee, it) }
         // The statement's own account can be on a row too, such as a payment between its sub-accounts.
@@ -110,7 +133,26 @@ fun buildImportPreview(
             title = rule?.title,
         )
     }
-    return ImportPreview(previewRows, alreadyImportedCount = rows.size - newRows.size)
+    return ImportPreview(previewRows, alreadyImportedCount = rows.size - unimported.size)
+}
+
+/**
+ * Each exchange row going out, with the row of the same exchange coming in another currency. Each
+ * row is used once, the earliest in the file first.
+ */
+private fun pairExchanges(rows: List<StatementRow>): Map<StatementRow, StatementRow> {
+    val incoming = rows
+        .filter { it.suggestion == RowSuggestion.EXCHANGE && it.exchangeKey != null && it.amountMinor > 0 }
+        .toMutableList()
+    return rows
+        .filter { it.suggestion == RowSuggestion.EXCHANGE && it.exchangeKey != null && it.amountMinor < 0 }
+        .mapNotNull { out ->
+            val into = incoming.firstOrNull { it.exchangeKey == out.exchangeKey && it.currencyCode != out.currencyCode }
+                ?: return@mapNotNull null
+            incoming.remove(into)
+            out to into
+        }
+        .toMap()
 }
 
 /** These rows sorted by date, read backwards first when they run from the newest to the oldest. */
@@ -134,7 +176,7 @@ private fun decide(
 ): ImportDecision {
     val isOut = row.amountMinor < 0
     return when {
-        // An exchange isn't imported yet, so it is skipped as before.
+        // A side of an exchange without its pair can't be saved as one.
         row.suggestion == RowSuggestion.SKIP || row.suggestion == RowSuggestion.EXCHANGE -> ImportDecision.Skip
         otherAccountId != null -> ImportDecision.Transfer(otherAccountId)
         target is PayeeRuleTarget.OwnAccount -> ImportDecision.Transfer(target.accountId)
@@ -216,7 +258,9 @@ sealed interface ImportProblem {
 
     /** Transferring to the account being imported would be a transfer to itself. */
     data class SameAccount(override val row: StatementRow) : ImportProblem
-    data class CurrencyNotOnList(override val row: StatementRow) : ImportProblem
+
+    /** [currencyCode] is [row]'s, or for an exchange the one it was exchanged into. */
+    data class CurrencyNotOnList(override val row: StatementRow, val currencyCode: String = row.currencyCode) : ImportProblem
 }
 
 sealed interface BatchResult {
@@ -226,7 +270,8 @@ sealed interface BatchResult {
 
 /**
  * Turns the checked preview into what gets saved. Rows linked to an entry give it their key;
- * other rows become transactions or transfers of [accountId], unless skipped. [rules] are saved too,
+ * other rows become transactions or transfers of [accountId], unless skipped. An exchange becomes a
+ * transfer from [accountId] to itself, keyed by both of its rows. [rules] are saved too,
  * and so are [balances] as [accountId]'s balance entries, except in a currency not on the list.
  */
 fun buildImportBatch(
@@ -261,6 +306,24 @@ fun buildImportBatch(
         val magnitude = abs(row.amountMinor)
         when (decision) {
             ImportDecision.Skip -> Unit
+            ImportDecision.Exchange -> {
+                val received = checkNotNull(preview.exchangeReceived) { "An exchange needs the row it was exchanged into" }
+                if (received.currencyCode !in currencyCodes) {
+                    problems.add(ImportProblem.CurrencyNotOnList(row, received.currencyCode))
+                    continue
+                }
+                val input = TransferInput(
+                    title = preview.typedTitle(),
+                    date = row.date,
+                    fromAccountId = accountId,
+                    sentAmountMinor = magnitude,
+                    sentCurrencyCode = row.currencyCode,
+                    toAccountId = accountId,
+                    receivedAmountMinor = received.amountMinor,
+                    receivedCurrencyCode = received.currencyCode,
+                )
+                transfers.add(ImportedTransfer(input, fromImportKey = row.importKey, toImportKey = received.importKey))
+            }
             is ImportDecision.Expense, is ImportDecision.Income -> {
                 val categoryId = (decision as? ImportDecision.Expense)?.categoryId
                     ?: (decision as? ImportDecision.Income)?.categoryId

@@ -412,7 +412,7 @@ class ImportViewModel @Inject constructor(
         accountRepository.observeAccounts().first().firstOrNull { it.name.equals(name, ignoreCase = true) }
 
     /**
-     * Switches between a transaction, a transfer and skipping. A transaction is an expense when money
+     * Switches between a transaction, a transfer, an exchange and skipping. A transaction is an expense when money
      * went out and an income when it came in, so it can't be recorded going the wrong way.
      */
     fun onDecisionKindChange(index: Int, kind: DecisionKind) = updateRow(index) {
@@ -423,6 +423,8 @@ class ImportViewModel @Inject constructor(
                 ImportDecision.Income((it.preview.decision as? ImportDecision.Income)?.categoryId)
             }
             DecisionKind.TRANSFER -> ImportDecision.Transfer((it.preview.decision as? ImportDecision.Transfer)?.otherAccountId)
+            // Only both sides of an exchange together can be saved as one.
+            DecisionKind.EXCHANGE -> if (it.preview.exchangeReceived != null) ImportDecision.Exchange else it.preview.decision
             DecisionKind.SKIP -> ImportDecision.Skip
         }
         it.copy(preview = it.preview.copy(decision = decision, rule = null))
@@ -464,10 +466,13 @@ class ImportViewModel @Inject constructor(
 
     /**
      * The row's title as typed, or until then its rule's title, or else the bank's payee or
-     * description. A transfer without a rule title starts untitled, so the list shows its route.
+     * description. A transfer or exchange without a rule title starts untitled, so the list shows its route.
      */
     fun titleOf(index: Int): String = titles[index] ?: session.value.rows.getOrNull(index)?.preview?.let {
-        it.title ?: if (it.decision is ImportDecision.Transfer) "" else it.row.suggestedTitle()
+        it.title ?: when (it.decision) {
+            is ImportDecision.Transfer, ImportDecision.Exchange -> ""
+            else -> it.row.suggestedTitle()
+        }
     }.orEmpty()
 
     /**
@@ -550,7 +555,7 @@ class ImportViewModel @Inject constructor(
                 is ImportDecision.Expense -> decision.categoryId?.let { PayeeRuleTarget.Category(it) }
                 is ImportDecision.Income -> decision.categoryId?.let { PayeeRuleTarget.Category(it) }
                 is ImportDecision.Transfer -> decision.otherAccountId?.let { PayeeRuleTarget.OwnAccount(it) }
-                ImportDecision.Skip -> null
+                ImportDecision.Exchange, ImportDecision.Skip -> null
             }
             // Only a title that differs from the bank's text is worth remembering.
             val title = (titles[index] ?: preview.title)?.trim()
@@ -598,7 +603,7 @@ class ImportViewModel @Inject constructor(
     }
 }
 
-enum class DecisionKind { TRANSACTION, TRANSFER, SKIP }
+enum class DecisionKind { TRANSACTION, TRANSFER, EXCHANGE, SKIP }
 
 /** A switch of the account the statement is imported into, waiting for the user to confirm it. */
 sealed interface AccountSwitch {
@@ -622,5 +627,6 @@ val ImportDecision.kind: DecisionKind
     get() = when (this) {
         is ImportDecision.Expense, is ImportDecision.Income -> DecisionKind.TRANSACTION
         is ImportDecision.Transfer -> DecisionKind.TRANSFER
+        ImportDecision.Exchange -> DecisionKind.EXCHANGE
         ImportDecision.Skip -> DecisionKind.SKIP
     }

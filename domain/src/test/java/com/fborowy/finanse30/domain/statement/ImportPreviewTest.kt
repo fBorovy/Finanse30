@@ -386,6 +386,77 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `both sides of an exchange become one row suggested as an exchange`() {
+        val out = exchangeRow("out", -10000, "PLN", key = "t1")
+        val into = exchangeRow("in", 2340, "EUR", key = "t1")
+        val rows = listOf(row("a", -500), out, into)
+
+        val preview = preview(rows, transactions = listOf(transaction(id = 7, amountMinor = 10000)))
+
+        assertEquals(listOf("a", "out"), preview.rows.map { it.row.importKey })
+        val exchange = preview.rows[1]
+        assertEquals(ImportDecision.Exchange, exchange.decision)
+        assertEquals(into, exchange.exchangeReceived)
+        // An expense typed by hand with the same amount isn't the exchange.
+        assertNull(exchange.match)
+        assertEquals(0, preview.alreadyImportedCount)
+    }
+
+    @Test
+    fun `exchange sides pair only by their key and with another currency, and an unpaired side is skipped`() {
+        val rows = listOf(
+            exchangeRow("out1", -10000, "PLN", key = "t1"),
+            exchangeRow("out2", -5000, "PLN", key = "t2"),
+            exchangeRow("in2", 1170, "EUR", key = "t2"),
+            exchangeRow("samecurrency", 5000, "PLN", key = "t1"),
+            exchangeRow("in3", 900, "EUR", key = "t3"),
+        )
+
+        val preview = preview(rows).rows.associateBy { it.row.importKey }
+
+        assertEquals(setOf("out1", "out2", "samecurrency", "in3"), preview.keys)
+        assertEquals(ImportDecision.Skip, preview.getValue("out1").decision)
+        assertNull(preview.getValue("out1").exchangeReceived)
+        assertEquals("in2", preview.getValue("out2").exchangeReceived?.importKey)
+        assertEquals(ImportDecision.Skip, preview.getValue("samecurrency").decision)
+        assertEquals(ImportDecision.Skip, preview.getValue("in3").decision)
+    }
+
+    @Test
+    fun `an exchange is saved as a transfer to the same account keyed by both sides`() {
+        val into = exchangeRow("in", 2340, "EUR", key = "t1")
+        val rows = listOf(PreviewRow(exchangeRow("out", -10000, "PLN", key = "t1"), ImportDecision.Exchange, exchangeReceived = into))
+
+        val batch = (buildImportBatch(revolut, rows, setOf("PLN", "EUR")) as BatchResult.Ready).batch
+
+        assertEquals(
+            listOf(
+                ImportedTransfer(
+                    TransferInput(null, nov10, revolut, 10000, "PLN", revolut, 2340, "EUR"),
+                    fromImportKey = "out",
+                    toImportKey = "in",
+                ),
+            ),
+            batch.transfers,
+        )
+    }
+
+    @Test
+    fun `an exchange into a currency not on the list is a problem, and any other decision leaves that side out`() {
+        val out = exchangeRow("out", -10000, "PLN", key = "t1")
+        val into = exchangeRow("in", 2340, "EUR", key = "t1")
+        val exchange = PreviewRow(out, ImportDecision.Exchange, exchangeReceived = into)
+
+        val problems = (buildImportBatch(revolut, listOf(exchange), setOf("PLN")) as BatchResult.Problems).problems
+        assertEquals(listOf(ImportProblem.CurrencyNotOnList(out, "EUR")), problems)
+
+        val expense = exchange.copy(decision = ImportDecision.Expense(fun_.id))
+        val batch = (buildImportBatch(revolut, listOf(expense), setOf("PLN")) as BatchResult.Ready).batch
+        assertEquals(listOf(10000L), batch.transactions.map { it.input.amountMinor })
+        assertEquals(emptyList<ImportedTransfer>(), batch.transfers)
+    }
+
+    @Test
     fun `suggested keywords keep the first words without numbers`() {
         assertEquals("JMP S.A. BIEDRONKA", suggestKeyword("JMP S.A. BIEDRONKA 730 RADOM"))
         assertEquals("ŻABKA", suggestKeyword("Żabka Z1234 K.1"))
@@ -414,6 +485,11 @@ class ImportPreviewTest {
         suggestion: RowSuggestion = if (amountMinor < 0) RowSuggestion.EXPENSE else RowSuggestion.INCOME,
         counterpartyAccountNumber: String? = null,
     ) = StatementRow(date, amountMinor, currency, payee, description, suggestion, key, counterpartyAccountNumber)
+
+    /** One side of an exchange; [key] is its exchange key, the same on both sides. */
+    private fun exchangeRow(importKey: String, amountMinor: Long, currency: String, key: String) =
+        row(importKey, amountMinor, payee = "Wymiana", currency = currency, suggestion = RowSuggestion.EXCHANGE)
+            .copy(exchangeKey = key)
 
     private fun transaction(
         id: Long,

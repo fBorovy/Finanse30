@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
-import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.CurrencyAmount
@@ -63,6 +62,7 @@ import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.amountsText
+import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.transferRoute
 import kotlin.math.abs
@@ -279,15 +279,27 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
                         listOf(row.date.toDisplayText(), row.description).filter { it.isNotBlank() }.joinToString(" · "),
                     )
                 }
-                Text(
-                    text = stringResource(
-                        if (row.amountMinor < 0) R.string.amount_expense else R.string.amount_income,
-                        formatAmount(abs(row.amountMinor)),
-                        if (row.currencyCode == DEFAULT_CURRENCY_CODE) stringResource(R.string.currency_pln_symbol) else row.currencyCode,
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
+                Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = 8.dp)) {
+                    Text(
+                        text = stringResource(
+                            if (row.amountMinor < 0) R.string.amount_expense else R.string.amount_income,
+                            formatAmount(abs(row.amountMinor)),
+                            currencyLabel(row.currencyCode),
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    // The other side of an exchange, which this row stands for as well.
+                    preview.exchangeReceived?.let { received ->
+                        Text(
+                            text = stringResource(
+                                R.string.amount_received,
+                                formatAmount(received.amountMinor),
+                                currencyLabel(received.currencyCode),
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
             }
 
             if (match != null) {
@@ -313,7 +325,7 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
                         is ImportProblem.MissingOtherAccount -> stringResource(R.string.import_error_other_account)
                         is ImportProblem.MissingTitle -> stringResource(R.string.error_missing_title)
                         is ImportProblem.SameAccount -> stringResource(R.string.import_error_same_account)
-                        is ImportProblem.CurrencyNotOnList -> stringResource(R.string.import_currency_missing, row.currencyCode)
+                        is ImportProblem.CurrencyNotOnList -> stringResource(R.string.import_currency_missing, problem.currencyCode)
                     },
                     color = MaterialTheme.colorScheme.error,
                 )
@@ -353,10 +365,11 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
     ) {
-        listOf(
+        listOfNotNull(
             // The money's direction decides the type, so only the one that fits is offered.
             DecisionKind.TRANSACTION to if (preview.row.amountMinor < 0) R.string.type_expense else R.string.type_income,
             DecisionKind.TRANSFER to R.string.type_transfer,
+            (DecisionKind.EXCHANGE to R.string.import_exchange).takeIf { preview.exchangeReceived != null },
             DecisionKind.SKIP to R.string.import_skip,
         ).forEach { (kind, label) ->
             FilterChip(
@@ -368,12 +381,12 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
     }
 
     if (decision != ImportDecision.Skip) {
-        val isTransfer = decision is ImportDecision.Transfer
+        val isTitleOptional = decision is ImportDecision.Transfer || decision == ImportDecision.Exchange
         OutlinedTextField(
             value = viewModel.titleOf(index),
             onValueChange = { viewModel.onTitleChange(index, it) },
             singleLine = true,
-            label = { Text(stringResource(if (isTransfer) R.string.field_title_optional else R.string.field_title)) },
+            label = { Text(stringResource(if (isTitleOptional) R.string.field_title_optional else R.string.field_title)) },
             isError = rowState.problem is ImportProblem.MissingTitle,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             modifier = Modifier.fillMaxWidth(),
@@ -421,7 +434,7 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             )
             decision.otherAccountId != null
         }
-        ImportDecision.Skip -> false
+        ImportDecision.Exchange, ImportDecision.Skip -> false
     }
 
     val rule = preview.rule
@@ -444,8 +457,12 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
         }
     }
 
-    val currency = preview.row.currencyCode
-    if (decision != ImportDecision.Skip && currency !in state.currencies) {
+    val currencies = when (decision) {
+        ImportDecision.Skip -> emptyList()
+        ImportDecision.Exchange -> listOfNotNull(preview.row.currencyCode, preview.exchangeReceived?.currencyCode)
+        else -> listOf(preview.row.currencyCode)
+    }
+    currencies.filter { it !in state.currencies }.forEach { currency ->
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 stringResource(R.string.import_currency_missing, currency),
