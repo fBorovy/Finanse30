@@ -57,6 +57,51 @@ internal data class CurrencyEntity(
     @PrimaryKey val code: String,
 )
 
+/**
+ * The app's settings, in one row with [id] 1. The preferred currency, which amounts are converted
+ * into, must be on the user's list.
+ */
+@Entity(
+    tableName = "settings",
+    foreignKeys = [
+        ForeignKey(
+            entity = CurrencyEntity::class,
+            parentColumns = ["code"],
+            childColumns = ["preferredCurrencyCode"],
+            onDelete = ForeignKey.RESTRICT,
+        ),
+    ],
+    indices = [Index("preferredCurrencyCode")],
+)
+internal data class SettingsEntity(
+    @PrimaryKey val id: Long = SETTINGS_ID,
+    val preferredCurrencyCode: String,
+)
+
+internal const val SETTINGS_ID = 1L
+
+/**
+ * How many złoty one unit of [currencyCode] was worth in NBP's table of [epochDay]. The rate is kept
+ * as NBP writes it, so it stays exact. A currency may have rates without being on the user's list.
+ */
+@Entity(tableName = "exchange_rates", primaryKeys = ["currencyCode", "epochDay"])
+internal data class ExchangeRateEntity(
+    val currencyCode: String,
+    val epochDay: Long,
+    val plnPerUnit: String,
+)
+
+/**
+ * The days, in one piece, whose NBP rates of [currencyCode] were fetched, including days NBP
+ * published no table, so they aren't asked for again.
+ */
+@Entity(tableName = "rate_coverage")
+internal data class RateCoverageEntity(
+    @PrimaryKey val currencyCode: String,
+    val fromEpochDay: Long,
+    val toEpochDay: Long,
+)
+
 @Entity(
     tableName = "transactions",
     foreignKeys = [

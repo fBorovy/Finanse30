@@ -25,8 +25,11 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
         RefundLinkEntity::class,
         OwnerNameEntity::class,
         AccountNumberEntity::class,
+        SettingsEntity::class,
+        ExchangeRateEntity::class,
+        RateCoverageEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -236,11 +239,15 @@ internal val MIGRATION_8_9 = object : Migration(8, 9) {
     }
 }
 
-/** Adds the starting account, categories and currency when the database is first created. */
+/** Adds the starting account, categories and currency, the preferred one, when the database is first created. */
 internal class SeedCallback(private val context: Context) : RoomDatabase.Callback() {
 
     override fun onCreate(db: SupportSQLiteDatabase) {
         db.execSQL("INSERT INTO currencies (code) VALUES (?)", arrayOf(DEFAULT_CURRENCY_CODE))
+        db.execSQL(
+            "INSERT INTO settings (id, preferredCurrencyCode) VALUES (?, ?)",
+            arrayOf<Any>(SETTINGS_ID, DEFAULT_CURRENCY_CODE),
+        )
         db.execSQL(
             "INSERT INTO sources (name) VALUES (?)",
             arrayOf(context.getString(R.string.seed_account_cash)),
@@ -339,5 +346,34 @@ internal val MIGRATION_13_14 = object : Migration(13, 14) {
                 )
             }
         }
+    }
+}
+
+/**
+ * Adds the settings row with złoty as the preferred currency, which every database has, and the
+ * tables for NBP rates and the days they were fetched for. No rates are known yet.
+ */
+internal val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `settings` (`id` INTEGER NOT NULL, `preferredCurrencyCode` TEXT NOT NULL, " +
+                "PRIMARY KEY(`id`), FOREIGN KEY(`preferredCurrencyCode`) REFERENCES `currencies`(`code`) " +
+                "ON UPDATE NO ACTION ON DELETE RESTRICT )",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_settings_preferredCurrencyCode` ON `settings` (`preferredCurrencyCode`)")
+        // Złoty can't be removed, so it is on the list already; this only keeps the settings row valid if it weren't.
+        db.execSQL("INSERT OR IGNORE INTO currencies (code) VALUES (?)", arrayOf<Any>(DEFAULT_CURRENCY_CODE))
+        db.execSQL(
+            "INSERT INTO settings (id, preferredCurrencyCode) VALUES (?, ?)",
+            arrayOf<Any>(SETTINGS_ID, DEFAULT_CURRENCY_CODE),
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `exchange_rates` (`currencyCode` TEXT NOT NULL, `epochDay` INTEGER NOT NULL, " +
+                "`plnPerUnit` TEXT NOT NULL, PRIMARY KEY(`currencyCode`, `epochDay`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `rate_coverage` (`currencyCode` TEXT NOT NULL, `fromEpochDay` INTEGER NOT NULL, " +
+                "`toEpochDay` INTEGER NOT NULL, PRIMARY KEY(`currencyCode`))",
+        )
     }
 }

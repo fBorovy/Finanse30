@@ -18,6 +18,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_10_11
 import com.fborowy.finanse30.data.local.MIGRATION_11_12
 import com.fborowy.finanse30.data.local.MIGRATION_12_13
 import com.fborowy.finanse30.data.local.MIGRATION_13_14
+import com.fborowy.finanse30.data.local.MIGRATION_14_15
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -539,16 +540,52 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To14KeepsTransactions() {
+    fun migrating14To15MakesZlotyThePreferredCurrencyAndAddsNoRates() {
+        helper.createDatabase(DB_NAME, 14).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN'), ('EUR')")
+            db.execSQL(
+                """
+                INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId)
+                VALUES (10, 'Kawa', 450, 'EUR', 20000, 1, 1)
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 15 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 15, true, MIGRATION_14_15).use { db ->
+            db.query("SELECT id, preferredCurrencyCode FROM settings").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals(1L, cursor.getLong(0))
+                assertEquals("PLN", cursor.getString(1))
+            }
+            db.query("SELECT (SELECT COUNT(*) FROM exchange_rates) + (SELECT COUNT(*) FROM rate_coverage)").use { cursor ->
+                cursor.moveToNext()
+                assertEquals(0, cursor.getInt(0))
+            }
+            db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Kawa", cursor.getString(0))
+                assertEquals(450L, cursor.getLong(1))
+                assertEquals("EUR", cursor.getString(2))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To15KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 14, true,
+            DB_NAME, 15, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
             MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
+            MIGRATION_14_15,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)
