@@ -44,3 +44,17 @@ class Rates(rates: List<ExchangeRate>) {
     private fun rateBefore(code: String, date: LocalDate): BigDecimal? =
         byCurrency[code]?.lastOrNull { it.date.isBefore(date) }?.plnPerUnit
 }
+
+/** Shows amounts in [currencyCode], converted at [rates]. */
+class Conversion(val rates: Rates, val currencyCode: String) {
+    /**
+     * [amount] of an entry dated [date] in [currencyCode], or null when it's in that currency already
+     * or has no rate yet, so it's shown as it is.
+     */
+    fun convert(amount: CurrencyAmount, date: LocalDate): CurrencyAmount? =
+        if (amount.currencyCode == currencyCode) {
+            null
+        } else {
+            rates.convert(amount, date, currencyCode)?.let { CurrencyAmount(currencyCode, it) }
+        }
+}

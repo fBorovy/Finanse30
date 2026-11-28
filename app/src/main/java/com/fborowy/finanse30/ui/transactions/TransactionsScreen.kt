@@ -73,10 +73,13 @@ import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.Conversion
 import com.fborowy.finanse30.domain.money.ConvertedTotal
 import com.fborowy.finanse30.domain.money.ConvertedTotals
+import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.TransactionTotals
 import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.domain.money.summarizeIn
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.CurrencyFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
@@ -87,6 +90,7 @@ import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.transferLabel
 import com.fborowy.finanse30.ui.components.transferRoute
+import java.time.LocalDate
 
 const val TOTALS_TAG = "totals"
 
@@ -309,6 +313,7 @@ fun TransactionsScreen(
                                 val id = row.transfer.id
                                 TransferRow(
                                     transfer = row.transfer,
+                                    conversion = state.conversion,
                                     isSelecting = selection.isActive,
                                     isSelected = id in selection.transferIds,
                                     onOpen = { onOpenTransfer(id) },
@@ -319,6 +324,7 @@ fun TransactionsScreen(
                                 val entry = row.correction.entry
                                 CorrectionRow(
                                     row = row,
+                                    conversion = state.conversion,
                                     isSelecting = selection.isActive,
                                     isSelected = entry.id in selection.balanceEntryIds,
                                     onOpen = { onOpenAccount(entry.accountId) },
@@ -329,6 +335,7 @@ fun TransactionsScreen(
                                 SelectableTransactionRow(
                                     transaction = row.transaction,
                                     linkedMinor = row.transaction.amountMinor - state.refunds.countedAmount(row.transaction),
+                                    conversion = state.conversion,
                                     selection = selection,
                                     onOpen = onOpenTransaction,
                                     onToggle = viewModel::toggleSelection,
@@ -341,6 +348,8 @@ fun TransactionsScreen(
                                 item(key = "g${row.group.id}") {
                                     GroupRow(
                                         group = row,
+                                        conversion = state.conversion,
+                                        refunds = state.refunds,
                                         isExpanded = isExpanded,
                                         isSelecting = selection.isActive,
                                         isSelected = selection.transactionIds.containsAll(memberIds),
@@ -359,6 +368,7 @@ fun TransactionsScreen(
                                         SelectableTransactionRow(
                                             transaction = transaction,
                                             linkedMinor = transaction.amountMinor - state.refunds.countedAmount(transaction),
+                                            conversion = state.conversion,
                                             selection = selection,
                                             onOpen = onOpenTransaction,
                                             onToggle = viewModel::toggleSelection,
@@ -520,6 +530,8 @@ private fun TotalLine(label: String, amounts: List<CurrencyAmount>, converted: C
 @Composable
 private fun GroupRow(
     group: TransactionListItem.Group,
+    conversion: Conversion?,
+    refunds: Refunds,
     isExpanded: Boolean,
     isSelecting: Boolean,
     isSelected: Boolean,
@@ -527,6 +539,12 @@ private fun GroupRow(
     onLongClick: () -> Unit,
 ) {
     val count = group.transactions.size
+    // Converted only when another currency is in the group and every member has a rate; otherwise the
+    // sums per currency are shown as they are.
+    val converted = conversion
+        ?.takeIf { group.transactions.any { it.currencyCode != conversion.currencyCode } }
+        ?.let { summarizeIn(group.transactions, refunds, it.rates, it.currencyCode) }
+        ?.takeIf { it.expenses.missingRateCount == 0 && it.incomes.missingRateCount == 0 }
     val dates = if (group.from == group.to) {
         group.from.toDisplayText()
     } else {
@@ -573,15 +591,29 @@ private fun GroupRow(
             // One line per amount keeps this column narrow, leaving room for the group's name.
             Column(horizontalAlignment = Alignment.End) {
                 listOf(
-                    TransactionType.EXPENSE to group.totals.expenses,
-                    TransactionType.INCOME to group.totals.incomes,
-                ).forEach { (type, amounts) ->
-                    amounts.forEach {
+                    Triple(TransactionType.EXPENSE, group.totals.expenses, converted?.expenses),
+                    Triple(TransactionType.INCOME, group.totals.incomes, converted?.incomes),
+                ).forEach { (type, amounts, total) ->
+                    if (total != null && amounts.isNotEmpty()) {
                         Text(
-                            text = signedAmount(type, it.amountMinor, it.currencyCode),
+                            text = signedAmount(type, total.amount.amountMinor, total.amount.currencyCode),
                             style = MaterialTheme.typography.titleMedium,
                             color = amountColor(type),
                         )
+                        Text(
+                            text = amounts.map { signedAmount(type, it.amountMinor, it.currencyCode) }
+                                .joinToString(stringResource(R.string.amounts_separator)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        amounts.forEach {
+                            Text(
+                                text = signedAmount(type, it.amountMinor, it.currencyCode),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = amountColor(type),
+                            )
+                        }
                     }
                 }
             }
@@ -598,6 +630,7 @@ private fun SelectableTransactionRow(
     transaction: Transaction,
     /** What was paid back of an expense, or what an income paid back. */
     linkedMinor: Long,
+    conversion: Conversion?,
     selection: Selection,
     onOpen: (Long) -> Unit,
     onToggle: (Collection<Long>) -> Unit,
@@ -640,11 +673,13 @@ private fun SelectableTransactionRow(
         },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = signedAmount(transaction.type, transaction.amountMinor, transaction.currencyCode),
-                    style = MaterialTheme.typography.titleMedium,
+                RowAmount(
+                    amount = CurrencyAmount(transaction.currencyCode, transaction.amountMinor),
+                    date = transaction.date,
+                    conversion = conversion,
                     color = amountColor(transaction.type),
-                )
+                ) { signedAmount(transaction.type, it.amountMinor, it.currencyCode) }
+                // Paybacks are in the transaction's own currency.
                 if (linkedMinor > 0) {
                     Text(
                         text = stringResource(
@@ -684,6 +719,7 @@ private fun selectionBox(isSelecting: Boolean, isSelected: Boolean): (@Composabl
 @Composable
 private fun TransferRow(
     transfer: Transfer,
+    conversion: Conversion?,
     isSelecting: Boolean,
     isSelected: Boolean,
     onOpen: () -> Unit,
@@ -710,15 +746,12 @@ private fun TransferRow(
         },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    text = stringResource(
-                        R.string.amount_plain,
-                        formatAmount(transfer.sentAmountMinor),
-                        currencyLabel(transfer.sentCurrencyCode),
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
+                RowAmount(
+                    amount = CurrencyAmount(transfer.sentCurrencyCode, transfer.sentAmountMinor),
+                    date = transfer.date,
+                    conversion = conversion,
                     color = color,
-                )
+                ) { stringResource(R.string.amount_plain, formatAmount(it.amountMinor), currencyLabel(it.currencyCode)) }
                 if (transfer.receivedCurrencyCode != transfer.sentCurrencyCode) {
                     Text(
                         text = stringResource(
@@ -742,6 +775,7 @@ private fun TransferRow(
 @Composable
 private fun CorrectionRow(
     row: TransactionListItem.Correction,
+    conversion: Conversion?,
     isSelecting: Boolean,
     isSelected: Boolean,
     onOpen: () -> Unit,
@@ -764,11 +798,14 @@ private fun CorrectionRow(
             Text(stringResource(R.string.correction_details, row.accountName, entry.date.toDisplayText()))
         },
         trailingContent = {
-            Text(
-                text = differenceText(correction.differenceMinor, entry.currencyCode),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(horizontalAlignment = Alignment.End) {
+                RowAmount(
+                    amount = CurrencyAmount(entry.currencyCode, correction.differenceMinor),
+                    date = entry.date,
+                    conversion = conversion,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                ) { differenceText(it.amountMinor, it.currencyCode) }
+            }
         },
     )
 }
@@ -834,6 +871,26 @@ private fun SelectionTopBar(
             }
         },
     )
+}
+
+/**
+ * A row's [amount] as its main number, converted by [conversion] when that changes it, with the
+ * amount as it is in a smaller line under it then. [format] writes an amount as the row shows it.
+ * Meant for a column aligned to the end.
+ */
+@Composable
+private fun RowAmount(
+    amount: CurrencyAmount,
+    date: LocalDate,
+    conversion: Conversion?,
+    color: Color,
+    format: @Composable (CurrencyAmount) -> String,
+) {
+    val converted = conversion?.convert(amount, date)
+    Text(text = format(converted ?: amount), style = MaterialTheme.typography.titleMedium, color = color)
+    if (converted != null) {
+        Text(text = format(amount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable

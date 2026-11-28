@@ -22,7 +22,7 @@ import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.BalanceCorrection
-import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
+import com.fborowy.finanse30.domain.money.Conversion
 import com.fborowy.finanse30.domain.money.ConvertedTotals
 import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.TransactionTotals
@@ -114,7 +114,8 @@ data class TransactionsUiState(
     val totals: TransactionTotals = TransactionTotals(emptyList(), emptyList()),
     /** The totals in [preferredCurrencyCode], or null when the list shows one currency, which is then shown as it is. */
     val convertedTotals: ConvertedTotals? = null,
-    val preferredCurrencyCode: String = DEFAULT_CURRENCY_CODE,
+    /** How rows show amounts in the preferred currency, or null when the list shows one currency as it is. */
+    val conversion: Conversion? = null,
     val selection: Selection = Selection(),
     val groups: List<TransactionGroup> = emptyList(),
     /** What was paid back of each expense, and what each income paid back. */
@@ -261,7 +262,7 @@ class TransactionsViewModel @Inject constructor(
             } else {
                 null
             },
-            preferredCurrencyCode = lookups.preferredCurrencyCode,
+            conversion = if (currencyCode == null) Conversion(lookups.rates, lookups.preferredCurrencyCode) else null,
             refunds = refunds,
             selection = selection,
             groups = lookups.groups,

@@ -69,5 +69,15 @@ class RatesTest {
         assertNull(rates.convertAtLatest(CurrencyAmount("GBP", 2340), "PLN"))
     }
 
+    @Test
+    fun `a conversion gives an amount only when it changes its currency`() {
+        val inZloty = Conversion(rates, "PLN")
+
+        assertEquals(CurrencyAmount("PLN", 9945), inZloty.convert(CurrencyAmount("EUR", 2340), monday))
+        // Already in złoty, or without a rate, it's shown as it is.
+        assertNull(inZloty.convert(CurrencyAmount("PLN", 2340), monday))
+        assertNull(inZloty.convert(CurrencyAmount("GBP", 2340), monday))
+    }
+
     private fun rate(code: String, date: LocalDate, plnPerUnit: String) = ExchangeRate(code, date, BigDecimal(plnPerUnit))
 }
