@@ -43,6 +43,7 @@ class KeepRatesUpToDateUseCaseTest {
         override suspend fun removeCurrency(code: String) = Unit
         override fun observeFirstUseDates(): Flow<Map<String, LocalDate>> = emptyFlow()
         override fun observePreferredCurrencyCode(): Flow<String> = emptyFlow()
+        override suspend fun setPreferredCurrencyCode(code: String) = Unit
     }
 
     private val today = LocalDate.of(2026, 11, 28)

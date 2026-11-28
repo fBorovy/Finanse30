@@ -98,6 +98,9 @@ interface CurrencyRepository {
 
     /** The currency amounts are converted into; złoty unless the user chose another. */
     fun observePreferredCurrencyCode(): Flow<String>
+
+    /** [code] must be on the user's list. */
+    suspend fun setPreferredCurrencyCode(code: String)
 }
 
 /** NBP's (Polish central bank) exchange rates kept on the device, and fetching more of them. */

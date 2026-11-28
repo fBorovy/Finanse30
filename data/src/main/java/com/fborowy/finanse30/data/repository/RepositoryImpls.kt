@@ -240,6 +240,10 @@ internal class CurrencyRepositoryImpl @Inject constructor(
         dao.observeFirstUses().map { rows -> rows.associate { it.currencyCode to LocalDate.ofEpochDay(it.firstEpochDay) } }
 
     override fun observePreferredCurrencyCode(): Flow<String> = dao.observePreferredCurrencyCode()
+
+    override suspend fun setPreferredCurrencyCode(code: String) {
+        dao.setPreferredCurrencyCode(code)
+    }
 }
 
 internal class AccountNumberRepositoryImpl @Inject constructor(

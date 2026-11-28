@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.ui.currencies
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -20,7 +22,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +37,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -64,6 +69,8 @@ data class CurrencyOption(val code: String, val name: String)
 data class CurrenciesUiState(
     val currencies: List<CurrencyOption> = emptyList(),
     val available: List<CurrencyOption> = emptyList(),
+    /** The one other currencies are converted into. */
+    val preferredCode: String = DEFAULT_CURRENCY_CODE,
     /** A currency that couldn't be removed because entries use it. */
     val inUseCode: String? = null,
 )
@@ -87,7 +94,8 @@ class CurrenciesViewModel @Inject constructor(
         repository.observeCurrencyCodes(),
         snapshotFlow { searchQuery },
         inUseCode,
-    ) { codes, query, inUseCode ->
+        repository.observePreferredCurrencyCode(),
+    ) { codes, query, inUseCode, preferred ->
         val search = query.trim()
         CurrenciesUiState(
             currencies = codes.mapNotNull { code -> allOptions.firstOrNull { it.code == code } },
@@ -97,6 +105,7 @@ class CurrenciesViewModel @Inject constructor(
                         option.name.contains(search, ignoreCase = true))
             },
             inUseCode = inUseCode,
+            preferredCode = preferred,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CurrenciesUiState())
 
@@ -118,6 +127,11 @@ class CurrenciesViewModel @Inject constructor(
     fun add(code: String) {
         searchQuery = ""
         viewModelScope.launch { repository.addCurrency(code) }
+    }
+
+    /** Only currencies on the list are shown, so [code] is on it. */
+    fun makePreferred(code: String) {
+        viewModelScope.launch { repository.setPreferredCurrencyCode(code) }
     }
 }
 
@@ -165,11 +179,30 @@ fun CurrenciesScreen(
             bottom = padding.calculateBottomPadding() + 88.dp,
         )
         LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
+            item {
+                Text(
+                    stringResource(R.string.currencies_preferred_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
             items(state.currencies, key = { it.code }) { currency ->
+                val isPreferred = currency.code == state.preferredCode
                 ListItem(
                     headlineContent = { Text(currency.code) },
-                    supportingContent = { Text(currency.name) },
-                    trailingContent = if (currency.code == DEFAULT_CURRENCY_CODE) {
+                    supportingContent = {
+                        Text(if (isPreferred) "${currency.name} · ${stringResource(R.string.currencies_preferred)}" else currency.name)
+                    },
+                    // The whole row picks the currency, so the radio button only shows which one it is.
+                    leadingContent = { RadioButton(selected = isPreferred, onClick = null) },
+                    modifier = Modifier.selectable(
+                        selected = isPreferred,
+                        role = Role.RadioButton,
+                        onClick = { viewModel.makePreferred(currency.code) },
+                    ),
+                    // Neither złoty nor the preferred currency can be removed.
+                    trailingContent = if (currency.code == DEFAULT_CURRENCY_CODE || isPreferred) {
                         null
                     } else {
                         {

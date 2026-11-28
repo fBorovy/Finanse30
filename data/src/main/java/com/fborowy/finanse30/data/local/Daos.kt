@@ -96,6 +96,10 @@ internal interface CurrencyDao {
 
     @Query("SELECT preferredCurrencyCode FROM settings WHERE id = $SETTINGS_ID")
     fun observePreferredCurrencyCode(): Flow<String>
+
+    /** [code] must be on the list. */
+    @Query("UPDATE settings SET preferredCurrencyCode = :code WHERE id = $SETTINGS_ID")
+    suspend fun setPreferredCurrencyCode(code: String)
 }
 
 internal data class CurrencyFirstUse(val currencyCode: String, val firstEpochDay: Long)

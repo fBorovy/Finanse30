@@ -160,6 +160,8 @@
     <string name="currencies_search">Szukaj waluty</string>
     <string name="currencies_remove">Usuń %1$s</string>
     <string name="currencies_in_use">Nie można usunąć %1$s, bo są zapisane wpisy w tej walucie.</string>
+    <string name="currencies_preferred">Waluta główna</string>
+    <string name="currencies_preferred_hint">Wybierz walutę główną. Kwoty w innych walutach będą na nią przeliczane po kursie NBP.</string>
     <string name="groups_title">Grupy</string>
     <string name="groups_new">Nowa grupa</string>
     <string name="owners_title">Właściciel kont</string>

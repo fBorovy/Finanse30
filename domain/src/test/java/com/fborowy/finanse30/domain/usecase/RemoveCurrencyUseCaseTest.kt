@@ -11,7 +11,11 @@ import org.junit.Test
 
 class RemoveCurrencyUseCaseTest {
 
-    private class FakeCurrencies(vararg codes: String, private val used: Set<String> = emptySet()) : CurrencyRepository {
+    private class FakeCurrencies(
+        vararg codes: String,
+        private val used: Set<String> = emptySet(),
+        private var preferred: String = "PLN",
+    ) : CurrencyRepository {
         val codes = codes.toMutableList()
         override fun observeCurrencyCodes(): Flow<List<String>> = flow { emit(codes.toList()) }
         override suspend fun addCurrency(code: String): Boolean = codes.add(code)
@@ -20,7 +24,10 @@ class RemoveCurrencyUseCaseTest {
             codes.remove(code)
         }
         override fun observeFirstUseDates(): Flow<Map<String, LocalDate>> = flowOf(emptyMap())
-        override fun observePreferredCurrencyCode(): Flow<String> = flowOf("PLN")
+        override fun observePreferredCurrencyCode(): Flow<String> = flow { emit(preferred) }
+        override suspend fun setPreferredCurrencyCode(code: String) {
+            preferred = code
+        }
     }
 
     @Test
@@ -42,5 +49,12 @@ class RemoveCurrencyUseCaseTest {
         val repository = FakeCurrencies("PLN")
         assertEquals(RemoveCurrencyResult.DEFAULT_CURRENCY, RemoveCurrencyUseCase(repository)("PLN"))
         assertEquals(listOf("PLN"), repository.codes)
+    }
+
+    @Test
+    fun `the preferred currency stays even when unused`() = runBlocking {
+        val repository = FakeCurrencies("PLN", "EUR", preferred = "EUR")
+        assertEquals(RemoveCurrencyResult.PREFERRED_CURRENCY, RemoveCurrencyUseCase(repository)("EUR"))
+        assertEquals(listOf("PLN", "EUR"), repository.codes)
     }
 }
