@@ -7,9 +7,12 @@ import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.model.ExchangeRate
+import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.AccountBalances
 import com.fborowy.finanse30.domain.money.movementsOf
+import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -250,6 +253,80 @@ class ChartsTest {
         )
     }
 
+    // Converted: the euro is 4,00 zł up to 2 November's table and 5,00 zł from it.
+
+    private val rates = Rates(
+        listOf(
+            ExchangeRate("EUR", day(10, 31), BigDecimal("4.00")),
+            ExchangeRate("EUR", day(11, 2), BigDecimal("5.00")),
+        ),
+    )
+
+    @Test
+    fun `with rates, totals per step count every currency at its day's rate, and leave out those without one`() {
+        val steps = stepsOf(range(day(11, 1), day(11, 3)), ChartStep.DAY)
+        val result = incomeAndExpenses(
+            listOf(
+                transaction(1, TransactionType.EXPENSE, 1000, day(11, 1)),
+                transaction(2, TransactionType.EXPENSE, 100, day(11, 1), currency = "EUR"),
+                transaction(3, TransactionType.EXPENSE, 100, day(11, 3), currency = "EUR"),
+                transaction(4, TransactionType.EXPENSE, 100, day(11, 3), currency = "GBP"),
+            ),
+            Refunds.NONE,
+            "PLN",
+            steps,
+            rates,
+        )
+
+        assertEquals(
+            listOf(StepTotals(steps[0], 0, 1400), StepTotals(steps[1], 0, 0), StepTotals(steps[2], 0, 500)),
+            result,
+        )
+    }
+
+    @Test
+    fun `with rates, categories add up every currency`() {
+        val result = totalsByCategory(
+            listOf(
+                transaction(1, TransactionType.EXPENSE, 300, day(11, 3), category = 1),
+                transaction(2, TransactionType.EXPENSE, 100, day(11, 3), currency = "EUR", category = 2),
+                transaction(3, TransactionType.EXPENSE, 100, day(11, 3), currency = "EUR", category = 1),
+            ),
+            TransactionType.EXPENSE,
+            Refunds.NONE,
+            "PLN",
+            range(day(11, 1), day(11, 30)),
+            rates,
+        )
+
+        assertEquals(listOf(CategoryTotal(1, "Kategoria 1", 800), CategoryTotal(2, "Kategoria 2", 500)), result)
+    }
+
+    @Test
+    fun `with rates, a balance in another currency counts at the rate of each step's end`() {
+        val steps = stepsOf(range(day(11, 1), day(11, 2)), ChartStep.DAY)
+        val balances = AccountBalances(
+            listOf(entry(bank.id, 10000, day(10, 31)), entry(bank.id, 100, day(10, 31), currency = "EUR")),
+            emptyList(),
+        )
+
+        // 1 EUR is 4 zł at the end of 1 November and 5 zł at the end of the 2nd.
+        assertEquals(BalanceSeries(listOf(10400, 10500)), balanceSeries(balances, listOf(bank.id), "PLN", steps, rates))
+        assertEquals(BalanceSeries(listOf(10000, 10000)), balanceSeries(balances, listOf(bank.id), "PLN", steps))
+    }
+
+    @Test
+    fun `with rates, euro put in shows as a gain when the euro rises`() {
+        val steps = stepsOf(range(day(11, 1), day(11, 2)), ChartStep.DAY)
+        val transfers = listOf(transfer(1, bank, xtb, 40000, day(11, 1), received = 10000, receivedCurrency = "EUR"))
+        val balances = AccountBalances(listOf(entry(xtb.id, 10000, day(11, 1), currency = "EUR")), movementsOf(emptyList(), transfers))
+
+        val result = investmentSeries(listOf(bank, xtb), transfers, balances, "PLN", steps, rates = rates)
+
+        // 100 EUR went in as 400 zł and is worth 500 zł once the euro is 5 zł.
+        assertEquals(InvestmentSeries(listOf(40000, 50000), listOf(40000, 40000), accountsWithoutValue = 0), result)
+    }
+
     private fun transaction(
         id: Long,
         type: TransactionType,
@@ -273,10 +350,18 @@ class ChartsTest {
         groupName = null,
     )
 
-    private fun entry(accountId: Long, amount: Long, date: LocalDate) =
-        BalanceEntry(id = accountId * 100 + date.dayOfMonth, accountId = accountId, date = date, amountMinor = amount, currencyCode = "PLN")
+    private fun entry(accountId: Long, amount: Long, date: LocalDate, currency: String = "PLN") =
+        BalanceEntry(id = accountId * 100 + date.dayOfMonth, accountId = accountId, date = date, amountMinor = amount, currencyCode = currency)
 
-    private fun transfer(id: Long, from: Account, to: Account, amount: Long, date: LocalDate) = Transfer(
+    private fun transfer(
+        id: Long,
+        from: Account,
+        to: Account,
+        amount: Long,
+        date: LocalDate,
+        received: Long = amount,
+        receivedCurrency: String = "PLN",
+    ) = Transfer(
         id = id,
         title = null,
         date = date,
@@ -286,7 +371,7 @@ class ChartsTest {
         sentCurrencyCode = "PLN",
         toAccountId = to.id,
         toAccountName = to.name,
-        receivedAmountMinor = amount,
-        receivedCurrencyCode = "PLN",
+        receivedAmountMinor = received,
+        receivedCurrencyCode = receivedCurrency,
     )
 }

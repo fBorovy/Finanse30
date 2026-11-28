@@ -21,12 +21,14 @@ import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
+import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.AccountBalances
 import com.fborowy.finanse30.domain.money.movementsOf
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
@@ -49,7 +51,8 @@ enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
 
 /** What the user picked above the charts. [accountId] null means every Konto. */
 data class ChartSettings(
-    val currencyCode: String = DEFAULT_CURRENCY_CODE,
+    /** The one currency shown as it is, or null for every currency converted into the preferred one. */
+    val currencyCode: String? = null,
     val period: ChartPeriod = ChartPeriod.TWELVE_MONTHS,
     val step: ChartStep = ChartStep.MONTH,
     val accountId: Long? = null,
@@ -63,6 +66,9 @@ data class ChartsUiState(
     val isLoading: Boolean = true,
     val settings: ChartSettings = ChartSettings(),
     val currencyCodes: List<String> = listOf(DEFAULT_CURRENCY_CODE),
+    /** The currency the charts are in: the chosen one, or the preferred one. */
+    val chartCurrencyCode: String = DEFAULT_CURRENCY_CODE,
+    val preferredCurrencyCode: String = DEFAULT_CURRENCY_CODE,
     val accounts: List<Account> = emptyList(),
     /** The categories the filter offers. */
     val expenseCategoryOptions: List<Category> = emptyList(),
@@ -86,6 +92,7 @@ class ChartsViewModel @Inject constructor(
     balanceRepository: BalanceRepository,
     refundRepository: RefundRepository,
     categoryRepository: CategoryRepository,
+    exchangeRateRepository: ExchangeRateRepository,
 ) : ViewModel() {
 
     private val settings = MutableStateFlow(ChartSettings())
@@ -110,21 +117,33 @@ class ChartsViewModel @Inject constructor(
         categoryRepository.observeCategories(TransactionType.INCOME),
     ) { expenses, incomes -> expenses to incomes }
 
+    /** The rates and the preferred currency, with the currencies on the list. */
+    private val currencies = combine(
+        exchangeRateRepository.observeRates(),
+        currencyRepository.observePreferredCurrencyCode(),
+        currencyRepository.observeCurrencyCodes(),
+    ) { rates, preferred, codes -> Currencies(Rates(rates), preferred, codes) }
+
+    private data class Currencies(val rates: Rates, val preferred: String, val codes: List<String>)
+
     val uiState: StateFlow<ChartsUiState> = combine(
         accountRepository.observeAccounts(),
-        currencyRepository.observeCurrencyCodes(),
+        currencies,
         data,
         settings,
         categories,
-    ) { accounts, currencyCodes, data, chosen, (expenseCategories, incomeCategories) ->
+    ) { accounts, (allRates, preferred, currencyCodes), data, chosen, (expenseCategories, incomeCategories) ->
         // A Konto, currency or category removed elsewhere stops being picked.
         val existingCategoryIds = (expenseCategories + incomeCategories).map { it.id }.toSet()
         val current = chosen.copy(
-            currencyCode = chosen.currencyCode.takeIf { it in currencyCodes } ?: DEFAULT_CURRENCY_CODE,
+            currencyCode = chosen.currencyCode?.takeIf { it in currencyCodes },
             accountId = chosen.accountId?.takeIf { id -> accounts.any { it.id == id } },
             categoryIds = chosen.categoryIds intersect existingCategoryIds,
         )
         val today = LocalDate.now()
+        // Every currency converted into the preferred one, unless one currency is chosen.
+        val code = current.currencyCode ?: preferred
+        val rates = allRates.takeIf { current.currencyCode == null }
         val steps = stepsOf(rangeOf(current, data.firstDate, today), current.step)
         val transactions = data.transactions.fromAccount(current.accountId).inCategories(current.categoryIds)
         val chosenAccount = accounts.firstOrNull { it.id == current.accountId }
@@ -133,21 +152,24 @@ class ChartsViewModel @Inject constructor(
             isLoading = false,
             settings = current,
             currencyCodes = currencyCodes,
+            chartCurrencyCode = code,
+            preferredCurrencyCode = preferred,
             accounts = accounts,
             expenseCategoryOptions = expenseCategories,
             incomeCategoryOptions = incomeCategories,
             steps = steps,
-            incomeAndExpenses = incomeAndExpenses(transactions, data.refunds, current.currencyCode, steps),
-            expenseCategories = totalsByCategory(transactions, TransactionType.EXPENSE, data.refunds, current.currencyCode, period),
-            incomeCategories = totalsByCategory(transactions, TransactionType.INCOME, data.refunds, current.currencyCode, period),
+            incomeAndExpenses = incomeAndExpenses(transactions, data.refunds, code, steps, rates),
+            expenseCategories = totalsByCategory(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates),
+            incomeCategories = totalsByCategory(transactions, TransactionType.INCOME, data.refunds, code, period, rates),
             balance = balanceSeries(
                 data.balances,
                 chosenAccount?.let { listOf(it.id) } ?: accounts.map { it.id },
-                current.currencyCode,
+                code,
                 steps,
+                rates,
             ),
             investments = if (chosenAccount?.isInvestment ?: accounts.any { it.isInvestment }) {
-                investmentSeries(accounts, data.transfers, data.balances, current.currencyCode, steps, chosenAccount?.id)
+                investmentSeries(accounts, data.transfers, data.balances, code, steps, chosenAccount?.id, rates)
             } else {
                 null
             },
@@ -156,7 +178,8 @@ class ChartsViewModel @Inject constructor(
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ChartsUiState())
 
-    fun chooseCurrency(code: String) = settings.update { it.copy(currencyCode = code) }
+    /** Null shows every currency converted into the preferred one. */
+    fun chooseCurrency(code: String?) = settings.update { it.copy(currencyCode = code) }
 
     fun choosePeriod(period: ChartPeriod) = settings.update { it.copy(period = period) }
 

@@ -365,6 +365,7 @@
     <string name="profile_delete_message">Zaimportowane wpisy zostaną. Przy następnym imporcie z tego banku trzeba będzie znowu dopasować kolumny.</string>
 
     <string name="charts_title">Wykresy</string>
+    <string name="charts_all_currencies">Wszystko w %1$s</string>
     <string name="charts_period_six_months">6 mies.</string>
     <string name="charts_period_twelve_months">12 mies.</string>
     <string name="charts_period_all">Wszystko</string>

@@ -113,7 +113,7 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.charts_title)) }) }) { padding ->
         if (state.isLoading) return@Scaffold
         val labels = stepLabels(state.steps, state.settings.step)
-        val currency = currencyLabel(state.settings.currencyCode)
+        val currency = currencyLabel(state.chartCurrencyCode)
         val listState = rememberLazyListState()
         ProvideVicoTheme(rememberM3VicoTheme()) {
             HideOnScrollLayout(
@@ -149,7 +149,7 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                     }
                     state.investments?.let { investments ->
                         item {
-                            ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.settings.currencyCode)) {
+                            ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.chartCurrencyCode)) {
                                 InvestmentsChart(state, labels, currency)
                             }
                         }
@@ -168,7 +168,13 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier:
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         ) {
             if (state.currencyCodes.size > 1) {
-                CurrencyFilterChip(state.currencyCodes, state.settings.currencyCode, onChoose = { code -> code?.let(viewModel::chooseCurrency) })
+                // Every currency converted comes first, as it is what the charts start with.
+                CurrencyFilterChip(
+                    codes = state.currencyCodes,
+                    selected = state.settings.currencyCode,
+                    onChoose = viewModel::chooseCurrency,
+                    allLabel = stringResource(R.string.charts_all_currencies, state.preferredCurrencyCode),
+                )
             }
             AccountFilterChip(state.accounts, state.settings.accountId, viewModel::chooseAccount)
             CategoryFilterChip(
@@ -267,7 +273,7 @@ private fun incomeAndExpensesSummary(state: ChartsUiState): String? {
     val income = state.incomeAndExpenses.sumOf { it.incomeMinor }
     val expenses = state.incomeAndExpenses.sumOf { it.expenseMinor }
     if (income == 0L && expenses == 0L) return null
-    val code = state.settings.currencyCode
+    val code = state.chartCurrencyCode
     return differenceText(income, code) + stringResource(R.string.amounts_separator) + differenceText(-expenses, code)
 }
 
