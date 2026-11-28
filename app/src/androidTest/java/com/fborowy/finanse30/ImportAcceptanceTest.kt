@@ -7,6 +7,8 @@ import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -30,6 +32,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fborowy.finanse30.domain.model.formatAccountNumber
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.random.Random
 import org.junit.After
@@ -294,6 +297,167 @@ class ImportAcceptanceTest {
         deleteProfile(bank)
     }
 
+    @Test
+    fun aRevolutExchangeIsImportedAsOneExchangeOnceItsCurrencyIsAddedAndSpentCurrencyBecomesAnExpense() {
+        // Named like the bank, so the statement, which has no account number, is imported into it.
+        val account = "Revolut ${Random.nextInt(1000, 10000)}"
+        val trip = "Jeny na wycieczkę ${Random.nextInt(1000, 10000)}"
+        addAccount(account)
+        answerFilePickerWith(revolutExchangeFile())
+
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "Revolut")))
+        waitUntilExists(hasText(account))
+
+        // Neither EUR nor JPY is on the list yet, so the exchanges stay apart and their foreign sides are skipped.
+        waitUntilExists(hasText(string(R.string.import_skipped_currency, "EUR")))
+        waitUntilExists(hasText(string(R.string.import_exchange_currency, "EUR")))
+        // The payment in JPY is last, below the screen, and skipped like the yen it was paid with.
+        scrollPreviewTo(hasText("Ramen Ichiran"))
+        waitUntilExists(hasText(string(R.string.import_skipped_currency, "JPY")))
+        val receivedEuro = hasText(string(R.string.amount_received, "23,40", "EUR"))
+        composeRule.onAllNodes(receivedEuro).fetchSemanticsNodes().let { check(it.isEmpty()) { "EUR side shown as received too early" } }
+
+        // Adding EUR joins its exchange into one row suggested as one.
+        scrollPreviewTo(hasText(string(R.string.import_add_currency, "EUR")))
+        composeRule.onAllNodesWithText(string(R.string.import_add_currency, "EUR")).onFirst().performClick()
+        scrollPreviewTo(receivedEuro)
+        composeRule.onAllNodes(hasText(string(R.string.import_skipped_currency, "EUR"))).fetchSemanticsNodes()
+            .let { check(it.isEmpty()) { "EUR row still skipped after adding EUR" } }
+        composeRule.onNodeWithText(string(R.string.import_exchange)).assertExists()
+        // JPY isn't added, so the złoty spent on it is an expense to fill in.
+        scrollPreviewTo(hasText(string(R.string.import_exchange_currency, "JPY")))
+        composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performScrollTo().performClick()
+        chooseFromMenu(FUN)
+        composeRule.onNode(hasSetTextAction() and hasText("Wymieniono na JPY")).performScrollTo().performTextReplacement(trip)
+        Espresso.closeSoftKeyboard()
+
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+
+        val exchangeRoute = string(R.string.exchange_route, account, "PLN", "EUR")
+        // Untitled, so the route is its headline and the label leads the line under it.
+        waitUntilExists(hasText(exchangeRoute) and hasText("${string(R.string.exchange_label)} ·", substring = true))
+        waitUntilExists(hasText(trip) and hasText("$FUN · $account ·", substring = true))
+
+        // Both sides of the exchange and the złoty spent on JPY count as imported; the JPY rows don't.
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_already_imported, 3)))
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        deleteTransaction(trip)
+        composeRule.onNodeWithText(exchangeRoute).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(exchangeRoute)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun anExchangeTypedByHandIsTheOneImportedLaterAndOneCurrencyIsntAnExchange() {
+        // Not named like the bank, so the Revolut statement isn't imported into it by itself.
+        val account = "Walutowe ${Random.nextInt(1000, 10000)}"
+        addAccount(account)
+        addCurrencyIfMissing("EUR")
+
+        composeRule.onNodeWithContentDescription(string(R.string.add_transaction_title)).performClick()
+        // The form is ready once it has preselected the cash account.
+        waitUntilExists(hasText(CASH))
+        composeRule.onNode(hasText(string(R.string.type_transfer)) and hasClickAction()).performClick()
+        composeRule.onNodeWithText(string(R.string.field_amount)).performScrollTo().performTextInput("100")
+        composeRule.onNodeWithText(string(R.string.field_from)).performScrollTo().performClick()
+        chooseFromMenu(account)
+        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        chooseFromMenu(account)
+        // The same account in one currency moves nothing.
+        composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
+        waitUntilExists(hasText(string(R.string.error_same_account)))
+
+        composeRule.onNodeWithText(string(R.string.field_received_currency)).performScrollTo().performClick()
+        chooseFromMenu("EUR")
+        composeRule.onNodeWithText(string(R.string.field_received_amount)).performScrollTo().performTextInput("23,40")
+        composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
+
+        val exchangeRoute = string(R.string.exchange_route, account, "PLN", "EUR")
+        val exchangeRow = hasText(exchangeRoute) and hasText(string(R.string.amount_received, "23,40", "EUR"))
+        waitUntilExists(exchangeRow)
+
+        answerFilePickerWith(revolutEuroExchangeFile())
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "Revolut")))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(account)
+        waitUntilExists(hasText(string(R.string.import_existing, exchangeRoute, ""), substring = true))
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+
+        // Still one exchange, which now has both rows' keys.
+        waitUntilExists(exchangeRow)
+        check(composeRule.onAllNodes(hasText(exchangeRoute)).fetchSemanticsNodes().size == 1) { "The exchange was added again" }
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "Revolut")))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(account)
+        waitUntilExists(hasText(string(R.string.import_already_imported, 2)))
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        composeRule.onNode(exchangeRow).performClick()
+        waitUntilExists(hasText(string(R.string.edit_transfer_title)))
+        composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(exchangeRoute)).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** Adds [code] on the Waluty screen unless it is on the list already, as tests share the database. */
+    private fun addCurrencyIfMissing(code: String) {
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        composeRule.onNodeWithText(string(R.string.currencies_title)).performClick()
+        waitUntilExists(hasText("PLN"))
+        if (composeRule.onAllNodes(hasContentDescription(string(R.string.currencies_remove, code))).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithContentDescription(string(R.string.currencies_add)).performClick()
+            composeRule.onNodeWithText(string(R.string.currencies_search)).performTextInput(code)
+            val choice = hasText(code) and hasClickAction() and hasSetTextAction().not()
+            waitUntilExists(choice)
+            composeRule.onNode(choice).performClick()
+            waitUntilExists(hasContentDescription(string(R.string.currencies_remove, code)))
+        }
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitUntilExists(hasText(string(R.string.transactions_title)))
+    }
+
+    /**
+     * Today's Revolut export with only 100 PLN exchanged into 23,40 EUR. It has no balance column, as
+     * balance entries outlive the entries deleted after a test and crowd the list for other tests.
+     */
+    private fun revolutEuroExchangeFile(): File {
+        val time = LocalDateTime.now().withNano(0).minusMinutes(1).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        val text = """
+            Rodzaj,Produkt,Data rozpoczęcia,Data zrealizowania,Opis,Kwota,Opłata,Waluta,State
+            Wymiana,Bieżące,$time,$time,Wymieniono na EUR,-100.00,0.00,PLN,ZAKOŃCZONO
+            Wymiana,Bieżące,$time,$time,Wymieniono z PLN,23.40,0.00,EUR,ZAKOŃCZONO
+        """.trimIndent()
+        return File(composeRule.activity.cacheDir, "revolut-euro.csv").apply { writeText(text) }
+    }
+
+    /**
+     * Today's Revolut export with PLN exchanged into EUR, PLN exchanged into JPY, and a payment in
+     * JPY. The times come from the test's start, so a run never meets rows imported in another, and
+     * like [revolutEuroExchangeFile] it has no balance column.
+     */
+    private fun revolutExchangeFile(): File {
+        val now = LocalDateTime.now().withNano(0)
+        val format = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+        val euro = now.minusMinutes(3).format(format)
+        val yen = now.minusMinutes(2).format(format)
+        val ramen = now.minusMinutes(1).format(format)
+        val text = """
+            Rodzaj,Produkt,Data rozpoczęcia,Data zrealizowania,Opis,Kwota,Opłata,Waluta,State
+            Wymiana,Bieżące,$euro,$euro,Wymieniono na EUR,-100.00,0.00,PLN,ZAKOŃCZONO
+            Wymiana,Bieżące,$euro,$euro,Wymieniono z PLN,23.40,0.00,EUR,ZAKOŃCZONO
+            Wymiana,Bieżące,$yen,$yen,Wymieniono na JPY,-50.00,0.00,PLN,ZAKOŃCZONO
+            Wymiana,Bieżące,$yen,$yen,Wymieniono z PLN,1950.00,0.00,JPY,ZAKOŃCZONO
+            Płatność kartą,Bieżące,$ramen,$ramen,Ramen Ichiran,-1200.00,0.00,JPY,ZAKOŃCZONO
+        """.trimIndent()
+        return File(composeRule.activity.cacheDir, "revolut.csv").apply { writeText(text) }
+    }
+
     private fun deleteProfile(bankName: String) {
         composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
         chooseFromMenu(string(R.string.profiles_title))
@@ -413,6 +577,13 @@ class ImportAcceptanceTest {
         waitUntilExists(hasText(string(R.string.transactions_title)))
     }
 
+    /** Scrolls the import preview until a node matching [matcher] is drawn, as rows below the screen aren't. */
+    private fun scrollPreviewTo(matcher: SemanticsMatcher) {
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(matcher) }.isSuccess
+        }
+    }
+
     private fun waitUntilExists(matcher: SemanticsMatcher) = waitUntilCount(matcher, atLeast = 1)
 
     private fun waitUntilCount(matcher: SemanticsMatcher, atLeast: Int) {
@@ -427,5 +598,7 @@ class ImportAcceptanceTest {
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
         const val GROCERY = "Zakupy spożywcze"
+        const val FUN = "Rozrywka"
+        const val CASH = "Gotówka"
     }
 }
