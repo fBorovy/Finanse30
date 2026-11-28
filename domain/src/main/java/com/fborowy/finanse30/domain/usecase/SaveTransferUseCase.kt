@@ -23,7 +23,8 @@ class SaveTransferUseCase @Inject constructor(
     /**
      * Updates the transfer with [id], or creates a new one if [id] is null.
      *
-     * A blank [title] is stored as no title. When [receivedCurrencyCode] is null or the same as
+     * [from] and [to] may be the same account only when the currencies differ, which is a currency
+     * exchange. A blank [title] is stored as no title. When [receivedCurrencyCode] is null or the same as
      * [currencyCode], the amount received is the amount sent and [receivedAmountText] is ignored.
      */
     suspend operator fun invoke(
@@ -41,9 +42,9 @@ class SaveTransferUseCase @Inject constructor(
         if (currencyCode == null) return SaveTransferResult.MISSING_CURRENCY
         if (from == null) return SaveTransferResult.MISSING_FROM_ACCOUNT
         if (to == null) return SaveTransferResult.MISSING_TO_ACCOUNT
-        if (from.id == to.id) return SaveTransferResult.SAME_ACCOUNT
-
         val receivedCurrency = receivedCurrencyCode ?: currencyCode
+        // Within one account, only a currency exchange moves money.
+        if (from.id == to.id && receivedCurrency == currencyCode) return SaveTransferResult.SAME_ACCOUNT
         val receivedAmountMinor = if (receivedCurrency == currencyCode) {
             sentAmountMinor
         } else {

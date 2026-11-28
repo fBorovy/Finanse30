@@ -179,7 +179,7 @@
     <string name="error_paid_back_expense_changed">Ten wydatek ma zwroty, więc nie można zmienić jego waluty ani zrobić z niego przychodu.</string>
     <string name="error_missing_from_account">Wybierz, skąd idą pieniądze</string>
     <string name="error_missing_to_account">Wybierz, dokąd idą pieniądze</string>
-    <string name="error_same_account">Wybierz dwa różne konta</string>
+    <string name="error_same_account">Nie można zrobić przelewu na to samo konto w tej samej walucie</string>
     <string name="error_invalid_received_amount">Podaj otrzymaną kwotę, np. 925,40</string>
     <string name="error_name_blank">Podaj nazwę</string>
     <string name="import_title">Importuj wyciąg</string>

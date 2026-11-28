@@ -68,6 +68,23 @@ class SaveTransferUseCaseTest {
     }
 
     @Test
+    fun `a transfer to the same account in another currency is a currency exchange`() = runBlocking {
+        val result = save(null, "", "100", "PLN", "EUR", "23,40", bank, bank, date)
+
+        assertEquals(SaveTransferResult.SAVED, result)
+        assertEquals(
+            listOf(TransferInput(null, date, 1, 10000, "PLN", 1, 2340, "EUR")),
+            repository.added,
+        )
+    }
+
+    @Test
+    fun `a transfer to the same account in the same currency is refused`() = runBlocking {
+        assertEquals(SaveTransferResult.SAME_ACCOUNT, save(null, "", "10", "PLN", "PLN", "", bank, bank, date))
+        assertTrue(repository.added.isEmpty())
+    }
+
+    @Test
     fun `an incomplete transfer is reported and not stored`() = runBlocking {
         assertEquals(SaveTransferResult.INVALID_AMOUNT, save(null, "", "0", "PLN", null, "", bank, broker, date))
         assertEquals(SaveTransferResult.MISSING_CURRENCY, save(null, "", "10", null, null, "", bank, broker, date))
