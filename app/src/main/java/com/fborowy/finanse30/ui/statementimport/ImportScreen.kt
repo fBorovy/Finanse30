@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
@@ -33,8 +35,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,6 +69,7 @@ import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.transferRoute
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 @Composable
 fun ImportScreen(
@@ -134,11 +139,28 @@ fun ImportScreen(
         )
     }
 
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val problemRows = state.rows.indices.filter { state.rows[it].problem != null }
+    // The row "Pokaż" showed last, so each tap goes on to the next; it starts over when the problems change.
+    var lastShown by remember(problemRows) { mutableIntStateOf(-1) }
+
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.import_title), onBack) },
         bottomBar = {
             if (state.stage == ImportStage.PREVIEW && state.hasAnythingToSave) {
-                SaveBar(state, onSave = viewModel::save)
+                SaveBar(
+                    state = state,
+                    onSave = viewModel::save,
+                    onShowProblem = {
+                        val next = problemRows.firstOrNull { it > lastShown } ?: problemRows.firstOrNull()
+                        if (next != null) {
+                            lastShown = next
+                            // The list starts with the statement's details, so row i is item i + 1.
+                            scope.launch { listState.animateScrollToItem(next + 1) }
+                        }
+                    },
+                )
             }
         },
     ) { padding ->
@@ -157,7 +179,7 @@ fun ImportScreen(
                         onConfirm = viewModel::confirmMatching,
                     )
                 }
-                ImportStage.CHOOSING_ACCOUNT, ImportStage.PREVIEW -> Preview(state, viewModel)
+                ImportStage.CHOOSING_ACCOUNT, ImportStage.PREVIEW -> Preview(state, viewModel, listState)
             }
         }
     }
@@ -196,8 +218,9 @@ private fun Message(text: Int, onChooseOther: () -> Unit) {
 }
 
 @Composable
-private fun Preview(state: ImportUiState, viewModel: ImportViewModel) {
+private fun Preview(state: ImportUiState, viewModel: ImportViewModel, listState: LazyListState) {
     LazyColumn(
+        state = listState,
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
@@ -505,14 +528,18 @@ private fun ExistingMatch.label(): String = when (this) {
 }
 
 @Composable
-private fun SaveBar(state: ImportUiState, onSave: () -> Unit) {
+private fun SaveBar(state: ImportUiState, onSave: () -> Unit, onShowProblem: () -> Unit) {
     Surface(tonalElevation = 3.dp) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.problemCount > 0) {
-                Text(
-                    pluralStringResource(R.plurals.import_problems, state.problemCount, state.problemCount),
-                    color = MaterialTheme.colorScheme.error,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        pluralStringResource(R.plurals.import_problems, state.problemCount, state.problemCount),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onShowProblem) { Text(stringResource(R.string.import_show_problem)) }
+                }
             }
             Button(onClick = onSave, enabled = !state.isSaving, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.import_save))
