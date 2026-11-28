@@ -97,7 +97,8 @@ data class ImportPreview(
  * Both sides of a currency exchange (rows suggested as [RowSuggestion.EXCHANGE] with the same
  * [StatementRow.exchangeKey], one going out and one coming in another currency) become one row: the
  * one going out, with the other as [PreviewRow.exchangeReceived], suggested as an exchange. A side
- * without its pair is skipped.
+ * without its pair, such as an exchange into a currency whose statement isn't imported, is skipped
+ * unless a rule gives it another account or a category for its direction.
  *
  * A row in a currency not in [currencyCodes] is skipped, as it can't be saved. An exchange with such
  * a currency stays two rows, and its side in a currency on the list is suggested as an expense or
@@ -153,12 +154,15 @@ fun buildImportPreview(
         val isOwner = ownerNames.any { containsName(row.payee, it) }
         // The statement's own account can be on a row too, such as a payment between its sub-accounts.
         val otherAccountId = row.counterpartyAccountNumber?.let(accountsByNumber::get)?.takeIf { it != accountId }
+        val decision = decide(decided, rule?.target, categoryTypes, isOwner, otherAccountId)
+        // A rule that can't tell what an unpaired side of an exchange is didn't fill it in.
+        val usedRule = rule.takeUnless { decided.suggestion == RowSuggestion.EXCHANGE && decision == ImportDecision.Skip }
         PreviewRow(
             row = row,
-            decision = decide(decided, rule?.target, categoryTypes, isOwner, otherAccountId),
+            decision = decision,
             match = matches[index],
-            rule = rule?.keyword,
-            title = rule?.title,
+            rule = usedRule?.keyword,
+            title = usedRule?.title,
             missingCurrency = missingCurrency,
         )
     }
@@ -226,20 +230,24 @@ private fun decide(
     otherAccountId: Long?,
 ): ImportDecision {
     val isOut = row.amountMinor < 0
+    val type = if (isOut) TransactionType.EXPENSE else TransactionType.INCOME
+    // A rule's category only fits rows going the same way, such as a refund from a shop.
+    val categoryId = (target as? PayeeRuleTarget.Category)?.categoryId?.takeIf { categoryTypes[it] == type }
     return when {
-        // A side of an exchange without its pair can't be saved as one.
-        row.suggestion == RowSuggestion.SKIP || row.suggestion == RowSuggestion.EXCHANGE -> ImportDecision.Skip
+        row.suggestion == RowSuggestion.SKIP -> ImportDecision.Skip
+        // A side of an exchange without its pair can't be saved as one, but a rule can say what it is,
+        // such as money spent on a currency the user doesn't keep.
+        row.suggestion == RowSuggestion.EXCHANGE -> when {
+            target is PayeeRuleTarget.OwnAccount -> ImportDecision.Transfer(target.accountId)
+            categoryId != null -> if (isOut) ImportDecision.Expense(categoryId) else ImportDecision.Income(categoryId)
+            else -> ImportDecision.Skip
+        }
         otherAccountId != null -> ImportDecision.Transfer(otherAccountId)
         target is PayeeRuleTarget.OwnAccount -> ImportDecision.Transfer(target.accountId)
         row.suggestion == RowSuggestion.TRANSFER -> ImportDecision.Transfer(null)
         // A rule the user made knows better, such as a category for the owner's own business.
         isOwner && target == null -> ImportDecision.Transfer(null)
-        else -> {
-            val type = if (isOut) TransactionType.EXPENSE else TransactionType.INCOME
-            // A rule's category only fits rows going the same way, such as a refund from a shop.
-            val categoryId = (target as? PayeeRuleTarget.Category)?.categoryId?.takeIf { categoryTypes[it] == type }
-            if (isOut) ImportDecision.Expense(categoryId) else ImportDecision.Income(categoryId)
-        }
+        else -> if (isOut) ImportDecision.Expense(categoryId) else ImportDecision.Income(categoryId)
     }
 }
 

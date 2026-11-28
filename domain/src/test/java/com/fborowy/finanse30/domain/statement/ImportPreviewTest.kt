@@ -457,6 +457,32 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `a rule decides an unpaired side of an exchange only with an account or a category for its direction`() {
+        val rules = listOf(
+            PayeeRule(1, "WYMIENIONO NA", PayeeRuleTarget.Category(fun_.id), "Wymiana walut"),
+            PayeeRule(2, "WYMIENIONO Z", PayeeRuleTarget.Category(grocery.id), null),
+            PayeeRule(3, "DO SKARBONKI", PayeeRuleTarget.OwnAccount(cash), null),
+        )
+        val rows = listOf(
+            exchangeRow("toJpy", -100000, "PLN", key = "t1").copy(payee = "Wymieniono na JPY"),
+            // An expense category doesn't fit money coming in.
+            exchangeRow("fromJpy", 88000, "PLN", key = "t2").copy(payee = "Wymieniono z JPY"),
+            exchangeRow("vault", -5000, "PLN", key = "t3").copy(payee = "Do skarbonki"),
+            exchangeRow("noRule", -3000, "PLN", key = "t4").copy(payee = "Wymiana"),
+        )
+
+        val preview = preview(rows, rules = rules).rows.associateBy { it.row.importKey }
+
+        assertEquals(ImportDecision.Expense(fun_.id), preview.getValue("toJpy").decision)
+        assertEquals("WYMIENIONO NA", preview.getValue("toJpy").rule)
+        assertEquals("Wymiana walut", preview.getValue("toJpy").title)
+        assertEquals(ImportDecision.Skip, preview.getValue("fromJpy").decision)
+        assertNull(preview.getValue("fromJpy").rule)
+        assertEquals(ImportDecision.Transfer(cash), preview.getValue("vault").decision)
+        assertEquals(ImportDecision.Skip, preview.getValue("noRule").decision)
+    }
+
+    @Test
     fun `a row in a currency not on the list is skipped and marked with it`() {
         val preview = preview(listOf(row("jpy", -150000, currency = "JPY"), row("pln", -500)))
 
