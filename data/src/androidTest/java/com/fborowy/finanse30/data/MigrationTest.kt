@@ -19,6 +19,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_11_12
 import com.fborowy.finanse30.data.local.MIGRATION_12_13
 import com.fborowy.finanse30.data.local.MIGRATION_13_14
 import com.fborowy.finanse30.data.local.MIGRATION_14_15
+import com.fborowy.finanse30.data.local.MIGRATION_15_16
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -575,17 +576,36 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To15KeepsTransactions() {
+    fun migrating15To16StartsTransactionsOldestFirstAndKeepsThePreferredCurrency() {
+        helper.createDatabase(DB_NAME, 15).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN'), ('EUR')")
+            db.execSQL("INSERT INTO settings (id, preferredCurrencyCode) VALUES (1, 'EUR')")
+        }
+
+        // Also checks that the migrated structure matches the version 16 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 16, true, MIGRATION_15_16).use { db ->
+            db.query("SELECT preferredCurrencyCode, transactionSort FROM settings").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("EUR", cursor.getString(0))
+                assertEquals("OLDEST", cursor.getString(1))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To16KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 15, true,
+            DB_NAME, 16, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
             MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
-            MIGRATION_14_15,
+            MIGRATION_14_15, MIGRATION_15_16,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

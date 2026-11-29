@@ -24,6 +24,8 @@ import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.PayeeRuleEntity
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.RefundLinkEntity
+import com.fborowy.finanse30.data.local.DEFAULT_TRANSACTION_SORT
+import com.fborowy.finanse30.data.local.SettingsDao
 import com.fborowy.finanse30.data.local.AccountDao
 import com.fborowy.finanse30.data.local.AccountEntity
 import com.fborowy.finanse30.data.local.TransactionDao
@@ -53,6 +55,7 @@ import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
+import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
@@ -70,6 +73,7 @@ import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
+import com.fborowy.finanse30.domain.repository.SettingsRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -243,6 +247,21 @@ internal class CurrencyRepositoryImpl @Inject constructor(
 
     override suspend fun setPreferredCurrencyCode(code: String) {
         dao.setPreferredCurrencyCode(code)
+    }
+}
+
+internal class SettingsRepositoryImpl @Inject constructor(
+    private val dao: SettingsDao,
+) : SettingsRepository {
+
+    // A name this version doesn't know falls back to the starting order instead of failing.
+    override fun observeTransactionSort(): Flow<TransactionSort> =
+        dao.observeTransactionSort().map { name ->
+            TransactionSort.entries.firstOrNull { it.name == name } ?: TransactionSort.valueOf(DEFAULT_TRANSACTION_SORT)
+        }
+
+    override suspend fun setTransactionSort(sort: TransactionSort) {
+        dao.setTransactionSort(sort.name)
     }
 }
 

@@ -29,7 +29,7 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
         ExchangeRateEntity::class,
         RateCoverageEntity::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -46,6 +46,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun ownerNameDao(): OwnerNameDao
     abstract fun accountNumberDao(): AccountNumberDao
     abstract fun exchangeRateDao(): ExchangeRateDao
+    abstract fun settingsDao(): SettingsDao
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */
@@ -376,5 +377,12 @@ internal val MIGRATION_14_15 = object : Migration(14, 15) {
             "CREATE TABLE IF NOT EXISTS `rate_coverage` (`currencyCode` TEXT NOT NULL, `fromEpochDay` INTEGER NOT NULL, " +
                 "`toEpochDay` INTEGER NOT NULL, PRIMARY KEY(`currencyCode`))",
         )
+    }
+}
+
+/** Remembers the order chosen on Transakcje, which starts with the oldest entry first. */
+internal val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE settings ADD COLUMN `transactionSort` TEXT NOT NULL DEFAULT 'OLDEST'")
     }
 }

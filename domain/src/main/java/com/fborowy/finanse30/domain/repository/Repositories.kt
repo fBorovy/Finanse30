@@ -17,6 +17,7 @@ import com.fborowy.finanse30.domain.model.transfersKeptOnOtherAccounts
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
+import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
@@ -101,6 +102,14 @@ interface CurrencyRepository {
 
     /** [code] must be on the user's list. */
     suspend fun setPreferredCurrencyCode(code: String)
+}
+
+/** Choices the app remembers between launches. */
+interface SettingsRepository {
+    /** The order last chosen on Transakcje; oldest first until the user picks another. */
+    fun observeTransactionSort(): Flow<TransactionSort>
+
+    suspend fun setTransactionSort(sort: TransactionSort)
 }
 
 /** NBP's (Polish central bank) exchange rates kept on the device, and fetching more of them. */

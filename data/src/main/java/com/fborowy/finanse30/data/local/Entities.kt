@@ -59,7 +59,8 @@ internal data class CurrencyEntity(
 
 /**
  * The app's settings, in one row with [id] 1. The preferred currency, which amounts are converted
- * into, must be on the user's list.
+ * into, must be on the user's list. [transactionSort] is the name of the order last chosen on
+ * Transakcje.
  */
 @Entity(
     tableName = "settings",
@@ -76,9 +77,13 @@ internal data class CurrencyEntity(
 internal data class SettingsEntity(
     @PrimaryKey val id: Long = SETTINGS_ID,
     val preferredCurrencyCode: String,
+    @ColumnInfo(defaultValue = "'OLDEST'") val transactionSort: String = DEFAULT_TRANSACTION_SORT,
 )
 
 internal const val SETTINGS_ID = 1L
+
+/** The order Transakcje starts in until the user picks another. */
+internal const val DEFAULT_TRANSACTION_SORT = "OLDEST"
 
 /**
  * How many złoty one unit of [currencyCode] was worth in NBP's table of [epochDay]. The rate is kept

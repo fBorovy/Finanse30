@@ -102,6 +102,16 @@ internal interface CurrencyDao {
     suspend fun setPreferredCurrencyCode(code: String)
 }
 
+@Dao
+internal interface SettingsDao {
+
+    @Query("SELECT transactionSort FROM settings WHERE id = $SETTINGS_ID")
+    fun observeTransactionSort(): Flow<String>
+
+    @Query("UPDATE settings SET transactionSort = :sort WHERE id = $SETTINGS_ID")
+    suspend fun setTransactionSort(sort: String)
+}
+
 internal data class CurrencyFirstUse(val currencyCode: String, val firstEpochDay: Long)
 
 @Dao

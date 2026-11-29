@@ -25,9 +25,11 @@ import com.fborowy.finanse30.data.local.MIGRATION_11_12
 import com.fborowy.finanse30.data.local.MIGRATION_12_13
 import com.fborowy.finanse30.data.local.MIGRATION_13_14
 import com.fborowy.finanse30.data.local.MIGRATION_14_15
+import com.fborowy.finanse30.data.local.MIGRATION_15_16
 import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.SeedCallback
+import com.fborowy.finanse30.data.local.SettingsDao
 import com.fborowy.finanse30.data.local.AccountDao
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransferDao
@@ -41,6 +43,7 @@ import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
 import com.fborowy.finanse30.data.repository.OwnerNameRepositoryImpl
 import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
+import com.fborowy.finanse30.data.repository.SettingsRepositoryImpl
 import com.fborowy.finanse30.data.repository.AccountRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
@@ -54,6 +57,7 @@ import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.repository.OwnerNameRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
+import com.fborowy.finanse30.domain.repository.SettingsRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -89,11 +93,15 @@ internal object DatabaseModule {
                 MIGRATION_12_13,
                 MIGRATION_13_14,
                 MIGRATION_14_15,
+                MIGRATION_15_16,
             )
             .build()
 
     @Provides
     fun provideAccountDao(database: FinanseDatabase): AccountDao = database.accountDao()
+
+    @Provides
+    fun provideSettingsDao(database: FinanseDatabase): SettingsDao = database.settingsDao()
 
     @Provides
     fun provideCategoryDao(database: FinanseDatabase): CategoryDao = database.categoryDao()
@@ -174,4 +182,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindExchangeRateRepository(impl: ExchangeRateRepositoryImpl): ExchangeRateRepository
+
+    @Binds
+    abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
 }

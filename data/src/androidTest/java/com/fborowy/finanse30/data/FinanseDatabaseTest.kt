@@ -16,6 +16,7 @@ import com.fborowy.finanse30.data.repository.GroupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ImportRepositoryImpl
 import com.fborowy.finanse30.data.repository.OwnerNameRepositoryImpl
 import com.fborowy.finanse30.data.repository.RefundRepositoryImpl
+import com.fborowy.finanse30.data.repository.SettingsRepositoryImpl
 import com.fborowy.finanse30.data.repository.AccountRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
@@ -34,6 +35,7 @@ import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.TransactionInput
+import com.fborowy.finanse30.domain.model.TransactionSort
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.statement.TableProfile
@@ -119,6 +121,16 @@ class FinanseDatabaseTest {
             listOf("Wynagrodzenie"),
             categories.observeCategories(TransactionType.INCOME).first().map { it.name },
         )
+    }
+
+    @Test
+    fun transactionSortStartsOldestFirstAndKeepsTheLastChoice() = runBlocking {
+        val settings = SettingsRepositoryImpl(database.settingsDao())
+        assertEquals(TransactionSort.OLDEST, settings.observeTransactionSort().first())
+
+        settings.setTransactionSort(TransactionSort.HIGHEST)
+
+        assertEquals(TransactionSort.HIGHEST, settings.observeTransactionSort().first())
     }
 
     @Test
