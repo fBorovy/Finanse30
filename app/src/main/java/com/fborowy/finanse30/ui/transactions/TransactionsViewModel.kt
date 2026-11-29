@@ -43,6 +43,7 @@ import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +74,20 @@ sealed interface ListPeriod {
     data object All : ListPeriod {
         override val range: DateRange get() = DateRange.EVERY_DAY
     }
+}
+
+/** A month or a year [steps] of its own length later, or earlier for a negative [steps]; null for other periods. */
+fun ListPeriod.shifted(steps: Int): ListPeriod? = when (this) {
+    is ListPeriod.Month -> ListPeriod.Month(month.plusMonths(steps.toLong()))
+    is ListPeriod.Year -> ListPeriod.Year(year + steps)
+    is ListPeriod.Custom, ListPeriod.All -> null
+}
+
+/** How many of its own lengths [other] is after this month or year; null unless both are months or both years. */
+fun ListPeriod.stepsTo(other: ListPeriod): Int? = when {
+    this is ListPeriod.Month && other is ListPeriod.Month -> ChronoUnit.MONTHS.between(month, other.month).toInt()
+    this is ListPeriod.Year && other is ListPeriod.Year -> other.year - year
+    else -> null
 }
 
 /**
@@ -156,11 +171,11 @@ private data class Lookups(
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class TransactionsViewModel @Inject constructor(
-    transactionRepository: TransactionRepository,
-    transferRepository: TransferRepository,
-    accountRepository: AccountRepository,
-    observeBalances: ObserveAccountBalancesUseCase,
-    refundRepository: RefundRepository,
+    private val transactionRepository: TransactionRepository,
+    private val transferRepository: TransferRepository,
+    private val accountRepository: AccountRepository,
+    private val observeBalances: ObserveAccountBalancesUseCase,
+    private val refundRepository: RefundRepository,
     categoryRepository: CategoryRepository,
     currencyRepository: CurrencyRepository,
     exchangeRateRepository: ExchangeRateRepository,
@@ -177,7 +192,7 @@ class TransactionsViewModel @Inject constructor(
     var newGroupName by mutableStateOf("")
         private set
 
-    private val loaded = period.flatMapLatest { period ->
+    private fun loadedFor(period: ListPeriod) =
         combine(
             transactionRepository.observeTransactions(period.range),
             transferRepository.observeTransfers(period.range),
@@ -194,7 +209,6 @@ class TransactionsViewModel @Inject constructor(
                 refunds = Refunds(links),
             )
         }
-    }
 
     private val lookups = combine(
         groupRepository.observeGroups(),
@@ -229,8 +243,24 @@ class TransactionsViewModel @Inject constructor(
         }
     }
 
-    val uiState: StateFlow<TransactionsUiState> = combine(
-        loaded,
+    /** Each period's list, kept while shown, so a page beside the current one can show its own. */
+    private val pages = mutableMapOf<ListPeriod, StateFlow<TransactionsUiState>>()
+
+    /**
+     * The list of [period] with the options chosen for the current one. Swiping shows the period
+     * before or after the current one this way while the finger moves.
+     */
+    fun pageState(period: ListPeriod): StateFlow<TransactionsUiState> = pages.getOrPut(period) {
+        stateFor(period).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionsUiState(period = period))
+    }
+
+    /** The current period's list. */
+    val uiState: StateFlow<TransactionsUiState> = period
+        .flatMapLatest { pageState(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransactionsUiState(period = period.value))
+
+    private fun stateFor(period: ListPeriod) = combine(
+        loadedFor(period),
         options,
         expandedGroupIds,
         selection,
@@ -267,15 +297,7 @@ class TransactionsViewModel @Inject constructor(
             selection = selection,
             groups = lookups.groups,
         )
-    }.stateIn(
-        viewModelScope,
-        SharingStarted.WhileSubscribed(5_000),
-        TransactionsUiState(period = period.value),
-    )
-
-    fun showPrevious() = shift(-1)
-
-    fun showNext() = shift(1)
+    }
 
     fun showMonth(month: YearMonth) = setPeriod(ListPeriod.Month(month))
 
@@ -396,12 +418,8 @@ class TransactionsViewModel @Inject constructor(
         clearSelection()
     }
 
-    /** Moves a month or a year back or forward, by [steps] of its own length. */
-    private fun shift(steps: Int) {
-        when (val current = period.value) {
-            is ListPeriod.Month -> setPeriod(ListPeriod.Month(current.month.plusMonths(steps.toLong())))
-            is ListPeriod.Year -> setPeriod(ListPeriod.Year(current.year + steps))
-            is ListPeriod.Custom, ListPeriod.All -> Unit
-        }
+    /** Shows [newPeriod], such as the one a swipe settled on. */
+    fun showPeriod(newPeriod: ListPeriod) {
+        if (newPeriod != period.value) setPeriod(newPeriod)
     }
 }

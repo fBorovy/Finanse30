@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -42,7 +42,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,6 +96,7 @@ import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.transferLabel
 import com.fborowy.finanse30.ui.components.transferRoute
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 const val TOTALS_TAG = "totals"
 
@@ -224,16 +230,38 @@ fun TransactionsScreen(
             }
         },
     ) { padding ->
-        val listState = rememberLazyListState()
+        val scope = rememberCoroutineScope()
+        val period = state.period
+        // Only a month or a year has one before and after it to swipe to, as only they have arrows.
+        val isPaged = period.shifted(1) != null
+        // The pager's pages count from the period it started on, in its middle page. It starts again
+        // when the list moves to another kind of period, or another range.
+        val anchor = remember(if (isPaged) period::class else period) { period }
+        fun periodAt(page: Int): ListPeriod = anchor.shifted(page - PAGER_MIDDLE) ?: anchor
+        val pagerState = remember(anchor) { PagerState(currentPage = PAGER_MIDDLE) { PAGER_PAGES } }
+        val listStates = remember(anchor) { mutableMapOf<Int, LazyListState>() }
+        fun listStateOf(page: Int) = listStates.getOrPut(page) { LazyListState() }
+
+        // A swipe that settles on a page shows its period, as an arrow does.
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.collect { viewModel.showPeriod(periodAt(it)) }
+        }
+        // A period chosen from the menu moves the pager to it.
+        LaunchedEffect(period, pagerState) {
+            val page = PAGER_MIDDLE + (anchor.stepsTo(period) ?: 0)
+            if (page != pagerState.currentPage && !pagerState.isScrollInProgress) pagerState.scrollToPage(page)
+        }
+
         HideOnScrollLayout(
-            listState = listState,
+            listState = listStateOf(pagerState.currentPage),
             alwaysShowDivider = true,
             modifier = Modifier.fillMaxSize().padding(padding),
             header = {
                 PeriodBar(
                     period = state.period,
-                    onPrevious = viewModel::showPrevious,
-                    onNext = viewModel::showNext,
+                    // The arrows turn the pager's page, so they slide as a swipe does.
+                    onPrevious = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                    onNext = { scope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
                     onCurrentMonth = viewModel::showCurrentMonth,
                     onMonthChosen = viewModel::showMonth,
                     onYearChosen = viewModel::showYear,
@@ -284,98 +312,129 @@ fun TransactionsScreen(
                 }
             },
         ) {
-            if (!state.isLoading && state.items.isEmpty()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize().padding(24.dp),
-                ) {
-                    Text(
-                        stringResource(
-                            if (state.kinds.isEmpty() && state.accountId == null && state.categoryIds.isEmpty()) {
-                                R.string.transactions_empty
-                            } else {
-                                R.string.transactions_empty_filtered
-                            },
-                        ),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-            } else {
-                // Room under the last row so it can scroll above the add button.
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 88.dp),
-                ) {
-                    state.items.forEach { row ->
-                        when (row) {
-                            is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
-                                val id = row.transfer.id
-                                TransferRow(
-                                    transfer = row.transfer,
-                                    conversion = state.conversion,
-                                    isSelecting = selection.isActive,
-                                    isSelected = id in selection.transferIds,
-                                    onOpen = { onOpenTransfer(id) },
-                                    onToggle = { viewModel.toggleTransferSelection(id) },
-                                )
-                            }
-                            is TransactionListItem.Correction -> item(key = "b${row.correction.entry.id}") {
-                                val entry = row.correction.entry
-                                CorrectionRow(
-                                    row = row,
-                                    conversion = state.conversion,
-                                    isSelecting = selection.isActive,
-                                    isSelected = entry.id in selection.balanceEntryIds,
-                                    onOpen = { onOpenAccount(entry.accountId) },
-                                    onToggle = { viewModel.toggleBalanceEntrySelection(entry.id) },
-                                )
-                            }
-                            is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
+            // A month or a year sits in a pager, so the one before or after it follows the finger.
+            HorizontalPager(
+                state = pagerState,
+                userScrollEnabled = isPaged,
+                key = { it },
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                val pageState by viewModel.pageState(periodAt(page)).collectAsStateWithLifecycle()
+                EntryList(
+                    state = pageState,
+                    selection = selection,
+                    listState = listStateOf(page),
+                    viewModel = viewModel,
+                    onOpenTransaction = onOpenTransaction,
+                    onOpenTransfer = onOpenTransfer,
+                    onOpenAccount = onOpenAccount,
+                )
+            }
+        }
+    }
+}
+
+/** The entries of one period on the list, or a note when it has none. */
+@Composable
+private fun EntryList(
+    state: TransactionsUiState,
+    selection: Selection,
+    listState: LazyListState,
+    viewModel: TransactionsViewModel,
+    onOpenTransaction: (Long) -> Unit,
+    onOpenTransfer: (Long) -> Unit,
+    onOpenAccount: (Long) -> Unit,
+) {
+    if (!state.isLoading && state.items.isEmpty()) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+        ) {
+            Text(
+                stringResource(
+                    if (state.kinds.isEmpty() && state.accountId == null && state.categoryIds.isEmpty()) {
+                        R.string.transactions_empty
+                    } else {
+                        R.string.transactions_empty_filtered
+                    },
+                ),
+                textAlign = TextAlign.Center,
+            )
+        }
+    } else {
+        // Room under the last row so it can scroll above the add button.
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 88.dp),
+        ) {
+            state.items.forEach { row ->
+                when (row) {
+                    is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
+                        val id = row.transfer.id
+                        TransferRow(
+                            transfer = row.transfer,
+                            conversion = state.conversion,
+                            isSelecting = selection.isActive,
+                            isSelected = id in selection.transferIds,
+                            onOpen = { onOpenTransfer(id) },
+                            onToggle = { viewModel.toggleTransferSelection(id) },
+                        )
+                    }
+                    is TransactionListItem.Correction -> item(key = "b${row.correction.entry.id}") {
+                        val entry = row.correction.entry
+                        CorrectionRow(
+                            row = row,
+                            conversion = state.conversion,
+                            isSelecting = selection.isActive,
+                            isSelected = entry.id in selection.balanceEntryIds,
+                            onOpen = { onOpenAccount(entry.accountId) },
+                            onToggle = { viewModel.toggleBalanceEntrySelection(entry.id) },
+                        )
+                    }
+                    is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
+                        SelectableTransactionRow(
+                            transaction = row.transaction,
+                            linkedMinor = row.transaction.amountMinor - state.refunds.countedAmount(row.transaction),
+                            conversion = state.conversion,
+                            selection = selection,
+                            onOpen = onOpenTransaction,
+                            onToggle = viewModel::toggleSelection,
+                            isInGroup = false,
+                        )
+                    }
+                    is TransactionListItem.Group -> {
+                        val isExpanded = row.group.id in state.expandedGroupIds
+                        val memberIds = row.transactions.map { it.id }
+                        item(key = "g${row.group.id}") {
+                            GroupRow(
+                                group = row,
+                                conversion = state.conversion,
+                                refunds = state.refunds,
+                                isExpanded = isExpanded,
+                                isSelecting = selection.isActive,
+                                isSelected = selection.transactionIds.containsAll(memberIds),
+                                onClick = {
+                                    if (selection.isActive) {
+                                        viewModel.toggleSelection(memberIds)
+                                    } else {
+                                        viewModel.toggleGroup(row.group.id)
+                                    }
+                                },
+                                onLongClick = { viewModel.toggleSelection(memberIds) },
+                            )
+                        }
+                        if (isExpanded) {
+                            items(row.transactions, key = { "t${it.id}" }) { transaction ->
                                 SelectableTransactionRow(
-                                    transaction = row.transaction,
-                                    linkedMinor = row.transaction.amountMinor - state.refunds.countedAmount(row.transaction),
+                                    transaction = transaction,
+                                    linkedMinor = transaction.amountMinor - state.refunds.countedAmount(transaction),
                                     conversion = state.conversion,
                                     selection = selection,
                                     onOpen = onOpenTransaction,
                                     onToggle = viewModel::toggleSelection,
-                                    isInGroup = false,
+                                    isInGroup = true,
                                 )
-                            }
-                            is TransactionListItem.Group -> {
-                                val isExpanded = row.group.id in state.expandedGroupIds
-                                val memberIds = row.transactions.map { it.id }
-                                item(key = "g${row.group.id}") {
-                                    GroupRow(
-                                        group = row,
-                                        conversion = state.conversion,
-                                        refunds = state.refunds,
-                                        isExpanded = isExpanded,
-                                        isSelecting = selection.isActive,
-                                        isSelected = selection.transactionIds.containsAll(memberIds),
-                                        onClick = {
-                                            if (selection.isActive) {
-                                                viewModel.toggleSelection(memberIds)
-                                            } else {
-                                                viewModel.toggleGroup(row.group.id)
-                                            }
-                                        },
-                                        onLongClick = { viewModel.toggleSelection(memberIds) },
-                                    )
-                                }
-                                if (isExpanded) {
-                                    items(row.transactions, key = { "t${it.id}" }) { transaction ->
-                                        SelectableTransactionRow(
-                                            transaction = transaction,
-                                            linkedMinor = transaction.amountMinor - state.refunds.countedAmount(transaction),
-                                            conversion = state.conversion,
-                                            selection = selection,
-                                            onOpen = onOpenTransaction,
-                                            onToggle = viewModel::toggleSelection,
-                                            isInGroup = true,
-                                        )
-                                    }
-                                }
                             }
                         }
                     }
@@ -384,6 +443,10 @@ fun TransactionsScreen(
         }
     }
 }
+
+/** Enough pages to swipe through any month or year from the middle one. */
+private const val PAGER_PAGES = 10_000
+private const val PAGER_MIDDLE = PAGER_PAGES / 2
 
 @Composable
 private fun SortMenu(selected: TransactionSort, onSortChosen: (TransactionSort) -> Unit) {
