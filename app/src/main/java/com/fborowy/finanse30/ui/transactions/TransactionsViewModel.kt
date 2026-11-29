@@ -35,6 +35,7 @@ import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.EntryRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
+import com.fborowy.finanse30.domain.repository.SettingsRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -110,7 +111,7 @@ data class Selection(
 data class TransactionsUiState(
     val period: ListPeriod,
     val isLoading: Boolean = true,
-    val sort: TransactionSort = TransactionSort.NEWEST,
+    val sort: TransactionSort = TransactionSort.OLDEST,
     /** The kinds of entries shown; empty shows all of them. */
     val kinds: Set<EntryKind> = emptySet(),
     /** The account whose entries are shown, or null for every account. */
@@ -149,9 +150,12 @@ private data class Loaded(
     val refunds: Refunds,
 )
 
-/** How the user arranged the list: its order, and the kinds of entries, the account, the categories and the currency it shows. */
+/**
+ * How the user arranged the list: its order, and the kinds of entries, the account, the categories and the currency it shows.
+ * Only the order is saved between launches; it comes from the settings, whatever [sort] says here.
+ */
 private data class ListOptions(
-    val sort: TransactionSort = TransactionSort.NEWEST,
+    val sort: TransactionSort = TransactionSort.OLDEST,
     val kinds: Set<EntryKind> = emptySet(),
     val accountId: Long? = null,
     val categoryIds: Set<Long> = emptySet(),
@@ -182,10 +186,16 @@ class TransactionsViewModel @Inject constructor(
     private val entryRepository: EntryRepository,
     private val groupRepository: GroupRepository,
     private val addGroup: AddGroupUseCase,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val period = MutableStateFlow<ListPeriod>(ListPeriod.Month(YearMonth.now()))
     private val options = MutableStateFlow(ListOptions())
+
+    // The order is the one saved, so the list waits for it instead of showing another order first.
+    private val chosenOptions = combine(options, settingsRepository.observeTransactionSort()) { options, sort ->
+        options.copy(sort = sort)
+    }
     private val expandedGroupIds = MutableStateFlow(emptySet<Long>())
     private val selection = MutableStateFlow(Selection())
 
@@ -261,7 +271,7 @@ class TransactionsViewModel @Inject constructor(
 
     private fun stateFor(period: ListPeriod) = combine(
         loadedFor(period),
-        options,
+        chosenOptions,
         expandedGroupIds,
         selection,
         lookups,
@@ -309,7 +319,9 @@ class TransactionsViewModel @Inject constructor(
 
     fun showAll() = setPeriod(ListPeriod.All)
 
-    fun setSort(sort: TransactionSort) = options.update { it.copy(sort = sort) }
+    fun setSort(sort: TransactionSort) {
+        viewModelScope.launch { settingsRepository.setTransactionSort(sort) }
+    }
 
     /** Adds [kind] to the kinds shown, or takes it away. Selected entries could get hidden, so they're unselected. */
     fun toggleKind(kind: EntryKind) {
