@@ -739,19 +739,21 @@ private fun SelectableTransactionRow(
         },
         trailingContent = {
             Column(horizontalAlignment = Alignment.End) {
+                // What counts: an expense less what was paid back, an income less what it paid back.
                 RowAmount(
-                    amount = CurrencyAmount(transaction.currencyCode, transaction.amountMinor),
+                    amount = CurrencyAmount(transaction.currencyCode, transaction.amountMinor - linkedMinor),
                     date = transaction.date,
                     conversion = conversion,
                     color = amountColor(transaction.type),
                 ) { signedAmount(transaction.type, it.amountMinor, it.currencyCode) }
                 // Paybacks are in the transaction's own currency.
                 if (linkedMinor > 0) {
+                    val currency = currencyLabel(transaction.currencyCode)
                     Text(
                         text = stringResource(
                             if (transaction.type == TransactionType.EXPENSE) R.string.refund_paid_back else R.string.refund_used,
-                            formatAmount(linkedMinor),
-                            currencyLabel(transaction.currencyCode),
+                            stringResource(R.string.amount_plain, formatAmount(transaction.amountMinor), currency),
+                            stringResource(R.string.amount_plain, formatAmount(linkedMinor), currency),
                         ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -967,7 +969,11 @@ private fun amountColor(type: TransactionType): Color =
 @Composable
 private fun signedAmount(type: TransactionType, amountMinor: Long, currencyCode: String): String =
     stringResource(
-        if (type == TransactionType.INCOME) R.string.amount_income else R.string.amount_expense,
+        when {
+            amountMinor == 0L -> R.string.amount_plain
+            type == TransactionType.INCOME -> R.string.amount_income
+            else -> R.string.amount_expense
+        },
         formatAmount(amountMinor),
         currencyLabel(currencyCode),
     )

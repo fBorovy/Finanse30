@@ -671,8 +671,11 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasSetTextAction() and hasText("200,00"))
         tapSave()
 
-        waitUntilExists(hasText(string(R.string.refund_paid_back, "200,00", "zł")))
-        waitUntilExists(hasText(string(R.string.refund_used, "200,00", "zł")))
+        // Each row shows what it counts, with the full and linked amounts under it.
+        waitUntilExists(hasText(string(R.string.refund_paid_back, "200,00 zł", "200,00 zł")))
+        waitUntilExists(hasText(string(R.string.refund_used, "250,00 zł", "200,00 zł")))
+        waitUntilExists(hasText("0,00 zł"))
+        waitUntilExists(hasText("+50,00 zł"))
         assertTrue(totalsText().contains("50,00"))
 
         // Paying back more than the present cost is refused.

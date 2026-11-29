@@ -19,8 +19,8 @@
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%1$s %2$s</string>
     <string name="amount_income">+%1$s %2$s</string>
-    <string name="refund_paid_back">zwrócono %1$s %2$s</string>
-    <string name="refund_used">na zwroty %1$s %2$s</string>
+    <string name="refund_paid_back">%1$s − %2$s odzyskane</string>
+    <string name="refund_used">%1$s − %2$s kosztów</string>
     <string name="refund_section_title">Zwrot za wydatki</string>
     <string name="refund_section_hint">Część przychodu oddająca pieniądze za wydatek nie liczy się jako przychód, tylko zmniejsza ten wydatek w jego miesiącu.</string>
     <string name="refund_add">Dodaj wydatek</string>
