@@ -492,6 +492,9 @@ private fun TotalLine(label: String, amounts: List<CurrencyAmount>, converted: C
         .map { signedAmount(type, it.amountMinor, it.currencyCode) }
         .joinToString(stringResource(R.string.amounts_separator))
     val text = when {
+        // Nothing counted has no sign, as before conversion.
+        converted != null && converted.amount.amountMinor == 0L ->
+            stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(converted.amount.currencyCode))
         converted != null -> signedAmount(type, converted.amount.amountMinor, converted.amount.currencyCode)
         amounts.isEmpty() -> stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
         else -> perCurrency
