@@ -51,6 +51,7 @@ import com.fborowy.finanse30.ui.components.ConvertedAmounts
 import com.fborowy.finanse30.ui.components.amountsText
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
+import com.fborowy.finanse30.ui.theme.moneyColors
 import kotlin.math.absoluteValue
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -217,7 +218,7 @@ private fun AmountLine(
 @Composable
 private fun GainLine(label: String, gains: List<CurrencyGain>) {
     val color = when {
-        gains.all { it.amountMinor >= 0 } -> MaterialTheme.colorScheme.primary
+        gains.all { it.amountMinor >= 0 } -> MaterialTheme.moneyColors.moneyIn
         gains.all { it.amountMinor < 0 } -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.onSurface
     }

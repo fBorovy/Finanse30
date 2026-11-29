@@ -9,6 +9,7 @@ val Green10 = Color(0xFF002115)
 val Green20 = Color(0xFF003828)
 val Green30 = Color(0xFF12513A)
 val Green40 = Color(0xFF2B6A50)
+val Green45 = Color(0xFF2E7D57)
 val Green80 = Color(0xFF95D4B5)
 val Green90 = Color(0xFFB0F0D0)
 

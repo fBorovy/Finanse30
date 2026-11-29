@@ -540,7 +540,7 @@ private fun Totals(
                 amounts = totals.incomes,
                 converted = converted?.incomes,
                 type = TransactionType.INCOME,
-                color = MaterialTheme.colorScheme.primary,
+                color = MaterialTheme.moneyColors.moneyIn,
             )
         }
     }
@@ -989,7 +989,7 @@ private fun LinkedAmountLine(amountMinor: Long, currencyCode: String, isIn: Bool
 
 @Composable
 private fun amountColor(type: TransactionType): Color =
-    if (type == TransactionType.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    if (type == TransactionType.INCOME) MaterialTheme.moneyColors.moneyIn else MaterialTheme.colorScheme.onSurface
 
 @Composable
 private fun signedAmount(type: TransactionType, amountMinor: Long, currencyCode: String): String =

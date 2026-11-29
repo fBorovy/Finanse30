@@ -85,7 +85,7 @@ private val DarkColorScheme = darkColorScheme(
 @Immutable
 data class MoneyColors(val moneyIn: Color, val moneyOut: Color)
 
-private val LightMoneyColors = MoneyColors(moneyIn = Green40, moneyOut = Brick40)
+private val LightMoneyColors = MoneyColors(moneyIn = Green45, moneyOut = Brick40)
 private val DarkMoneyColors = MoneyColors(moneyIn = Green80, moneyOut = Brick80)
 
 private val LocalMoneyColors = staticCompositionLocalOf { LightMoneyColors }
