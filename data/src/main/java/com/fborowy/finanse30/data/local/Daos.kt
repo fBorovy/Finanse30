@@ -110,6 +110,12 @@ internal interface SettingsDao {
 
     @Query("UPDATE settings SET transactionSort = :sort WHERE id = $SETTINGS_ID")
     suspend fun setTransactionSort(sort: String)
+
+    @Query("SELECT appLockEnabled FROM settings WHERE id = $SETTINGS_ID")
+    fun observeAppLockEnabled(): Flow<Boolean>
+
+    @Query("UPDATE settings SET appLockEnabled = :enabled WHERE id = $SETTINGS_ID")
+    suspend fun setAppLockEnabled(enabled: Boolean)
 }
 
 internal data class CurrencyFirstUse(val currencyCode: String, val firstEpochDay: Long)

@@ -263,6 +263,12 @@ internal class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setTransactionSort(sort: TransactionSort) {
         dao.setTransactionSort(sort.name)
     }
+
+    override fun observeAppLockEnabled(): Flow<Boolean> = dao.observeAppLockEnabled()
+
+    override suspend fun setAppLockEnabled(enabled: Boolean) {
+        dao.setAppLockEnabled(enabled)
+    }
 }
 
 internal class AccountNumberRepositoryImpl @Inject constructor(

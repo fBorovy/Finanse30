@@ -29,7 +29,7 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
         ExchangeRateEntity::class,
         RateCoverageEntity::class,
     ],
-    version = 16,
+    version = 17,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -384,5 +384,12 @@ internal val MIGRATION_14_15 = object : Migration(14, 15) {
 internal val MIGRATION_15_16 = object : Migration(15, 16) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE settings ADD COLUMN `transactionSort` TEXT NOT NULL DEFAULT 'OLDEST'")
+    }
+}
+
+/** Adds the app lock setting, which starts off. */
+internal val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE settings ADD COLUMN `appLockEnabled` INTEGER NOT NULL DEFAULT 0")
     }
 }

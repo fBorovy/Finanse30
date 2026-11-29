@@ -60,7 +60,7 @@ internal data class CurrencyEntity(
 /**
  * The app's settings, in one row with [id] 1. The preferred currency, which amounts are converted
  * into, must be on the user's list. [transactionSort] is the name of the order last chosen on
- * Transakcje.
+ * Transakcje. [appLockEnabled] says whether opening the app asks for the phone's lock.
  */
 @Entity(
     tableName = "settings",
@@ -78,6 +78,7 @@ internal data class SettingsEntity(
     @PrimaryKey val id: Long = SETTINGS_ID,
     val preferredCurrencyCode: String,
     @ColumnInfo(defaultValue = "'OLDEST'") val transactionSort: String = DEFAULT_TRANSACTION_SORT,
+    @ColumnInfo(defaultValue = "0") val appLockEnabled: Boolean = false,
 )
 
 internal const val SETTINGS_ID = 1L

@@ -110,6 +110,11 @@ interface SettingsRepository {
     fun observeTransactionSort(): Flow<TransactionSort>
 
     suspend fun setTransactionSort(sort: TransactionSort)
+
+    /** Whether opening the app asks for the phone's lock; off until the user turns it on. */
+    fun observeAppLockEnabled(): Flow<Boolean>
+
+    suspend fun setAppLockEnabled(enabled: Boolean)
 }
 
 /** NBP's (Polish central bank) exchange rates kept on the device, and fetching more of them. */

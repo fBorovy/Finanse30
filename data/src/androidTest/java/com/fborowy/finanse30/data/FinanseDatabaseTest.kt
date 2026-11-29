@@ -134,6 +134,18 @@ class FinanseDatabaseTest {
     }
 
     @Test
+    fun appLockStartsOffAndCanBeTurnedOnAndOff() = runBlocking {
+        val settings = SettingsRepositoryImpl(database.settingsDao())
+        assertFalse(settings.observeAppLockEnabled().first())
+
+        settings.setAppLockEnabled(true)
+        assertTrue(settings.observeAppLockEnabled().first())
+
+        settings.setAppLockEnabled(false)
+        assertFalse(settings.observeAppLockEnabled().first())
+    }
+
+    @Test
     fun duplicateNamesAreRejectedIgnoringCase() = runBlocking {
         assertTrue(accounts.addAccount("mBank"))
         assertFalse(accounts.addAccount("MBANK"))
