@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -95,6 +96,7 @@ import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.transferLabel
 import com.fborowy.finanse30.ui.components.transferRoute
+import com.fborowy.finanse30.ui.theme.moneyColors
 import java.time.LocalDate
 import kotlinx.coroutines.launch
 
@@ -747,16 +749,20 @@ private fun SelectableTransactionRow(
                     color = amountColor(transaction.type),
                 ) { signedAmount(transaction.type, it.amountMinor, it.currencyCode) }
                 // Paybacks are in the transaction's own currency.
+                // The full amount, then the linked part, each with the way its money went.
                 if (linkedMinor > 0) {
-                    val currency = currencyLabel(transaction.currencyCode)
-                    Text(
-                        text = stringResource(
-                            if (transaction.type == TransactionType.EXPENSE) R.string.refund_paid_back else R.string.refund_used,
-                            stringResource(R.string.amount_plain, formatAmount(transaction.amountMinor), currency),
-                            stringResource(R.string.amount_plain, formatAmount(linkedMinor), currency),
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    val isExpense = transaction.type == TransactionType.EXPENSE
+                    LinkedAmountLine(
+                        amountMinor = transaction.amountMinor,
+                        currencyCode = transaction.currencyCode,
+                        isIn = !isExpense,
+                        description = stringResource(if (isExpense) R.string.linked_spent else R.string.linked_received),
+                    )
+                    LinkedAmountLine(
+                        amountMinor = linkedMinor,
+                        currencyCode = transaction.currencyCode,
+                        isIn = isExpense,
+                        description = stringResource(if (isExpense) R.string.linked_paid_back else R.string.linked_covered),
                     )
                 }
             }
@@ -959,6 +965,25 @@ private fun RowAmount(
     Text(text = format(converted ?: amount), style = MaterialTheme.typography.titleMedium, color = color)
     if (converted != null) {
         Text(text = format(amount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** An amount with an arrow, green for money coming in and red for money going out. [description] is what TalkBack reads for the arrow. */
+@Composable
+private fun LinkedAmountLine(amountMinor: Long, currencyCode: String, isIn: Boolean, description: String) {
+    val color = if (isIn) MaterialTheme.moneyColors.moneyIn else MaterialTheme.moneyColors.moneyOut
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = stringResource(R.string.amount_plain, formatAmount(amountMinor), currencyLabel(currencyCode)),
+            style = MaterialTheme.typography.bodySmall,
+            color = color,
+        )
+        Icon(
+            painter = painterResource(if (isIn) R.drawable.ic_arrow_up else R.drawable.ic_arrow_down),
+            contentDescription = description,
+            tint = color,
+            modifier = Modifier.padding(start = 2.dp).size(14.dp),
+        )
     }
 }
 

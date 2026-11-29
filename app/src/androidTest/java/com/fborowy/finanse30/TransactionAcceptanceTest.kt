@@ -671,9 +671,15 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasSetTextAction() and hasText("200,00"))
         tapSave()
 
-        // Each row shows what it counts, with the full and linked amounts under it.
-        waitUntilExists(hasText(string(R.string.refund_paid_back, "200,00 zł", "200,00 zł")))
-        waitUntilExists(hasText(string(R.string.refund_used, "250,00 zł", "200,00 zł")))
+        // Each row shows what it counts, with the full and linked amounts under it, each with its arrow.
+        waitUntilExists(
+            hasText(present) and hasText("200,00 zł") and
+                hasContentDescription(string(R.string.linked_spent)) and hasContentDescription(string(R.string.linked_paid_back)),
+        )
+        waitUntilExists(
+            hasText(fromMum) and hasText("250,00 zł") and hasText("200,00 zł") and
+                hasContentDescription(string(R.string.linked_received)) and hasContentDescription(string(R.string.linked_covered)),
+        )
         waitUntilExists(hasText("0,00 zł"))
         waitUntilExists(hasText("+50,00 zł"))
         assertTrue(totalsText().contains("50,00"))

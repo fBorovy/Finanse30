@@ -19,8 +19,10 @@
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%1$s %2$s</string>
     <string name="amount_income">+%1$s %2$s</string>
-    <string name="refund_paid_back">%1$s − %2$s odzyskane</string>
-    <string name="refund_used">%1$s − %2$s kosztów</string>
+    <string name="linked_spent">Wydano</string>
+    <string name="linked_paid_back">Odzyskano</string>
+    <string name="linked_received">Wpłynęło</string>
+    <string name="linked_covered">Pokryte koszty</string>
     <string name="refund_section_title">Pokrywa wydatki</string>
     <string name="refund_section_hint">Część przychodu, która oddaje pieniądze za wydatek (zwrot, odsprzedaż), nie liczy się jako przychód, tylko zmniejsza ten wydatek w jego miesiącu. Reszta liczy się jako przychód, np. zysk ze sprzedaży.</string>
     <string name="refund_add">Dodaj wydatek</string>

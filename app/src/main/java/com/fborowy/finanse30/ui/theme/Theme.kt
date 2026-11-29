@@ -5,6 +5,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 
 // The app's own colours, matching its icon, rather than ones taken from the wallpaper.
 
@@ -76,14 +81,28 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = Neutral22,
 )
 
+/** Colours for money coming in and going out, which Material's scheme has no roles for. */
+@Immutable
+data class MoneyColors(val moneyIn: Color, val moneyOut: Color)
+
+private val LightMoneyColors = MoneyColors(moneyIn = Green40, moneyOut = Brick40)
+private val DarkMoneyColors = MoneyColors(moneyIn = Green80, moneyOut = Brick80)
+
+private val LocalMoneyColors = staticCompositionLocalOf { LightMoneyColors }
+
+val MaterialTheme.moneyColors: MoneyColors
+    @Composable @ReadOnlyComposable get() = LocalMoneyColors.current
+
 @Composable
 fun Finanse30Theme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
-        typography = Typography,
-        content = content,
-    )
+    CompositionLocalProvider(LocalMoneyColors provides if (darkTheme) DarkMoneyColors else LightMoneyColors) {
+        MaterialTheme(
+            colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
+            typography = Typography,
+            content = content,
+        )
+    }
 }
