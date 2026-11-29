@@ -749,7 +749,8 @@ private fun TransferRow(
                 RowAmount(
                     amount = CurrencyAmount(transfer.sentCurrencyCode, transfer.sentAmountMinor),
                     date = transfer.date,
-                    conversion = conversion,
+                    // Between two currencies, the amount received already says what the money was worth.
+                    conversion = conversion.takeIf { transfer.receivedCurrencyCode == transfer.sentCurrencyCode },
                     color = color,
                 ) { stringResource(R.string.amount_plain, formatAmount(it.amountMinor), currencyLabel(it.currencyCode)) }
                 if (transfer.receivedCurrencyCode != transfer.sentCurrencyCode) {
