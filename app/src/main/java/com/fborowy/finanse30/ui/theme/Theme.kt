@@ -81,12 +81,12 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = Neutral22,
 )
 
-/** Colours for money coming in and going out, which Material's scheme has no roles for. */
+/** Colours for money coming in and going out. Money out is Material's own error red. */
 @Immutable
 data class MoneyColors(val moneyIn: Color, val moneyOut: Color)
 
-private val LightMoneyColors = MoneyColors(moneyIn = Green45, moneyOut = Brick40)
-private val DarkMoneyColors = MoneyColors(moneyIn = Green80, moneyOut = Brick80)
+private val LightMoneyColors = MoneyColors(moneyIn = Green45, moneyOut = LightColorScheme.error)
+private val DarkMoneyColors = MoneyColors(moneyIn = Green80, moneyOut = DarkColorScheme.error)
 
 private val LocalMoneyColors = staticCompositionLocalOf { LightMoneyColors }
 

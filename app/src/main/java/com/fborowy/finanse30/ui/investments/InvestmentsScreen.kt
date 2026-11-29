@@ -219,7 +219,7 @@ private fun AmountLine(
 private fun GainLine(label: String, gains: List<CurrencyGain>) {
     val color = when {
         gains.all { it.amountMinor >= 0 } -> MaterialTheme.moneyColors.moneyIn
-        gains.all { it.amountMinor < 0 } -> MaterialTheme.colorScheme.error
+        gains.all { it.amountMinor < 0 } -> MaterialTheme.moneyColors.moneyOut
         else -> MaterialTheme.colorScheme.onSurface
     }
     val text = gains.map { gainText(it) }.joinToString(stringResource(R.string.amounts_separator))
