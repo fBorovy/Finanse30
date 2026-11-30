@@ -406,6 +406,13 @@ internal interface PayeeRuleDao {
     @Query("SELECT * FROM payee_rules ORDER BY keyword")
     suspend fun getAll(): List<PayeeRuleEntity>
 
+    /** In no particular order; the repository sorts by Polish rules, which SQLite lacks. */
+    @Query("SELECT * FROM payee_rules")
+    fun observeAll(): Flow<List<PayeeRuleEntity>>
+
+    @Query("DELETE FROM payee_rules WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: Collection<Long>)
+
     /** A rule whose keyword already exists, ignoring case, is replaced. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(rule: PayeeRuleEntity)

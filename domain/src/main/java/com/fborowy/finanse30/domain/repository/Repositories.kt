@@ -256,6 +256,11 @@ interface ImportRepository {
 
     suspend fun getPayeeRules(): List<PayeeRule>
 
+    /** The rules imports remember, sorted by keyword. */
+    fun observePayeeRules(): Flow<List<PayeeRule>>
+
+    suspend fun deletePayeeRules(ids: Collection<Long>)
+
     /** Saves the whole [batch] in one database transaction, so a failure stores nothing. */
     suspend fun saveImport(batch: ImportBatch)
 

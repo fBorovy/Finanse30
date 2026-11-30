@@ -544,6 +544,12 @@ private fun BalanceEntryEntity.toDomain() = BalanceEntry(
     currencyCode = currencyCode,
 )
 
+private fun PayeeRuleEntity.toDomain(): PayeeRule {
+    val target = categoryId?.let { PayeeRuleTarget.Category(it) }
+        ?: PayeeRuleTarget.OwnAccount(checkNotNull(transferAccountId) { "Rule $id has no target" })
+    return PayeeRule(id, keyword, target, title)
+}
+
 internal class ImportRepositoryImpl @Inject constructor(
     private val database: FinanseDatabase,
     private val transactionDao: TransactionDao,
@@ -558,10 +564,13 @@ internal class ImportRepositoryImpl @Inject constructor(
             transactionDao.findImportKeys(chunk) + transferDao.findImportKeys(chunk)
         }
 
-    override suspend fun getPayeeRules(): List<PayeeRule> = payeeRuleDao.getAll().map { rule ->
-        val target = rule.categoryId?.let { PayeeRuleTarget.Category(it) }
-            ?: PayeeRuleTarget.OwnAccount(checkNotNull(rule.transferAccountId) { "Rule ${rule.id} has no target" })
-        PayeeRule(rule.id, rule.keyword, target, rule.title)
+    override suspend fun getPayeeRules(): List<PayeeRule> = payeeRuleDao.getAll().map { it.toDomain() }
+
+    override fun observePayeeRules(): Flow<List<PayeeRule>> =
+        payeeRuleDao.observeAll().map { rows -> rows.map { it.toDomain() }.sortedByPolishName { it.keyword } }
+
+    override suspend fun deletePayeeRules(ids: Collection<Long>) {
+        payeeRuleDao.deleteByIds(ids)
     }
 
     override suspend fun saveImport(batch: ImportBatch) {

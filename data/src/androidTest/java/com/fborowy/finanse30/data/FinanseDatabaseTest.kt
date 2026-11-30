@@ -1014,6 +1014,28 @@ class FinanseDatabaseTest {
     }
 
     @Test
+    fun payeeRulesAreObservedInPolishOrderAndDeletedById() = runBlocking {
+        val (_, broker) = twoAccounts()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        imports.saveImport(
+            ImportBatch(
+                rules = listOf(
+                    NewPayeeRule("ŻABKA", PayeeRuleTarget.Category(expense.id)),
+                    NewPayeeRule("ZOO", PayeeRuleTarget.Category(expense.id)),
+                    NewPayeeRule("REVOLUT", PayeeRuleTarget.OwnAccount(broker.id)),
+                ),
+            ),
+        )
+
+        val observed = imports.observePayeeRules().first()
+        assertEquals(listOf("REVOLUT", "ZOO", "ŻABKA"), observed.map { it.keyword })
+
+        imports.deletePayeeRules(observed.filter { it.keyword != "ZOO" }.map { it.id })
+
+        assertEquals(listOf("ZOO"), imports.observePayeeRules().first().map { it.keyword })
+    }
+
+    @Test
     fun manyKeysAreLookedUpDespiteSqliteLimits() = runBlocking {
         val (bank, _) = twoAccounts()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
