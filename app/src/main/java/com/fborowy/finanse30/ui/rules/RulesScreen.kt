@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.ui.rules
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,16 +16,23 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -66,12 +74,25 @@ fun RulesScreen(
         }
     }
     state.deletion?.let { DeleteRulesDialog(it, viewModel) }
+    BackHandler(enabled = state.isSelecting, onBack = viewModel::clearSelection)
 
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.rules_title), onBack) },
+        topBar = {
+            if (state.isSelecting) {
+                RulesSelectionTopBar(
+                    count = state.selected.size,
+                    onClose = viewModel::clearSelection,
+                    onDelete = viewModel::startDeleteSelected,
+                )
+            } else {
+                BackTopBar(stringResource(R.string.rules_title), onBack)
+            }
+        },
         floatingActionButton = {
-            FloatingActionButton(onClick = viewModel::startNew) {
-                Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.rule_new_title))
+            if (!state.isSelecting) {
+                FloatingActionButton(onClick = viewModel::startNew) {
+                    Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.rule_new_title))
+                }
             }
         },
     ) { padding ->
@@ -91,16 +112,35 @@ fun RulesScreen(
                 contentPadding = PaddingValues(bottom = 88.dp),
             ) {
                 items(state.rules, key = { it.rule.id }) { item ->
+                    val id = item.rule.id
+                    val isSelected = id in state.selected
                     ListItem(
                         headlineContent = { Text(item.rule.keyword) },
                         supportingContent = { RuleDetails(item) },
-                        trailingContent = {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = stringResource(R.string.action_edit),
-                            )
+                        leadingContent = if (state.isSelecting) {
+                            { Checkbox(checked = isSelected, onCheckedChange = null) }
+                        } else {
+                            null
                         },
-                        modifier = Modifier.clickable { viewModel.open(item) },
+                        trailingContent = {
+                            if (!state.isSelecting) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = stringResource(R.string.action_edit),
+                                )
+                            }
+                        },
+                        colors = if (isSelected) {
+                            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        } else {
+                            ListItemDefaults.colors()
+                        },
+                        // Taps edit the rule, or select it while rules are being selected; a long press always selects.
+                        modifier = Modifier.combinedClickable(
+                            onLongClickLabel = stringResource(R.string.action_select),
+                            onClick = { if (state.isSelecting) viewModel.toggleSelection(id) else viewModel.open(item) },
+                            onLongClick = { viewModel.toggleSelection(id) },
+                        ),
                     )
                 }
             }
@@ -210,6 +250,25 @@ private fun RuleDialog(editor: RuleEditor, state: RulesUiState, viewModel: Rules
                     }
                 }
                 TextButton(onClick = viewModel::dismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+/** Replaces the normal top bar while rules are selected. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RulesSelectionTopBar(count: Int, onClose: () -> Unit, onDelete: () -> Unit) {
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.action_cancel_selection))
+            }
+        },
+        title = { Text(stringResource(R.string.selection_count, count)) },
+        actions = {
+            IconButton(onClick = onDelete) {
+                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete))
             }
         },
     )

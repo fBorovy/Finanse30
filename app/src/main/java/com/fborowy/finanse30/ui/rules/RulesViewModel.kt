@@ -69,7 +69,11 @@ data class RulesUiState(
     val accounts: List<Account> = emptyList(),
     val editor: RuleEditor? = null,
     val deletion: RuleDeletion? = null,
+    /** Ids of the rules selected for deleting together; empty when not selecting. */
+    val selected: Set<Long> = emptySet(),
 ) {
+    val isSelecting: Boolean get() = selected.isNotEmpty()
+
     fun categoriesOf(kind: RuleKind): List<Category> = when (kind) {
         RuleKind.EXPENSE -> expenseCategories
         RuleKind.INCOME -> incomeCategories
@@ -90,6 +94,7 @@ class RulesViewModel @Inject constructor(
 
     private val editor = MutableStateFlow<RuleEditor?>(null)
     private val deletion = MutableStateFlow<RuleDeletion?>(null)
+    private val selected = MutableStateFlow<Set<Long>>(emptySet())
 
     var keyword by mutableStateOf("")
         private set
@@ -106,8 +111,8 @@ class RulesViewModel @Inject constructor(
         categoryRepository.observeCategories(TransactionType.EXPENSE),
         categoryRepository.observeCategories(TransactionType.INCOME),
         accountRepository.observeAccounts(),
-        combine(editor, deletion, ::Pair),
-    ) { rules, expenseCategories, incomeCategories, accounts, (editor, deletion) ->
+        combine(editor, deletion, selected, ::Triple),
+    ) { rules, expenseCategories, incomeCategories, accounts, (editor, deletion, selected) ->
         val categories = (expenseCategories + incomeCategories).associateBy { it.id }
         val accountNames = accounts.associate { it.id to it.name }
         RulesUiState(
@@ -126,6 +131,8 @@ class RulesViewModel @Inject constructor(
             accounts = accounts,
             editor = editor,
             deletion = deletion,
+            // A rule that's gone, such as with its deleted Konto, is no longer selected.
+            selected = selected.filterTo(mutableSetOf()) { id -> rules.any { it.id == id } },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RulesUiState())
 
@@ -245,9 +252,21 @@ class RulesViewModel @Inject constructor(
         deletion.value = RuleDeletion(listOf(current.id), keyword)
     }
 
+    fun toggleSelection(id: Long) = selected.update { if (id in it) it - id else it + id }
+
+    fun clearSelection() {
+        selected.value = emptySet()
+    }
+
+    fun startDeleteSelected() {
+        val ids = uiState.value.selected.toList()
+        if (ids.isNotEmpty()) deletion.value = RuleDeletion(ids, keyword = null)
+    }
+
     fun confirmDelete() {
         val ids = deletion.value?.ids ?: return
         deletion.value = null
+        selected.update { it - ids.toSet() }
         viewModelScope.launch { importRepository.deletePayeeRules(ids) }
     }
 
