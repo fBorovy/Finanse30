@@ -316,7 +316,11 @@
     <string name="rules_empty">Reguła zapisuje się, gdy przy imporcie zaznaczysz „Zapamiętaj dla płatności zawierających”. Uzupełnia wtedy kolejne płatności z tym słowem.</string>
     <string name="rule_target">%1$s · %2$s</string>
     <string name="rule_title_value">Tytuł: %1$s</string>
-    <string name="profile_delete_title">Usunąć profil „%1$s”?</string>
+    <string name="rule_edit_title">Edytuj regułę</string>
+    <string name="rule_keyword">Słowo kluczowe</string>
+    <string name="rule_keyword_hint">Pasuje do płatności, których nazwa je zawiera</string>
+    <string name="rule_keyword_blank">Podaj słowo kluczowe</string>
+    <string name="rule_keyword_taken">Reguła z tym słowem już istnieje</string>    <string name="profile_delete_title">Usunąć profil „%1$s”?</string>
     <string name="accounts_title">Konta</string>
     <string name="accounts_hint">Konto to każde miejsce z pieniędzmi: rachunek w banku, gotówka, skarbonka albo konto maklerskie.</string>
     <string name="account_is_investment">Konto inwestycyjne</string>
