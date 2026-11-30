@@ -315,6 +315,8 @@
     <string name="rules_title">Reguły importu</string>
     <string name="rules_empty">Reguła zapisuje się, gdy przy imporcie zaznaczysz „Zapamiętaj dla płatności zawierających”. Uzupełnia wtedy kolejne płatności z tym słowem. Możesz też dodać ją przyciskiem +.</string>
     <string name="rule_new_title">Nowa reguła</string>
+    <string name="rules_from_import_note">Zmiany zadziałają przy następnym wyborze pliku.</string>
+    <string name="import_open_rules">Reguły</string>
     <string name="rule_target">%1$s · %2$s</string>
     <string name="rule_title_value">Tytuł: %1$s</string>
     <string name="rule_edit_title">Edytuj regułę</string>

@@ -43,6 +43,9 @@ import com.fborowy.finanse30.ui.transactionform.TRANSFER_ID_ARG
 import com.fborowy.finanse30.ui.transactionform.TransactionFormScreen
 import com.fborowy.finanse30.ui.transactions.TransactionsScreen
 
+/** True when the rules screen was opened from an import, whose preview the changes don't reach. */
+private const val FROM_IMPORT_ARG = "fromImport"
+
 private object Routes {
     const val TRANSACTIONS = "transactions"
     const val ACCOUNTS = "accounts"
@@ -58,8 +61,9 @@ private object Routes {
     const val OWNERS = "owners"
     const val IMPORT = "import"
     const val PROFILES = "import-profiles"
-    const val RULES = "payee-rules"
+    const val RULES = "payee-rules?$FROM_IMPORT_ARG={$FROM_IMPORT_ARG}"
 
+    fun rules(fromImport: Boolean) = "payee-rules?$FROM_IMPORT_ARG=$fromImport"
     fun account(accountId: Long) = "account/$accountId"
     fun editTransaction(id: Long) = "edit-transaction/$id"
     fun editTransfer(id: Long) = "edit-transfer/$id"
@@ -141,7 +145,7 @@ fun FinanseNavHost() {
                     onOpenOwners = { open(Routes.OWNERS) },
                     onOpenImport = { open(Routes.IMPORT) },
                     onOpenProfiles = { open(Routes.PROFILES) },
-                    onOpenRules = { open(Routes.RULES) },
+                    onOpenRules = { open(Routes.rules(fromImport = false)) },
                 )
             }
             composable(Routes.ACCOUNTS) {
@@ -187,13 +191,28 @@ fun FinanseNavHost() {
                 OwnersScreen(onBack = goBack)
             }
             composable(Routes.IMPORT) {
-                ImportScreen(onBack = goBack, onFinished = goBack)
+                ImportScreen(
+                    onBack = goBack,
+                    onFinished = goBack,
+                    onOpenRules = { open(Routes.rules(fromImport = true)) },
+                )
             }
             composable(Routes.PROFILES) {
                 ProfilesScreen(onBack = goBack)
             }
-            composable(Routes.RULES) {
-                RulesScreen(onBack = goBack)
+            composable(
+                route = Routes.RULES,
+                arguments = listOf(
+                    navArgument(FROM_IMPORT_ARG) {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
+            ) { entry ->
+                RulesScreen(
+                    onBack = goBack,
+                    isFromImport = entry.arguments?.getBoolean(FROM_IMPORT_ARG) == true,
+                )
             }
         }
     }

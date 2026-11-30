@@ -75,6 +75,7 @@ import kotlinx.coroutines.launch
 fun ImportScreen(
     onBack: () -> Unit,
     onFinished: () -> Unit,
+    onOpenRules: () -> Unit,
     viewModel: ImportViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -146,7 +147,11 @@ fun ImportScreen(
     var lastShown by remember(problemRows) { mutableIntStateOf(-1) }
 
     Scaffold(
-        topBar = { BackTopBar(stringResource(R.string.import_title), onBack) },
+        topBar = {
+            BackTopBar(stringResource(R.string.import_title), onBack) {
+                TextButton(onClick = onOpenRules) { Text(stringResource(R.string.import_open_rules)) }
+            }
+        },
         bottomBar = {
             if (state.stage == ImportStage.PREVIEW && state.hasAnythingToSave) {
                 SaveBar(

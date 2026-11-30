@@ -53,6 +53,7 @@ import com.fborowy.finanse30.ui.components.SelectionField
 @Composable
 fun RulesScreen(
     onBack: () -> Unit,
+    isFromImport: Boolean,
     viewModel: RulesViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -96,54 +97,65 @@ fun RulesScreen(
             }
         },
     ) { padding ->
-        if (state.isLoaded && state.rules.isEmpty()) {
-            Text(
-                text = stringResource(R.string.rules_empty),
-                modifier = Modifier
-                    .padding(padding)
-                    .padding(16.dp),
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(padding),
-                // Room for the + button under the last rule.
-                contentPadding = PaddingValues(bottom = 88.dp),
-            ) {
-                items(state.rules, key = { it.rule.id }) { item ->
-                    val id = item.rule.id
-                    val isSelected = id in state.selected
-                    ListItem(
-                        headlineContent = { Text(item.rule.keyword) },
-                        supportingContent = { RuleDetails(item) },
-                        leadingContent = if (state.isSelecting) {
-                            { Checkbox(checked = isSelected, onCheckedChange = null) }
-                        } else {
-                            null
-                        },
-                        trailingContent = {
-                            if (!state.isSelecting) {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = stringResource(R.string.action_edit),
-                                )
-                            }
-                        },
-                        colors = if (isSelected) {
-                            ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                        } else {
-                            ListItemDefaults.colors()
-                        },
-                        // Taps edit the rule, or select it while rules are being selected; a long press always selects.
-                        modifier = Modifier.combinedClickable(
-                            onLongClickLabel = stringResource(R.string.action_select),
-                            onClick = { if (state.isSelecting) viewModel.toggleSelection(id) else viewModel.open(item) },
-                            onLongClick = { viewModel.toggleSelection(id) },
-                        ),
-                    )
-                }
+        Column(modifier = Modifier.padding(padding)) {
+            if (isFromImport) {
+                Text(
+                    text = stringResource(R.string.rules_from_import_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
+            RulesList(state, viewModel)
+        }
+    }
+}
+
+@Composable
+private fun RulesList(state: RulesUiState, viewModel: RulesViewModel) {
+    if (state.isLoaded && state.rules.isEmpty()) {
+        Text(
+            text = stringResource(R.string.rules_empty),
+            modifier = Modifier.padding(16.dp),
+        )
+        return
+    }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        // Room for the + button under the last rule.
+        contentPadding = PaddingValues(bottom = 88.dp),
+    ) {
+        items(state.rules, key = { it.rule.id }) { item ->
+            val id = item.rule.id
+            val isSelected = id in state.selected
+            ListItem(
+                headlineContent = { Text(item.rule.keyword) },
+                supportingContent = { RuleDetails(item) },
+                leadingContent = if (state.isSelecting) {
+                    { Checkbox(checked = isSelected, onCheckedChange = null) }
+                } else {
+                    null
+                },
+                trailingContent = {
+                    if (!state.isSelecting) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.action_edit),
+                        )
+                    }
+                },
+                colors = if (isSelected) {
+                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                } else {
+                    ListItemDefaults.colors()
+                },
+                // Taps edit the rule, or select it while rules are being selected; a long press always selects.
+                modifier = Modifier.combinedClickable(
+                    onLongClickLabel = stringResource(R.string.action_select),
+                    onClick = { if (state.isSelecting) viewModel.toggleSelection(id) else viewModel.open(item) },
+                    onLongClick = { viewModel.toggleSelection(id) },
+                ),
+            )
         }
     }
 }
