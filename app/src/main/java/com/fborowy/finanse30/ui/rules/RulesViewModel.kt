@@ -40,10 +40,10 @@ enum class RuleKind(val type: TransactionType?) {
 
 /**
  * The rule being edited, without its keyword and title, which the ViewModel holds as Compose state.
- * [keywordError] is BLANK_KEYWORD or KEYWORD_TAKEN.
+ * [id] is null for a new rule. [keywordError] is BLANK_KEYWORD or KEYWORD_TAKEN.
  */
 data class RuleEditor(
-    val id: Long,
+    val id: Long?,
     val kind: RuleKind,
     val categoryId: Long? = null,
     val accountId: Long? = null,
@@ -129,6 +129,13 @@ class RulesViewModel @Inject constructor(
         }
     }
 
+    /** Opens an empty dialog for a rule typed by hand, an expense by default. */
+    fun startNew() {
+        keyword = ""
+        title = ""
+        editor.value = RuleEditor(id = null, kind = RuleKind.EXPENSE)
+    }
+
     fun onKeywordChange(value: String) {
         keyword = value
         editor.update { it?.copy(keywordError = null) }
@@ -184,6 +191,7 @@ class RulesViewModel @Inject constructor(
     /** Asks to confirm deleting the rule being edited, in place of its dialog. */
     fun startDeleteEdited() {
         val current = editor.value ?: return
+        if (current.id == null) return
         val keyword = uiState.value.rules.find { it.rule.id == current.id }?.rule?.keyword
         editor.value = null
         deletion.value = RuleDeletion(listOf(current.id), keyword)

@@ -3,6 +3,7 @@ package com.fborowy.finanse30.ui.rules
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,8 +14,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +53,11 @@ fun RulesScreen(
 
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.rules_title), onBack) },
+        floatingActionButton = {
+            FloatingActionButton(onClick = viewModel::startNew) {
+                Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.rule_new_title))
+            }
+        },
     ) { padding ->
         if (state.isLoaded && state.rules.isEmpty()) {
             Text(
@@ -59,7 +67,13 @@ fun RulesScreen(
                     .padding(16.dp),
             )
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                // Room for the + button under the last rule.
+                contentPadding = PaddingValues(bottom = 88.dp),
+            ) {
                 items(state.rules, key = { it.rule.id }) { item ->
                     ListItem(
                         headlineContent = { Text(item.rule.keyword) },
@@ -102,7 +116,7 @@ private val KIND_OPTIONS = listOf(
 private fun RuleDialog(editor: RuleEditor, state: RulesUiState, viewModel: RulesViewModel) {
     AlertDialog(
         onDismissRequest = viewModel::dismiss,
-        title = { Text(stringResource(R.string.rule_edit_title)) },
+        title = { Text(stringResource(if (editor.id == null) R.string.rule_new_title else R.string.rule_edit_title)) },
         text = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -170,8 +184,10 @@ private fun RuleDialog(editor: RuleEditor, state: RulesUiState, viewModel: Rules
         },
         dismissButton = {
             Row {
-                TextButton(onClick = viewModel::startDeleteEdited) {
-                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                if (editor.id != null) {
+                    TextButton(onClick = viewModel::startDeleteEdited) {
+                        Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                    }
                 }
                 TextButton(onClick = viewModel::dismiss) { Text(stringResource(R.string.action_cancel)) }
             }
