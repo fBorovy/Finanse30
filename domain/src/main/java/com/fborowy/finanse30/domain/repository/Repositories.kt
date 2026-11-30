@@ -9,6 +9,7 @@ import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.ExchangeRate
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.OwnerName
+import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
@@ -258,6 +259,12 @@ interface ImportRepository {
 
     /** The rules imports remember, sorted by keyword. */
     fun observePayeeRules(): Flow<List<PayeeRule>>
+
+    /**
+     * Adds [rule], or updates the one with [id]. Returns false, saving nothing, when another rule
+     * has the same keyword, ignoring case.
+     */
+    suspend fun savePayeeRule(id: Long?, rule: NewPayeeRule): Boolean
 
     suspend fun deletePayeeRules(ids: Collection<Long>)
 

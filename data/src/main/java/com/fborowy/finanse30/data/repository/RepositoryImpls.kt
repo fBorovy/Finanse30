@@ -46,9 +46,12 @@ import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.ExchangeRate
 import com.fborowy.finanse30.domain.money.RateRequest
 import com.fborowy.finanse30.domain.model.ImportBatch
+import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
+import com.fborowy.finanse30.domain.model.normalizedRuleKeyword
+import com.fborowy.finanse30.domain.model.normalizedRuleTitle
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.AccountEntries
@@ -550,6 +553,14 @@ private fun PayeeRuleEntity.toDomain(): PayeeRule {
     return PayeeRule(id, keyword, target, title)
 }
 
+private fun NewPayeeRule.toEntity(id: Long = 0) = PayeeRuleEntity(
+    id = id,
+    keyword = normalizedRuleKeyword(keyword),
+    categoryId = (target as? PayeeRuleTarget.Category)?.categoryId,
+    transferAccountId = (target as? PayeeRuleTarget.OwnAccount)?.accountId,
+    title = normalizedRuleTitle(title),
+)
+
 internal class ImportRepositoryImpl @Inject constructor(
     private val database: FinanseDatabase,
     private val transactionDao: TransactionDao,
@@ -569,6 +580,20 @@ internal class ImportRepositoryImpl @Inject constructor(
     override fun observePayeeRules(): Flow<List<PayeeRule>> =
         payeeRuleDao.observeAll().map { rows -> rows.map { it.toDomain() }.sortedByPolishName { it.keyword } }
 
+    override suspend fun savePayeeRule(id: Long?, rule: NewPayeeRule): Boolean =
+        database.withTransaction {
+            val entity = rule.toEntity(id ?: 0)
+            val sameKeyword = payeeRuleDao.findByKeyword(entity.keyword)
+            when {
+                sameKeyword != null && sameKeyword.id != id -> false
+                id == null -> payeeRuleDao.insert(entity) != -1L
+                else -> {
+                    payeeRuleDao.update(entity)
+                    true
+                }
+            }
+        }
+
     override suspend fun deletePayeeRules(ids: Collection<Long>) {
         payeeRuleDao.deleteByIds(ids)
     }
@@ -581,17 +606,7 @@ internal class ImportRepositoryImpl @Inject constructor(
             batch.existingEntryKeys.transferKeys.forEach { (id, keys) ->
                 transferDao.setImportKeys(id, fromKey = keys.first, toKey = keys.second)
             }
-            batch.rules.forEach { (keyword, target, title) ->
-                payeeRuleDao.upsert(
-                    PayeeRuleEntity(
-                        // Upper case, because SQLite's NOCASE doesn't fold Polish letters.
-                        keyword = keyword.trim().uppercase(),
-                        categoryId = (target as? PayeeRuleTarget.Category)?.categoryId,
-                        transferAccountId = (target as? PayeeRuleTarget.OwnAccount)?.accountId,
-                        title = title?.trim()?.takeIf { it.isNotEmpty() },
-                    ),
-                )
-            }
+            batch.rules.forEach { payeeRuleDao.upsert(it.toEntity()) }
             batch.balances.forEach {
                 val epochDay = it.date.toEpochDay()
                 // The bank's balance wins over one typed in for the same day.

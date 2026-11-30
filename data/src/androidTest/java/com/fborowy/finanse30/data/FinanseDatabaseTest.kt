@@ -30,6 +30,7 @@ import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.ImportedTransaction
 import com.fborowy.finanse30.domain.model.ImportedTransfer
 import com.fborowy.finanse30.domain.model.NewPayeeRule
+import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
@@ -1033,6 +1034,30 @@ class FinanseDatabaseTest {
         imports.deletePayeeRules(observed.filter { it.keyword != "ZOO" }.map { it.id })
 
         assertEquals(listOf("ZOO"), imports.observePayeeRules().first().map { it.keyword })
+    }
+
+    @Test
+    fun aPayeeRuleTypedByHandIsAddedAndEditedButNotGivenAnotherRulesKeyword() = runBlocking {
+        val (_, broker) = twoAccounts()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+
+        assertTrue(imports.savePayeeRule(null, NewPayeeRule("żabka", PayeeRuleTarget.Category(expense.id))))
+        assertTrue(imports.savePayeeRule(null, NewPayeeRule("XTB", PayeeRuleTarget.OwnAccount(broker.id))))
+        val zabka = imports.getPayeeRules().single { it.keyword == "ŻABKA" }
+
+        assertFalse(imports.savePayeeRule(null, NewPayeeRule("Żabka", PayeeRuleTarget.OwnAccount(broker.id))))
+        assertFalse(imports.savePayeeRule(zabka.id, NewPayeeRule("xtb", PayeeRuleTarget.Category(expense.id))))
+        assertTrue(
+            imports.savePayeeRule(zabka.id, NewPayeeRule("ŻABKA NR 1", PayeeRuleTarget.OwnAccount(broker.id), " Sklep ")),
+        )
+
+        assertEquals(
+            setOf(
+                PayeeRule(zabka.id, "ŻABKA NR 1", PayeeRuleTarget.OwnAccount(broker.id), "Sklep"),
+                imports.getPayeeRules().single { it.keyword == "XTB" },
+            ),
+            imports.getPayeeRules().toSet(),
+        )
     }
 
     @Test

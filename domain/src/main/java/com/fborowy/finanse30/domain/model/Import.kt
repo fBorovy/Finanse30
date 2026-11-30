@@ -17,6 +17,12 @@ data class PayeeRule(val id: Long, val keyword: String, val target: PayeeRuleTar
 /** A rule an import saves, replacing any rule with the same keyword, ignoring case. */
 data class NewPayeeRule(val keyword: String, val target: PayeeRuleTarget, val title: String? = null)
 
+/** A keyword as rules store it: trimmed and in upper case, because SQLite's NOCASE doesn't fold Polish letters. */
+fun normalizedRuleKeyword(keyword: String): String = keyword.trim().uppercase()
+
+/** A title as rules store it: trimmed, and null when nothing is left. */
+fun normalizedRuleTitle(title: String?): String? = title?.trim()?.takeIf { it.isNotEmpty() }
+
 /** A transaction created by an import, with the key of the statement row it came from. */
 data class ImportedTransaction(val input: TransactionInput, val importKey: String)
 

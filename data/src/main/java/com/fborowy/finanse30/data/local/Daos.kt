@@ -413,6 +413,16 @@ internal interface PayeeRuleDao {
     @Query("DELETE FROM payee_rules WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: Collection<Long>)
 
+    @Query("SELECT * FROM payee_rules WHERE keyword = :keyword")
+    suspend fun findByKeyword(keyword: String): PayeeRuleEntity?
+
+    /** Returns -1 if the keyword already exists. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(rule: PayeeRuleEntity): Long
+
+    @Update
+    suspend fun update(rule: PayeeRuleEntity)
+
     /** A rule whose keyword already exists, ignoring case, is replaced. */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(rule: PayeeRuleEntity)
