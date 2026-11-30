@@ -38,6 +38,7 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.usecase.SaveRuleResult
 import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
 import com.fborowy.finanse30.ui.components.SelectionField
 
@@ -48,7 +49,22 @@ fun RulesScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    state.editor?.let { RuleDialog(it, state, viewModel) }
+    state.editor?.let { editor ->
+        RuleDialog(editor, state, viewModel)
+        if (editor.isCreatingTarget) {
+            NewNameDialog(
+                title = stringResource(
+                    if (editor.kind == RuleKind.TRANSFER) R.string.accounts_new else R.string.categories_new,
+                ),
+                label = stringResource(R.string.name_label),
+                name = viewModel.newTargetName,
+                error = editor.newTargetError,
+                onNameChange = viewModel::onNewTargetNameChange,
+                onConfirm = viewModel::createNewTarget,
+                onDismiss = viewModel::cancelNewTarget,
+            )
+        }
+    }
     state.deletion?.let { DeleteRulesDialog(it, viewModel) }
 
     Scaffold(
@@ -154,6 +170,8 @@ private fun RuleDialog(editor: RuleEditor, state: RulesUiState, viewModel: Rules
                         selected = state.accounts.find { it.id == editor.accountId },
                         optionLabel = { it.name },
                         onSelect = { viewModel.selectAccount(it.id) },
+                        newOptionLabel = stringResource(R.string.account_new),
+                        onNewOption = viewModel::startNewTarget,
                         isError = editor.isTargetMissing,
                         supportingText = stringResource(R.string.error_missing_account).takeIf { editor.isTargetMissing },
                     )
@@ -165,6 +183,8 @@ private fun RuleDialog(editor: RuleEditor, state: RulesUiState, viewModel: Rules
                         selected = categories.find { it.id == editor.categoryId },
                         optionLabel = { it.name },
                         onSelect = { viewModel.selectCategory(it.id) },
+                        newOptionLabel = stringResource(R.string.category_new),
+                        onNewOption = viewModel::startNewTarget,
                         isError = editor.isTargetMissing,
                         supportingText = stringResource(R.string.error_missing_category).takeIf { editor.isTargetMissing },
                     )

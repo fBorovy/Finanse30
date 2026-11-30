@@ -13,6 +13,9 @@ import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.ImportRepository
+import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
+import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
+import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.SavePayeeRuleUseCase
 import com.fborowy.finanse30.domain.usecase.SaveRuleResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -21,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -49,6 +53,9 @@ data class RuleEditor(
     val accountId: Long? = null,
     val keywordError: SaveRuleResult? = null,
     val isTargetMissing: Boolean = false,
+    /** True while the name of a new category or Konto for this rule is asked for. */
+    val isCreatingTarget: Boolean = false,
+    val newTargetError: AddNameResult? = null,
 )
 
 /** Rules waiting for the user to confirm their deletion. [keyword] names a single rule. */
@@ -74,9 +81,11 @@ data class RulesUiState(
 @HiltViewModel
 class RulesViewModel @Inject constructor(
     private val importRepository: ImportRepository,
-    categoryRepository: CategoryRepository,
-    accountRepository: AccountRepository,
+    private val categoryRepository: CategoryRepository,
+    private val accountRepository: AccountRepository,
     private val savePayeeRule: SavePayeeRuleUseCase,
+    private val addCategory: AddCategoryUseCase,
+    private val addAccount: AddAccountUseCase,
 ) : ViewModel() {
 
     private val editor = MutableStateFlow<RuleEditor?>(null)
@@ -86,6 +95,10 @@ class RulesViewModel @Inject constructor(
         private set
 
     var title by mutableStateOf("")
+        private set
+
+    /** The name of a new category or Konto typed from the rule dialog. */
+    var newTargetName by mutableStateOf("")
         private set
 
     val uiState: StateFlow<RulesUiState> = combine(
@@ -160,6 +173,41 @@ class RulesViewModel @Inject constructor(
     fun selectCategory(id: Long) = editor.update { it?.copy(categoryId = id, isTargetMissing = false) }
 
     fun selectAccount(id: Long) = editor.update { it?.copy(accountId = id, isTargetMissing = false) }
+
+    /** Asks for the name of a new category of the rule's type, or of a new Konto for a transfer. */
+    fun startNewTarget() {
+        newTargetName = ""
+        editor.update { it?.copy(isCreatingTarget = true, newTargetError = null) }
+    }
+
+    fun onNewTargetNameChange(value: String) {
+        newTargetName = value
+        editor.update { it?.copy(newTargetError = null) }
+    }
+
+    fun cancelNewTarget() = editor.update { it?.copy(isCreatingTarget = false, newTargetError = null) }
+
+    /** Adds the category or Konto and picks it for the rule. */
+    fun createNewTarget() {
+        val kind = editor.value?.kind ?: return
+        val name = newTargetName.trim()
+        viewModelScope.launch {
+            val type = kind.type
+            val result = if (type == null) addAccount(name) else addCategory(name, type)
+            if (result != AddNameResult.ADDED) {
+                editor.update { it?.copy(newTargetError = result) }
+                return@launch
+            }
+            if (type == null) {
+                val id = accountRepository.observeAccounts().first().first { it.name.equals(name, ignoreCase = true) }.id
+                editor.update { it?.copy(accountId = id, isCreatingTarget = false, isTargetMissing = false) }
+            } else {
+                val id = categoryRepository.observeCategories(type).first()
+                    .first { it.name.equals(name, ignoreCase = true) }.id
+                editor.update { it?.copy(categoryId = id, isCreatingTarget = false, isTargetMissing = false) }
+            }
+        }
+    }
 
     fun save() {
         val current = editor.value ?: return
