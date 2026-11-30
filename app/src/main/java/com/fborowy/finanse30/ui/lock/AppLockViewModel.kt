@@ -31,6 +31,10 @@ class AppLockViewModel @Inject constructor(
     private val lock = AppLockState()
     private val isLocked = MutableStateFlow(lock.isLocked)
 
+    /** Whether the lock is on, which also keeps the app's screen out of the recent-apps switcher. */
+    val isEnabled: StateFlow<Boolean> = settingsRepository.observeAppLockEnabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
     val uiState: StateFlow<AppLockUiState> = combine(
         // With the lock off the app counts as unlocked, so turning the lock on doesn't lock it at once.
         settingsRepository.observeAppLockEnabled().onEach { enabled -> if (!enabled) unlock() },

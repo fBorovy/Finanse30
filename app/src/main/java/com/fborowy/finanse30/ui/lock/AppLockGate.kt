@@ -51,6 +51,11 @@ fun AppLockGate(
     // Back would otherwise leave screens the user can't see, so it puts the app away instead.
     BackHandler(enabled = state == AppLockUiState.Locked) { activity.moveTaskToBack(true) }
 
+    // With the lock on, the recent-apps switcher shows a blank card instead of balances.
+    // Screenshots inside the app still work.
+    val isEnabled by viewModel.isEnabled.collectAsStateWithLifecycle()
+    LaunchedEffect(isEnabled) { activity.setRecentsScreenshotEnabled(!isEnabled) }
+
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val lifecycleState by lifecycle.currentStateAsState()
 
