@@ -323,6 +323,15 @@ class TransactionsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setTransactionSort(sort) }
     }
 
+    /** Whether opening the app asks for the phone's lock. */
+    val isAppLockEnabled: StateFlow<Boolean> = settingsRepository.observeAppLockEnabled()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** The screen asks for the phone's lock before turning the lock on, so the phone surely has one. */
+    fun setAppLockEnabled(enabled: Boolean) {
+        viewModelScope.launch { settingsRepository.setAppLockEnabled(enabled) }
+    }
+
     /** Adds [kind] to the kinds shown, or takes it away. Selected entries could get hidden, so they're unselected. */
     fun toggleKind(kind: EntryKind) {
         options.update { it.copy(kinds = if (kind in it.kinds) it.kinds - kind else it.kinds + kind) }

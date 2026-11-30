@@ -3,6 +3,8 @@
     <string name="lock_title">Aplikacja jest zablokowana</string>
     <string name="lock_unlock">Odblokuj</string>
     <string name="lock_prompt_title">Odblokuj Finanse 3.0</string>
+    <string name="lock_menu">Blokada aplikacji</string>
+    <string name="lock_needs_screen_lock">Najpierw ustaw blokadę ekranu w ustawieniach telefonu.</string>
 
     <string name="transactions_title">Transakcje</string>
     <string name="transactions_empty">Brak transakcji w tym okresie</string>

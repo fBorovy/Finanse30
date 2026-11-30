@@ -1,5 +1,6 @@
 package com.fborowy.finanse30.ui.transactions
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -57,11 +58,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -96,6 +100,7 @@ import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.transferLabel
 import com.fborowy.finanse30.ui.components.transferRoute
+import com.fborowy.finanse30.ui.lock.rememberPhoneLockPrompt
 import com.fborowy.finanse30.ui.theme.moneyColors
 import java.time.LocalDate
 import kotlinx.coroutines.launch
@@ -120,10 +125,24 @@ fun TransactionsScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
     val selection = state.selection
+    val isAppLockEnabled by viewModel.isAppLockEnabled.collectAsStateWithLifecycle()
+    val phoneLock = rememberPhoneLockPrompt()
+    val context = LocalContext.current
+    val needsScreenLock = stringResource(R.string.lock_needs_screen_lock)
 
     fun openFromMenu(open: () -> Unit) {
         isMenuOpen = false
         open()
+    }
+
+    // Turning the lock on asks for the phone's lock first, which also shows the phone has one.
+    fun toggleAppLock() {
+        isMenuOpen = false
+        when {
+            isAppLockEnabled -> viewModel.setAppLockEnabled(false)
+            phoneLock.isAvailable -> phoneLock.show(onSuccess = { viewModel.setAppLockEnabled(true) })
+            else -> Toast.makeText(context, needsScreenLock, Toast.LENGTH_LONG).show()
+        }
     }
 
     BackHandler(enabled = selection.isActive, onBack = viewModel::clearSelection)
@@ -214,6 +233,16 @@ fun TransactionsScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.owners_title)) },
                                     onClick = { openFromMenu(onOpenOwners) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.lock_menu)) },
+                                    trailingIcon = {
+                                        if (isAppLockEnabled) Icon(Icons.Default.Check, contentDescription = null)
+                                    },
+                                    onClick = ::toggleAppLock,
+                                    modifier = Modifier.semantics {
+                                        toggleableState = ToggleableState(isAppLockEnabled)
+                                    },
                                 )
                             }
                         }
