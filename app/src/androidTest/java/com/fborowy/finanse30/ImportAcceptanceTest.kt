@@ -214,6 +214,64 @@ class ImportAcceptanceTest {
     }
 
     @Test
+    fun aTitleTypedOnARowARuleFilledInUpdatesTheRule() {
+        val account = "Rachunek ${Random.nextInt(1000, 10000)}"
+        val oldTitle = "Kawiarnia na rogu ${Random.nextInt(1000, 10000)}"
+        val newTitle = "Kawiarnia przy parku ${Random.nextInt(1000, 10000)}"
+        val shop = uniquePayee()
+        val keyword = shop.uppercase()
+        val ruleHint = hasText(string(R.string.import_rule, keyword))
+
+        // The first import saves a rule that gives the payee's entries the old title.
+        answerFilePickerWith(statementFile(shop))
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(string(R.string.account_new))
+        addInDialog(account)
+        waitUntilCount(hasText(shop), 2)
+        composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
+        chooseFromMenu(GROCERY)
+        composeRule.onAllNodes(hasSetTextAction() and hasText(shop)).onFirst().performTextReplacement(oldTitle)
+        Espresso.closeSoftKeyboard()
+        waitUntilCount(hasSetTextAction() and hasText(oldTitle), 2)
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+        waitUntilCount(hasText(oldTitle) and hasText("$GROCERY · $account ·", substring = true), 2)
+
+        // In the next import the rule fills in both rows; a title typed on one makes it the user's own.
+        answerFilePickerWith(statementFile(shop, firstReference = 3, amounts = "3,10" to "4,20"))
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(account)
+        waitUntilCount(ruleHint, 2)
+        waitUntilCount(hasSetTextAction() and hasText(oldTitle), 2)
+        composeRule.onAllNodes(hasSetTextAction() and hasText(oldTitle)).onFirst().performTextReplacement(newTitle)
+        Espresso.closeSoftKeyboard()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(ruleHint).fetchSemanticsNodes().size == 1 }
+        composeRule.onNode(hasSetTextAction() and hasText(oldTitle)).assertExists()
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+        waitUntilExists(hasText(newTitle) and hasText("$GROCERY · $account ·", substring = true))
+
+        // Saving gave the rule the new title.
+        composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        chooseFromMenu(string(R.string.rules_title))
+        val rule = hasText(keyword) and hasText(string(R.string.rule_title_value, newTitle))
+        waitUntilExists(rule)
+        composeRule.onNode(rule).performClick()
+        waitUntilExists(hasText(string(R.string.rule_edit_title)))
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        waitUntilExists(hasText(string(R.string.rule_delete_title, keyword)))
+        composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(keyword)).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        waitUntilExists(hasText(string(R.string.transactions_title)))
+
+        repeat(3) { deleteTransaction(oldTitle) }
+        deleteTransaction(newTitle)
+    }
+
+    @Test
     fun switchingTheAccountAfterChangingRowsAsksFirstBecauseTheChangesAreLost() {
         val first = "Rachunek ${Random.nextInt(1000, 10000)}"
         val second = "Rachunek ${Random.nextInt(1000, 10000)}"
