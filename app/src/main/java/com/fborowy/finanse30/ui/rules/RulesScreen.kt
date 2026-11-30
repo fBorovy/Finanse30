@@ -3,6 +3,7 @@ package com.fborowy.finanse30.ui.rules
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -23,6 +25,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -43,6 +46,7 @@ fun RulesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     state.editor?.let { RuleDialog(it, state, viewModel) }
+    state.deletion?.let { DeleteRulesDialog(it, viewModel) }
 
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.rules_title), onBack) },
@@ -165,7 +169,35 @@ private fun RuleDialog(editor: RuleEditor, state: RulesUiState, viewModel: Rules
             TextButton(onClick = viewModel::save) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
-            TextButton(onClick = viewModel::dismiss) { Text(stringResource(R.string.action_cancel)) }
+            Row {
+                TextButton(onClick = viewModel::startDeleteEdited) {
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                }
+                TextButton(onClick = viewModel::dismiss) { Text(stringResource(R.string.action_cancel)) }
+            }
+        },
+    )
+}
+
+@Composable
+private fun DeleteRulesDialog(deletion: RuleDeletion, viewModel: RulesViewModel) {
+    AlertDialog(
+        onDismissRequest = viewModel::cancelDelete,
+        title = {
+            Text(
+                if (deletion.keyword != null) {
+                    stringResource(R.string.rule_delete_title, deletion.keyword)
+                } else {
+                    pluralStringResource(R.plurals.rules_delete_title, deletion.ids.size, deletion.ids.size)
+                },
+            )
+        },
+        text = { Text(stringResource(R.string.rule_delete_message)) },
+        confirmButton = {
+            TextButton(onClick = viewModel::confirmDelete) { Text(stringResource(R.string.action_delete)) }
+        },
+        dismissButton = {
+            TextButton(onClick = viewModel::cancelDelete) { Text(stringResource(R.string.action_cancel)) }
         },
     )
 }

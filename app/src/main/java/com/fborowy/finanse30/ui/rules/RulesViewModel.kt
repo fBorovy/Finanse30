@@ -51,6 +51,9 @@ data class RuleEditor(
     val isTargetMissing: Boolean = false,
 )
 
+/** Rules waiting for the user to confirm their deletion. [keyword] names a single rule. */
+data class RuleDeletion(val ids: List<Long>, val keyword: String?)
+
 data class RulesUiState(
     val rules: List<RuleItem> = emptyList(),
     val isLoaded: Boolean = false,
@@ -58,6 +61,7 @@ data class RulesUiState(
     val incomeCategories: List<Category> = emptyList(),
     val accounts: List<Account> = emptyList(),
     val editor: RuleEditor? = null,
+    val deletion: RuleDeletion? = null,
 ) {
     fun categoriesOf(kind: RuleKind): List<Category> = when (kind) {
         RuleKind.EXPENSE -> expenseCategories
@@ -69,13 +73,14 @@ data class RulesUiState(
 /** The payee rules imports remember, so the user can see and change them. */
 @HiltViewModel
 class RulesViewModel @Inject constructor(
-    importRepository: ImportRepository,
+    private val importRepository: ImportRepository,
     categoryRepository: CategoryRepository,
     accountRepository: AccountRepository,
     private val savePayeeRule: SavePayeeRuleUseCase,
 ) : ViewModel() {
 
     private val editor = MutableStateFlow<RuleEditor?>(null)
+    private val deletion = MutableStateFlow<RuleDeletion?>(null)
 
     var keyword by mutableStateOf("")
         private set
@@ -88,8 +93,8 @@ class RulesViewModel @Inject constructor(
         categoryRepository.observeCategories(TransactionType.EXPENSE),
         categoryRepository.observeCategories(TransactionType.INCOME),
         accountRepository.observeAccounts(),
-        editor,
-    ) { rules, expenseCategories, incomeCategories, accounts, editor ->
+        combine(editor, deletion, ::Pair),
+    ) { rules, expenseCategories, incomeCategories, accounts, (editor, deletion) ->
         val categories = (expenseCategories + incomeCategories).associateBy { it.id }
         val accountNames = accounts.associate { it.id to it.name }
         RulesUiState(
@@ -107,6 +112,7 @@ class RulesViewModel @Inject constructor(
             incomeCategories = incomeCategories,
             accounts = accounts,
             editor = editor,
+            deletion = deletion,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RulesUiState())
 
@@ -173,5 +179,23 @@ class RulesViewModel @Inject constructor(
 
     fun dismiss() {
         editor.value = null
+    }
+
+    /** Asks to confirm deleting the rule being edited, in place of its dialog. */
+    fun startDeleteEdited() {
+        val current = editor.value ?: return
+        val keyword = uiState.value.rules.find { it.rule.id == current.id }?.rule?.keyword
+        editor.value = null
+        deletion.value = RuleDeletion(listOf(current.id), keyword)
+    }
+
+    fun confirmDelete() {
+        val ids = deletion.value?.ids ?: return
+        deletion.value = null
+        viewModelScope.launch { importRepository.deletePayeeRules(ids) }
+    }
+
+    fun cancelDelete() {
+        deletion.value = null
     }
 }
