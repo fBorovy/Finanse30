@@ -1,5 +1,7 @@
 # Finanse 3.0
 
+[![CI](https://github.com/fBorovy/Finanse30/actions/workflows/ci.yml/badge.svg)](https://github.com/fBorovy/Finanse30/actions/workflows/ci.yml)
+
 A personal finance tracker for Android. It keeps track of expenses, incomes and transfers across all
 your accounts (cash, bank accounts, investment accounts) and in any currency, and shows where the
 money goes. Everything stays on the phone: there is no sign-in and no server.
