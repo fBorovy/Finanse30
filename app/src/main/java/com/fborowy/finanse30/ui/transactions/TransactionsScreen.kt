@@ -120,6 +120,7 @@ fun TransactionsScreen(
     onOpenOwners: () -> Unit,
     onOpenImport: () -> Unit,
     onOpenProfiles: () -> Unit,
+    onOpenRules: () -> Unit,
     viewModel: TransactionsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -229,6 +230,10 @@ fun TransactionsScreen(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.profiles_title)) },
                                     onClick = { openFromMenu(onOpenProfiles) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.rules_title)) },
+                                    onClick = { openFromMenu(onOpenRules) },
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.owners_title)) },

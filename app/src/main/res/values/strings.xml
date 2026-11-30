@@ -312,6 +312,10 @@
     <string name="profiles_title">Profile importu</string>
     <string name="profiles_empty">Profil zapisuje się, gdy przy imporcie dopasujesz kolumny banku, którego aplikacja nie zna.</string>
     <string name="profile_bank_name">Nazwa banku</string>
+    <string name="rules_title">Reguły importu</string>
+    <string name="rules_empty">Reguła zapisuje się, gdy przy imporcie zaznaczysz „Zapamiętaj dla płatności zawierających”. Uzupełnia wtedy kolejne płatności z tym słowem.</string>
+    <string name="rule_target">%1$s · %2$s</string>
+    <string name="rule_title_value">Tytuł: %1$s</string>
     <string name="profile_delete_title">Usunąć profil „%1$s”?</string>
     <string name="accounts_title">Konta</string>
     <string name="accounts_hint">Konto to każde miejsce z pieniędzmi: rachunek w banku, gotówka, skarbonka albo konto maklerskie.</string>

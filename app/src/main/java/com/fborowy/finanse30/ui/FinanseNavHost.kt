@@ -36,6 +36,7 @@ import com.fborowy.finanse30.ui.groups.GroupsScreen
 import com.fborowy.finanse30.ui.owners.OwnersScreen
 import com.fborowy.finanse30.ui.investments.InvestmentsScreen
 import com.fborowy.finanse30.ui.profiles.ProfilesScreen
+import com.fborowy.finanse30.ui.rules.RulesScreen
 import com.fborowy.finanse30.ui.statementimport.ImportScreen
 import com.fborowy.finanse30.ui.transactionform.TRANSACTION_ID_ARG
 import com.fborowy.finanse30.ui.transactionform.TRANSFER_ID_ARG
@@ -57,6 +58,7 @@ private object Routes {
     const val OWNERS = "owners"
     const val IMPORT = "import"
     const val PROFILES = "import-profiles"
+    const val RULES = "payee-rules"
 
     fun account(accountId: Long) = "account/$accountId"
     fun editTransaction(id: Long) = "edit-transaction/$id"
@@ -139,6 +141,7 @@ fun FinanseNavHost() {
                     onOpenOwners = { open(Routes.OWNERS) },
                     onOpenImport = { open(Routes.IMPORT) },
                     onOpenProfiles = { open(Routes.PROFILES) },
+                    onOpenRules = { open(Routes.RULES) },
                 )
             }
             composable(Routes.ACCOUNTS) {
@@ -188,6 +191,9 @@ fun FinanseNavHost() {
             }
             composable(Routes.PROFILES) {
                 ProfilesScreen(onBack = goBack)
+            }
+            composable(Routes.RULES) {
+                RulesScreen(onBack = goBack)
             }
         }
     }
