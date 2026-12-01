@@ -1,421 +1,394 @@
 <resources>
     <string name="app_name">Finanse 3.0</string>
-    <string name="lock_title">Aplikacja jest zablokowana</string>
-    <string name="lock_unlock">Odblokuj</string>
-    <string name="lock_prompt_title">Odblokuj Finanse 3.0</string>
-    <string name="lock_menu">Blokada aplikacji</string>
-    <string name="lock_needs_screen_lock">Najpierw ustaw blokadę ekranu w ustawieniach telefonu.</string>
+    <string name="lock_title">The app is locked</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_prompt_title">Unlock Finanse 3.0</string>
+    <string name="lock_menu">App lock</string>
+    <string name="lock_needs_screen_lock">Set up a screen lock in your phone’s settings first.</string>
 
-    <string name="transactions_title">Transakcje</string>
-    <string name="transactions_empty">Brak transakcji w tym okresie</string>
-    <string name="transactions_empty_filtered">Brak pasujących wpisów w tym okresie</string>
-    <string name="filter_all_accounts">Wszystkie konta</string>
-    <string name="filter_all_categories">Wszystkie kategorie</string>
-    <string name="filter_all_currencies">Wszystkie waluty</string>
-    <string name="filter_categories_title">Kategorie</string>
+    <string name="transactions_title">Transactions</string>
+    <string name="transactions_empty">No transactions in this period</string>
+    <string name="transactions_empty_filtered">No matching entries in this period</string>
+    <string name="filter_all_accounts">All accounts</string>
+    <string name="filter_all_categories">All categories</string>
+    <string name="filter_all_currencies">All currencies</string>
+    <string name="filter_categories_title">Categories</string>
     <plurals name="filter_categories_count">
-        <item quantity="one">%d kategoria</item>
-        <item quantity="few">%d kategorie</item>
-        <item quantity="many">%d kategorii</item>
-        <item quantity="other">%d kategorii</item>
+        <item quantity="one">%d category</item>
+        <item quantity="other">%d categories</item>
     </plurals>
-    <string name="filter_transfers">Przelewy</string>
-    <string name="filter_corrections">Korekty salda</string>
+    <string name="filter_transfers">Transfers</string>
+    <string name="filter_corrections">Balance corrections</string>
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
-    <string name="amount_expense">−%1$s %2$s</string>
-    <string name="amount_income">+%1$s %2$s</string>
-    <string name="linked_spent">Wydano</string>
-    <string name="linked_paid_back">Odzyskano</string>
-    <string name="linked_received">Wpłynęło</string>
-    <string name="linked_covered">Pokryte koszty</string>
-    <string name="refund_section_title">Pokrywa wydatki</string>
-    <string name="refund_section_hint">Część przychodu, która oddaje pieniądze za wydatek (zwrot, odsprzedaż), nie liczy się jako przychód, tylko zmniejsza ten wydatek w jego miesiącu. Reszta liczy się jako przychód, np. zysk ze sprzedaży.</string>
-    <string name="refund_add">Dodaj wydatek</string>
-    <string name="refund_choose_title">Wybierz wydatek</string>
-    <string name="refund_search">Szukaj po tytule</string>
-    <string name="refund_none_to_choose">Brak wydatków w tej walucie, z których coś zostało do pokrycia</string>
-    <string name="refund_left">Do pokrycia %1$s z %2$s %3$s · %4$s</string>
-    <string name="refund_amount">Pokryta kwota</string>
-    <string name="refund_remove">Usuń pokrycie: %1$s</string>
-    <string name="error_refund_other_currency">Ten wydatek jest w %1$s, a kwot się nie przelicza</string>
-    <string name="error_refund_more_than_left">Do pokrycia zostało tylko %1$s %2$s</string>
-    <string name="error_refunds_more_than_income">Pokryte kwoty są większe niż kwota przychodu</string>
-    <string name="amount_plain">%1$s %2$s</string>
-    <string name="amount_negative">−%1$s %2$s</string>
+    <string name="amount_expense">−%2$s %1$s</string>
+    <string name="amount_income">+%2$s %1$s</string>
+    <string name="linked_spent">Spent</string>
+    <string name="linked_paid_back">Paid back</string>
+    <string name="linked_received">Received</string>
+    <string name="linked_covered">Costs covered</string>
+    <string name="refund_section_title">Covers expenses</string>
+    <string name="refund_section_hint">The part of an income that pays you back for an expense (a refund, a resale) doesn’t count as income: it lowers that expense in its own month. The rest counts as income, such as a profit from a sale.</string>
+    <string name="refund_add">Add expense</string>
+    <string name="refund_choose_title">Choose an expense</string>
+    <string name="refund_search">Search by title</string>
+    <string name="refund_none_to_choose">No expenses in this currency with anything left to cover</string>
+    <string name="refund_left">%3$s %1$s of %3$s %2$s left to cover · %4$s</string>
+    <string name="refund_amount">Amount covered</string>
+    <string name="refund_remove">Remove cover: %1$s</string>
+    <string name="error_refund_other_currency">This expense is in %1$s, and amounts aren’t converted</string>
+    <string name="error_refund_more_than_left">Only %2$s %1$s is left to cover</string>
+    <string name="error_refunds_more_than_income">The amounts covered are more than the income</string>
+    <string name="amount_plain">%2$s %1$s</string>
+    <string name="amount_negative">−%2$s %1$s</string>
     <string name="amounts_separator">" · "</string>
-    <string name="currency_pln_symbol">zł</string>
+    <string name="currency_pln_symbol">PLN</string>
 
-    <string name="totals_expenses">Wydatki</string>
-    <string name="totals_incomes">Przychody</string>
+    <string name="totals_expenses">Expenses</string>
+    <string name="totals_incomes">Incomes</string>
 
-    <string name="transfer_label">Przelew</string>
+    <string name="transfer_label">Transfer</string>
     <string name="transfer_route">%1$s → %2$s</string>
     <string name="transfer_details">%1$s · %2$s</string>
-    <string name="exchange_label">Wymiana walut</string>
+    <string name="exchange_label">Currency exchange</string>
     <string name="exchange_route">%1$s: %2$s → %3$s</string>
-    <string name="amount_received">→ %1$s %2$s</string>
+    <string name="amount_received">→ %2$s %1$s</string>
     <string name="group_details">%1$s · %2$s</string>
-    <string name="group_expand">Rozwiń</string>
-    <string name="group_collapse">Zwiń</string>
-    <string name="group_remove">Usuń z grupy</string>
-    <string name="selection_count">Zaznaczono: %d</string>
-    <string name="action_select">Zaznacz</string>
-    <string name="action_cancel_selection">Anuluj zaznaczanie</string>
-    <string name="action_to_group">Do grupy</string>
+    <string name="group_expand">Expand</string>
+    <string name="group_collapse">Collapse</string>
+    <string name="group_remove">Remove from group</string>
+    <string name="selection_count">Selected: %d</string>
+    <string name="action_select">Select</string>
+    <string name="action_cancel_selection">Cancel selection</string>
+    <string name="action_to_group">To group</string>
     <plurals name="transaction_count">
-        <item quantity="one">%d transakcja</item>
-        <item quantity="few">%d transakcje</item>
-        <item quantity="many">%d transakcji</item>
-        <item quantity="other">%d transakcji</item>
+        <item quantity="one">%d transaction</item>
+        <item quantity="other">%d transactions</item>
     </plurals>
     <!-- Entries left out of a converted total because their rate hasn't been fetched yet. -->
     <plurals name="totals_missing_rate">
-        <item quantity="one">bez %d wpisu (brak kursu)</item>
-        <item quantity="few">bez %d wpisów (brak kursu)</item>
-        <item quantity="many">bez %d wpisów (brak kursu)</item>
-        <item quantity="other">bez %d wpisu (brak kursu)</item>
+        <item quantity="one">without %d entry (no rate)</item>
+        <item quantity="other">without %d entries (no rate)</item>
     </plurals>
 
     <string name="period_month">%1$s %2$d</string>
     <string name="period_range">%1$s – %2$s</string>
-    <string name="period_previous_month">Poprzedni miesiąc</string>
-    <string name="period_next_month">Następny miesiąc</string>
-    <string name="period_previous_year">Poprzedni rok</string>
-    <string name="period_next_year">Następny rok</string>
-    <string name="period_current_month">Bieżący miesiąc</string>
-    <string name="period_pick_month">Wybierz miesiąc</string>
-    <string name="period_pick_year">Wybierz rok</string>
-    <string name="period_pick_range">Własny zakres</string>
-    <string name="period_all">Cała historia</string>
+    <string name="period_previous_month">Previous month</string>
+    <string name="period_next_month">Next month</string>
+    <string name="period_previous_year">Previous year</string>
+    <string name="period_next_year">Next year</string>
+    <string name="period_current_month">This month</string>
+    <string name="period_pick_month">Choose a month</string>
+    <string name="period_pick_year">Choose a year</string>
+    <string name="period_pick_range">Custom range</string>
+    <string name="period_all">All history</string>
     <string-array name="months">
-        <item>Styczeń</item>
-        <item>Luty</item>
-        <item>Marzec</item>
-        <item>Kwiecień</item>
-        <item>Maj</item>
-        <item>Czerwiec</item>
-        <item>Lipiec</item>
-        <item>Sierpień</item>
-        <item>Wrzesień</item>
-        <item>Październik</item>
-        <item>Listopad</item>
-        <item>Grudzień</item>
+        <item>January</item>
+        <item>February</item>
+        <item>March</item>
+        <item>April</item>
+        <item>May</item>
+        <item>June</item>
+        <item>July</item>
+        <item>August</item>
+        <item>September</item>
+        <item>October</item>
+        <item>November</item>
+        <item>December</item>
     </string-array>
     <string-array name="months_short">
-        <item>Sty</item>
-        <item>Lut</item>
+        <item>Jan</item>
+        <item>Feb</item>
         <item>Mar</item>
-        <item>Kwi</item>
-        <item>Maj</item>
-        <item>Cze</item>
-        <item>Lip</item>
-        <item>Sie</item>
-        <item>Wrz</item>
-        <item>Paź</item>
-        <item>Lis</item>
-        <item>Gru</item>
+        <item>Apr</item>
+        <item>May</item>
+        <item>Jun</item>
+        <item>Jul</item>
+        <item>Aug</item>
+        <item>Sep</item>
+        <item>Oct</item>
+        <item>Nov</item>
+        <item>Dec</item>
     </string-array>
 
-    <string name="action_sort">Sortuj</string>
-    <string name="sort_newest">Najnowsze</string>
-    <string name="sort_oldest">Najstarsze</string>
-    <string name="sort_highest">Najwyższa kwota</string>
-    <string name="sort_lowest">Najniższa kwota</string>
+    <string name="action_sort">Sort</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_highest">Highest amount</string>
+    <string name="sort_lowest">Lowest amount</string>
 
-    <string name="add_transaction_title">Nowa transakcja</string>
-    <string name="edit_transaction_title">Edytuj transakcję</string>
-    <string name="edit_transfer_title">Edytuj przelew</string>
-    <string name="delete_transaction_title">Usunąć transakcję?</string>
-    <string name="delete_transfer_title">Usunąć przelew?</string>
+    <string name="add_transaction_title">New transaction</string>
+    <string name="edit_transaction_title">Edit transaction</string>
+    <string name="edit_transfer_title">Edit transfer</string>
+    <string name="delete_transaction_title">Delete transaction?</string>
+    <string name="delete_transfer_title">Delete transfer?</string>
     <plurals name="delete_transactions_title">
-        <item quantity="one">Usunąć %d transakcję?</item>
-        <item quantity="few">Usunąć %d transakcje?</item>
-        <item quantity="many">Usunąć %d transakcji?</item>
-        <item quantity="other">Usunąć %d transakcji?</item>
+        <item quantity="one">Delete %d transaction?</item>
+        <item quantity="other">Delete %d transactions?</item>
     </plurals>
     <plurals name="delete_entries_title">
-        <item quantity="one">Usunąć %d wpis?</item>
-        <item quantity="few">Usunąć %d wpisy?</item>
-        <item quantity="many">Usunąć %d wpisów?</item>
-        <item quantity="other">Usunąć %d wpisu?</item>
+        <item quantity="one">Delete %d entry?</item>
+        <item quantity="other">Delete %d entries?</item>
     </plurals>
-    <string name="delete_corrections_note">Usunięte korekty salda zmienią saldo konta, liczone od najbliższego innego stanu.</string>
-    <string name="delete_transaction_message">Tej operacji nie można cofnąć.</string>
-    <string name="type_expense">Wydatek</string>
-    <string name="type_income">Przychód</string>
-    <string name="type_transfer">Przelew</string>
-    <string name="field_title">Tytuł</string>
-    <string name="field_title_optional">Tytuł (opcjonalnie)</string>
-    <string name="field_amount">Kwota</string>
-    <string name="field_currency">Waluta</string>
-    <string name="field_date">Data</string>
-    <string name="field_account">Konto</string>
-    <string name="field_from">Z</string>
-    <string name="field_to">Do</string>
-    <string name="field_received_currency">Waluta docelowa</string>
-    <string name="field_received_amount">Kwota otrzymana</string>
-    <string name="field_category">Kategoria</string>
-    <string name="field_group">Grupa</string>
-    <string name="action_save">Zapisz</string>
-    <string name="action_add">Dodaj</string>
-    <string name="action_back">Wstecz</string>
-    <string name="action_delete">Usuń</string>
-    <string name="action_cancel">Anuluj</string>
-    <string name="action_clear">Wyczyść</string>
+    <string name="delete_corrections_note">Deleting balance corrections changes the account’s balance, which is then counted from the nearest other balance.</string>
+    <string name="delete_transaction_message">This can’t be undone.</string>
+    <string name="type_expense">Expense</string>
+    <string name="type_income">Income</string>
+    <string name="type_transfer">Transfer</string>
+    <string name="field_title">Title</string>
+    <string name="field_title_optional">Title (optional)</string>
+    <string name="field_amount">Amount</string>
+    <string name="field_currency">Currency</string>
+    <string name="field_date">Date</string>
+    <string name="field_account">Account</string>
+    <string name="field_from">From</string>
+    <string name="field_to">To</string>
+    <string name="field_received_currency">Currency received</string>
+    <string name="field_received_amount">Amount received</string>
+    <string name="field_category">Category</string>
+    <string name="field_group">Group</string>
+    <string name="action_save">Save</string>
+    <string name="action_add">Add</string>
+    <string name="action_back">Back</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_clear">Clear</string>
     <string name="action_ok">OK</string>
-    <string name="action_choose_date">Wybierz datę</string>
-    <string name="action_more_options">Więcej opcji</string>
+    <string name="action_choose_date">Choose date</string>
+    <string name="action_more_options">More options</string>
 
-    <string name="accounts_new">Nowe konto</string>
-    <string name="categories_title">Kategorie</string>
-    <string name="categories_new">Nowa kategoria</string>
-    <string name="currencies_title">Waluty</string>
-    <string name="currencies_add">Dodaj walutę</string>
-    <string name="currencies_search">Szukaj waluty</string>
-    <string name="currencies_remove">Usuń %1$s</string>
-    <string name="currencies_in_use">Nie można usunąć %1$s, bo są zapisane wpisy w tej walucie.</string>
-    <string name="currencies_preferred">Waluta główna</string>
-    <string name="currencies_preferred_hint">Wybierz walutę główną. Kwoty w innych walutach będą na nią przeliczane po kursie NBP.</string>
-    <string name="groups_title">Grupy</string>
-    <string name="groups_new">Nowa grupa</string>
-    <string name="owners_title">Właściciel kont</string>
-    <string name="owners_new">Imię i nazwisko</string>
-    <string name="owners_hint">Wpisy, w których druga strona ma to imię i nazwisko, import proponuje jako przelew między Twoimi kontami. Import z BNP dodaje je sam.</string>
-    <string name="group_name">Nazwa grupy</string>
-    <string name="group_none">Brak</string>
-    <string name="group_new">Nowa grupa…</string>
-    <string name="account_new">Nowe konto…</string>
-    <string name="category_new">Nowa kategoria…</string>
+    <string name="accounts_new">New account</string>
+    <string name="categories_title">Categories</string>
+    <string name="categories_new">New category</string>
+    <string name="currencies_title">Currencies</string>
+    <string name="currencies_add">Add currency</string>
+    <string name="currencies_search">Search currencies</string>
+    <string name="currencies_remove">Remove %1$s</string>
+    <string name="currencies_in_use">%1$s can’t be removed, because there are entries in this currency.</string>
+    <string name="currencies_preferred">Main currency</string>
+    <string name="currencies_preferred_hint">Choose your main currency. Amounts in other currencies are converted into it at NBP rates.</string>
+    <string name="groups_title">Groups</string>
+    <string name="groups_new">New group</string>
+    <string name="owners_title">Account holder</string>
+    <string name="owners_new">Full name</string>
+    <string name="owners_hint">Entries whose other party has this name are suggested on import as transfers between your accounts. A BNP import adds it by itself.</string>
+    <string name="group_name">Group name</string>
+    <string name="group_none">None</string>
+    <string name="group_new">New group…</string>
+    <string name="account_new">New account…</string>
+    <string name="category_new">New category…</string>
 
-    <string name="error_missing_title">Podaj tytuł</string>
-    <string name="error_invalid_amount">Podaj poprawną kwotę, np. 12,50</string>
-    <string name="error_missing_currency">Wybierz walutę</string>
-    <string name="error_missing_account">Wybierz konto</string>
-    <string name="error_missing_category">Wybierz kategorię</string>
-    <string name="error_refunds_invalid">Popraw pokryte kwoty</string>
-    <string name="error_amount_below_paid_back">Odzyskano już więcej z tego wydatku. Najpierw zmniejsz pokryte kwoty w przychodach.</string>
-    <string name="error_paid_back_expense_changed">Ten wydatek jest pokryty przychodem, więc nie można zmienić jego waluty ani zrobić z niego przychodu.</string>
-    <string name="error_missing_from_account">Wybierz, skąd idą pieniądze</string>
-    <string name="error_missing_to_account">Wybierz, dokąd idą pieniądze</string>
-    <string name="error_same_account">Nie można zrobić przelewu na to samo konto w tej samej walucie</string>
-    <string name="error_invalid_received_amount">Podaj otrzymaną kwotę, np. 925,40</string>
-    <string name="error_name_blank">Podaj nazwę</string>
-    <string name="import_title">Importuj wyciąg</string>
-    <string name="import_unreadable">Nie udało się odczytać tego pliku. Wybierz wyciąg w formacie MT940, CSV lub XLSX.</string>
-    <string name="import_choose_other">Wybierz inny plik</string>
-    <string name="import_recognised">Rozpoznano: %1$s</string>
-    <string name="import_skipped">Pominięte (oczekujące lub cofnięte): %1$d</string>
-    <string name="field_import_account">Konto, którego dotyczy wyciąg</string>
-    <string name="import_switch_account_title">Zmienić konto?</string>
-    <string name="import_switch_account_message">Wiersze zostaną przygotowane od nowa dla innego konta, więc zmiany wprowadzone w tym imporcie przepadną.</string>
-    <string name="import_switch_account_confirm">Zmień konto</string>
-    <string name="import_already_imported">Już zaimportowane wcześniej: %1$d</string>
-    <string name="import_nothing_new">Wszystko z tego wyciągu jest już w aplikacji.</string>
-    <string name="import_only_balance">Przycisk „Importuj” zapisze tylko stan konta z wyciągu.</string>
-    <string name="import_existing">Już jest w aplikacji: %1$s, %2$s</string>
-    <string name="import_existing_ignored">Podobny wpis: %1$s, %2$s</string>
-    <string name="import_anyway">Importuj mimo to</string>
-    <string name="import_same_entry">To ten sam wpis</string>
-    <string name="import_skip">Pomiń</string>
-    <string name="import_exchange">Wymiana</string>
-    <string name="field_other_account">Drugie konto</string>
-    <string name="import_description_expand">Pokaż cały opis</string>
-    <string name="import_description_collapse">Zwiń opis</string>
-    <string name="import_rule">Uzupełnione automatycznie, bo płatność zawiera „%1$s”</string>
-    <string name="import_remember">Zapamiętaj dla płatności zawierających</string>
-    <string name="import_currency_missing">Waluty %1$s nie ma na Twojej liście</string>
-    <string name="import_add_currency">Dodaj %1$s</string>
-    <string name="import_show_problem">Pokaż</string>
-    <string name="import_skipped_currency">Pominięty, bo waluty %1$s nie ma na Twojej liście</string>
-    <string name="import_exchange_currency">Druga strona wymiany jest w walucie %1$s, której nie ma na Twojej liście</string>
-    <string name="import_error_other_account">Wybierz drugie konto</string>
-    <string name="import_error_same_account">Drugie konto musi być inne niż konto z wyciągu</string>
-    <string name="import_save">Importuj</string>
-    <string name="import_balance">Stan konta z wyciągu: %1$s (%2$s)</string>
-    <string name="import_balance_currency_missing">Waluty %1$s nie ma na Twojej liście, więc ten stan nie zostanie zapisany.</string>
-    <string name="import_balance_saved">Zapisano stan konta</string>
-    <string name="import_nothing_read">Nie odczytano żadnej operacji. Kolumny mogły zostać źle dopasowane.</string>
-    <string name="import_match_again">Dopasuj kolumny ponownie</string>
-    <string name="import_same_period_hint">Importuj wyciągi ze wszystkich kont za ten sam okres. Przelewy między kontami połączą się same, a salda będą się zgadzać.</string>
-    <string name="match_intro">Nie znamy jeszcze układu tego wyciągu. Wskaż, co jest w której kolumnie, a zapamiętamy to na następny raz.</string>
-    <string name="match_bank_name">Nazwa banku</string>
-    <string name="match_header_row">Wiersz z nazwami kolumn</string>
+    <string name="error_missing_title">Enter a title</string>
+    <string name="error_invalid_amount">Enter a valid amount, such as 12.50</string>
+    <string name="error_missing_currency">Choose a currency</string>
+    <string name="error_missing_account">Choose an account</string>
+    <string name="error_missing_category">Choose a category</string>
+    <string name="error_refunds_invalid">Correct the amounts covered</string>
+    <string name="error_amount_below_paid_back">More of this expense has already been paid back. Lower the amounts covered in the incomes first.</string>
+    <string name="error_paid_back_expense_changed">This expense is covered by an income, so its currency can’t change and it can’t become an income.</string>
+    <string name="error_missing_from_account">Choose where the money comes from</string>
+    <string name="error_missing_to_account">Choose where the money goes</string>
+    <string name="error_same_account">A transfer can’t go to the same account in the same currency</string>
+    <string name="error_invalid_received_amount">Enter the amount received, such as 925.40</string>
+    <string name="error_name_blank">Enter a name</string>
+    <string name="import_title">Import statement</string>
+    <string name="import_unreadable">This file couldn’t be read. Choose a statement in MT940, CSV or XLSX format.</string>
+    <string name="import_choose_other">Choose another file</string>
+    <string name="import_recognised">Recognised: %1$s</string>
+    <string name="import_skipped">Skipped (pending or reverted): %1$d</string>
+    <string name="field_import_account">Account the statement is for</string>
+    <string name="import_switch_account_title">Change account?</string>
+    <string name="import_switch_account_message">The rows will be prepared again for the other account, so the changes made in this import will be lost.</string>
+    <string name="import_switch_account_confirm">Change account</string>
+    <string name="import_already_imported">Already imported: %1$d</string>
+    <string name="import_nothing_new">Everything in this statement is already in the app.</string>
+    <string name="import_only_balance">“Import” will only save the balance from the statement.</string>
+    <string name="import_existing">Already in the app: %1$s, %2$s</string>
+    <string name="import_existing_ignored">Similar entry: %1$s, %2$s</string>
+    <string name="import_anyway">Import anyway</string>
+    <string name="import_same_entry">It’s the same entry</string>
+    <string name="import_skip">Skip</string>
+    <string name="import_exchange">Exchange</string>
+    <string name="field_other_account">Other account</string>
+    <string name="import_description_expand">Show the whole description</string>
+    <string name="import_description_collapse">Collapse description</string>
+    <string name="import_rule">Filled in automatically, because the payment contains “%1$s”</string>
+    <string name="import_remember">Remember for payments containing</string>
+    <string name="import_currency_missing">%1$s isn’t on your list of currencies</string>
+    <string name="import_add_currency">Add %1$s</string>
+    <string name="import_show_problem">Show</string>
+    <string name="import_skipped_currency">Skipped, because %1$s isn’t on your list of currencies</string>
+    <string name="import_exchange_currency">The other side of the exchange is in %1$s, which isn’t on your list of currencies</string>
+    <string name="import_error_other_account">Choose the other account</string>
+    <string name="import_error_same_account">The other account must differ from the statement’s account</string>
+    <string name="import_save">Import</string>
+    <string name="import_balance">Balance from the statement: %1$s (%2$s)</string>
+    <string name="import_balance_currency_missing">%1$s isn’t on your list of currencies, so this balance won’t be saved.</string>
+    <string name="import_balance_saved">Balance saved</string>
+    <string name="import_nothing_read">No transactions were read. The columns may have been matched wrongly.</string>
+    <string name="import_match_again">Match columns again</string>
+    <string name="import_same_period_hint">Import statements from all your accounts for the same period. Transfers between accounts then match up by themselves, and balances agree.</string>
+    <string name="match_intro">We don’t know this statement’s layout yet. Show what each column holds, and we’ll remember it for next time.</string>
+    <string name="match_bank_name">Bank name</string>
+    <string name="match_header_row">Row with column names</string>
     <string name="match_header_row_option">%1$d: %2$s</string>
-    <string name="match_column_none">Brak</string>
-    <string name="match_column_sample">%1$s (np. %2$s)</string>
-    <string name="match_amount_one">Jedna kolumna kwoty</string>
-    <string name="match_amount_split">Wpływy i wydatki osobno</string>
-    <string name="match_amount_in">Wpływy</string>
-    <string name="match_amount_out">Wydatki</string>
-    <string name="match_currency_column">Kolumna waluty</string>
-    <string name="match_fixed_currency">Waluta wszystkich operacji</string>
-    <string name="match_payee">Kontrahent</string>
-    <string name="match_description">Opis</string>
-    <string name="match_incomplete">Wskaż datę, kwotę i walutę.</string>
-    <string name="match_check">Odczytane operacje: %1$d, nieodczytane: %2$d</string>
-    <string name="match_confirm">Dalej</string>
+    <string name="match_column_none">None</string>
+    <string name="match_column_sample">%1$s (e.g. %2$s)</string>
+    <string name="match_amount_one">One amount column</string>
+    <string name="match_amount_split">Money in and out separately</string>
+    <string name="match_amount_in">Money in</string>
+    <string name="match_amount_out">Money out</string>
+    <string name="match_currency_column">Currency column</string>
+    <string name="match_fixed_currency">Currency of all transactions</string>
+    <string name="match_payee">Other party</string>
+    <string name="match_description">Description</string>
+    <string name="match_incomplete">Choose the date, amount and currency.</string>
+    <string name="match_check">Transactions read: %1$d, not read: %2$d</string>
+    <string name="match_confirm">Next</string>
     <plurals name="import_problems">
-        <item quantity="one">Uzupełnij %d pozycję</item>
-        <item quantity="few">Uzupełnij %d pozycje</item>
-        <item quantity="many">Uzupełnij %d pozycji</item>
-        <item quantity="other">Uzupełnij %d pozycji</item>
+        <item quantity="one">Complete %d row</item>
+        <item quantity="other">Complete %d rows</item>
     </plurals>
     <plurals name="import_done">
-        <item quantity="one">Zaimportowano %d pozycję</item>
-        <item quantity="few">Zaimportowano %d pozycje</item>
-        <item quantity="many">Zaimportowano %d pozycji</item>
-        <item quantity="other">Zaimportowano %d pozycji</item>
+        <item quantity="one">Imported %d row</item>
+        <item quantity="other">Imported %d rows</item>
     </plurals>
 
-    <string name="error_name_exists">Ta nazwa już istnieje</string>
+    <string name="error_name_exists">This name already exists</string>
 
-    <string name="name_edit_title">Edytuj</string>
-    <string name="name_label">Nazwa</string>
-    <string name="action_edit">Edytuj</string>
-    <string name="action_merge">Połącz</string>
-    <string name="merge_title">Połączyć?</string>
-    <string name="merge_message">Nazwa „%2$s” jest już na liście. Wpisy z „%1$s” przejdą do „%2$s”, a „%1$s” zniknie z listy.</string>
-    <string name="delete_named_title">Usunąć „%1$s”?</string>
-    <string name="delete_unused_message">Żaden wpis tego nie używa.</string>
+    <string name="name_edit_title">Edit</string>
+    <string name="name_label">Name</string>
+    <string name="action_edit">Edit</string>
+    <string name="action_merge">Merge</string>
+    <string name="merge_title">Merge?</string>
+    <string name="merge_message">“%2$s” is already on the list. Entries from “%1$s” will move to “%2$s”, and “%1$s” will disappear from the list.</string>
+    <string name="delete_named_title">Delete “%1$s”?</string>
+    <string name="delete_unused_message">No entry uses it.</string>
     <plurals name="delete_move_entries">
-        <item quantity="one">Przenieś %d wpis do:</item>
-        <item quantity="few">Przenieś %d wpisy do:</item>
-        <item quantity="many">Przenieś %d wpisów do:</item>
-        <item quantity="other">Przenieś %d wpisu do:</item>
+        <item quantity="one">Move %d entry to:</item>
+        <item quantity="other">Move %d entries to:</item>
     </plurals>
-    <string name="delete_no_replacement">Wpisy trzeba przenieść, a na liście nie ma nic innego. Najpierw dodaj nową pozycję.</string>
+    <string name="delete_no_replacement">The entries must be moved, and there’s nothing else on the list. Add a new item first.</string>
     <plurals name="delete_or_move_entries">
-        <item quantity="one">Konto ma %d wpis. Usuń go albo przenieś na inne konto:</item>
-        <item quantity="few">Konto ma %d wpisy. Usuń je albo przenieś na inne konto:</item>
-        <item quantity="many">Konto ma %d wpisów. Usuń je albo przenieś na inne konto:</item>
-        <item quantity="other">Konto ma %d wpisu. Usuń je albo przenieś na inne konto:</item>
+        <item quantity="one">The account has %d entry. Delete it or move it to another account:</item>
+        <item quantity="other">The account has %d entries. Delete them or move them to another account:</item>
     </plurals>
-    <string name="delete_with_entries">Usuń razem z kontem</string>
-    <string name="delete_with_entries_title">Usunąć „%1$s” razem z wpisami?</string>
+    <string name="delete_with_entries">Delete with the account</string>
+    <string name="delete_with_entries_title">Delete “%1$s” with its entries?</string>
     <plurals name="delete_with_entries_transactions">
-        <item quantity="one">Zostanie usunięta %d transakcja.</item>
-        <item quantity="few">Zostaną usunięte %d transakcje.</item>
-        <item quantity="many">Zostanie usuniętych %d transakcji.</item>
-        <item quantity="other">Zostanie usunięte %d transakcji.</item>
+        <item quantity="one">%d transaction will be deleted.</item>
+        <item quantity="other">%d transactions will be deleted.</item>
     </plurals>
-    <string name="delete_with_entries_rest">Usunięte zostaną też historia salda i reguły, które kierują wpisy na to konto. Tej operacji nie można cofnąć.</string>
+    <string name="delete_with_entries_rest">Its balance history and the rules that send entries to this account will be deleted too. This can’t be undone.</string>
     <plurals name="delete_with_entries_transfers">
-        <item quantity="one">%d przelew z innym kontem zostanie na nim jako wydatek lub przychód, żeby jego saldo się nie zmieniło.</item>
-        <item quantity="few">%d przelewy z innymi kontami zostaną na nich jako wydatki lub przychody, żeby ich salda się nie zmieniły.</item>
-        <item quantity="many">%d przelewów z innymi kontami zostanie na nich jako wydatki lub przychody, żeby ich salda się nie zmieniły.</item>
-        <item quantity="other">%d przelewu z innymi kontami zostanie na nich jako wydatki lub przychody, żeby ich salda się nie zmieniły.</item>
+        <item quantity="one">%d transfer with another account will stay on it as an expense or income, so its balance doesn’t change.</item>
+        <item quantity="other">%d transfers with other accounts will stay on them as expenses or incomes, so their balances don’t change.</item>
     </plurals>
-    <string name="delete_expense_category">Kategoria wydatków</string>
-    <string name="delete_income_category">Kategoria przychodów</string>
-    <string name="group_move_out">Bez grupy</string>
+    <string name="delete_expense_category">Expense category</string>
+    <string name="delete_income_category">Income category</string>
+    <string name="group_move_out">No group</string>
 
-    <string name="profiles_title">Profile importu</string>
-    <string name="profiles_empty">Profil zapisuje się, gdy przy imporcie dopasujesz kolumny banku, którego aplikacja nie zna.</string>
-    <string name="profile_bank_name">Nazwa banku</string>
-    <string name="rules_title">Reguły importu</string>
-    <string name="rules_empty">Reguła zapisuje się, gdy przy imporcie zaznaczysz „Zapamiętaj dla płatności zawierających”. Uzupełnia wtedy kolejne płatności z tym słowem. Możesz też dodać ją przyciskiem +.</string>
-    <string name="rule_new_title">Nowa reguła</string>
-    <string name="rules_from_import_note">Zmiany zadziałają przy następnym wyborze pliku.</string>
-    <string name="import_open_rules">Reguły</string>
+    <string name="profiles_title">Import profiles</string>
+    <string name="profiles_empty">A profile is saved when, during an import, you match the columns of a bank the app doesn’t know.</string>
+    <string name="profile_bank_name">Bank name</string>
+    <string name="rules_title">Import rules</string>
+    <string name="rules_empty">A rule is saved when, during an import, you tick “Remember for payments containing”. It then fills in later payments with that word. You can also add one with the + button.</string>
+    <string name="rule_new_title">New rule</string>
+    <string name="rules_from_import_note">Changes apply the next time you choose a file.</string>
+    <string name="import_open_rules">Rules</string>
     <string name="rule_target">%1$s · %2$s</string>
-    <string name="rule_title_value">Tytuł: %1$s</string>
-    <string name="rule_edit_title">Edytuj regułę</string>
-    <string name="rule_keyword">Słowo kluczowe</string>
-    <string name="rule_keyword_hint">Pasuje do płatności, których nazwa je zawiera</string>
-    <string name="rule_keyword_blank">Podaj słowo kluczowe</string>
-    <string name="rule_keyword_taken">Reguła z tym słowem już istnieje</string>
-    <string name="rule_delete_title">Usunąć regułę „%1$s”?</string>
+    <string name="rule_title_value">Title: %1$s</string>
+    <string name="rule_edit_title">Edit rule</string>
+    <string name="rule_keyword">Keyword</string>
+    <string name="rule_keyword_hint">Matches payments whose name contains it</string>
+    <string name="rule_keyword_blank">Enter a keyword</string>
+    <string name="rule_keyword_taken">A rule with this keyword already exists</string>
+    <string name="rule_delete_title">Delete the rule “%1$s”?</string>
     <plurals name="rules_delete_title">
-        <item quantity="one">Usunąć %d regułę?</item>
-        <item quantity="few">Usunąć %d reguły?</item>
-        <item quantity="many">Usunąć %d reguł?</item>
-        <item quantity="other">Usunąć %d reguły?</item>
+        <item quantity="one">Delete %d rule?</item>
+        <item quantity="other">Delete %d rules?</item>
     </plurals>
-    <string name="rule_delete_message">Kolejne importy nie będą już uzupełniać tych płatności. Zapisane wpisy się nie zmienią.</string>    <string name="profile_delete_title">Usunąć profil „%1$s”?</string>
-    <string name="accounts_title">Konta</string>
-    <string name="accounts_hint">Konto to każde miejsce z pieniędzmi: rachunek w banku, gotówka, skarbonka albo konto maklerskie.</string>
-    <string name="account_is_investment">Konto inwestycyjne</string>
-    <string name="balance_today">Stan konta dziś</string>
+    <string name="rule_delete_message">Later imports will no longer fill in these payments. Saved entries won’t change.</string>
+    <string name="profile_delete_title">Delete the profile “%1$s”?</string>
+    <string name="accounts_title">Accounts</string>
+    <string name="accounts_hint">An account is any place that holds money: a bank account, cash, a piggy bank or a brokerage account.</string>
+    <string name="account_is_investment">Investment account</string>
+    <string name="balance_today">Balance today</string>
     <plurals name="balance_unconfirmed_transfers">
-        <item quantity="one">Saldo obejmuje %d przelew z wyciągu innego konta. Zaimportuj wyciąg tego konta za ten okres, żeby go potwierdzić.</item>
-        <item quantity="few">Saldo obejmuje %d przelewy z wyciągów innych kont. Zaimportuj wyciąg tego konta za ten okres, żeby je potwierdzić.</item>
-        <item quantity="many">Saldo obejmuje %d przelewów z wyciągów innych kont. Zaimportuj wyciąg tego konta za ten okres, żeby je potwierdzić.</item>
-        <item quantity="other">Saldo obejmuje %d przelewu z wyciągów innych kont. Zaimportuj wyciąg tego konta za ten okres, żeby je potwierdzić.</item>
+        <item quantity="one">The balance includes %d transfer from another account’s statement. Import this account’s statement for that period to confirm it.</item>
+        <item quantity="other">The balance includes %d transfers from other accounts’ statements. Import this account’s statement for that period to confirm them.</item>
     </plurals>
-    <string name="balance_missing">Podaj stan konta</string>
-    <string name="account_numbers_title">Numery rachunków</string>
-    <string name="account_numbers_empty">Import zapisuje numer z wyciągu sam. Jeśli bank go nie podaje, wpisz go tutaj, żeby przelewy z innych kont były rozpoznawane.</string>
-    <string name="account_number_add">Dodaj numer rachunku</string>
-    <string name="account_number_label">Numer rachunku</string>
-    <string name="account_number_delete">Usuń numer %1$s</string>
-    <string name="error_account_number">To nie jest numer rachunku.</string>
-    <string name="error_account_number_taken">Ten numer ma już konto „%1$s”.</string>
-    <string name="balance_history">Historia stanu konta</string>
-    <string name="balance_history_empty">Brak wpisanych stanów konta.</string>
-    <string name="balance_add">Dodaj stan konta</string>
-    <string name="balance_edit">Edytuj stan konta</string>
-    <string name="balance_entry_hint">Stan na koniec dnia. Wpisy z tego dnia są już w nim zawarte.</string>
+    <string name="balance_missing">Enter the balance</string>
+    <string name="account_numbers_title">Account numbers</string>
+    <string name="account_numbers_empty">An import saves the number from the statement by itself. If your bank doesn’t give it, enter it here, so transfers from other accounts are recognised.</string>
+    <string name="account_number_add">Add account number</string>
+    <string name="account_number_label">Account number</string>
+    <string name="account_number_delete">Delete number %1$s</string>
+    <string name="error_account_number">This isn’t an account number.</string>
+    <string name="error_account_number_taken">The account “%1$s” already has this number.</string>
+    <string name="balance_history">Balance history</string>
+    <string name="balance_history_empty">No balances entered.</string>
+    <string name="balance_add">Add balance</string>
+    <string name="balance_edit">Edit balance</string>
+    <string name="balance_entry_hint">The balance at the end of the day. That day’s entries are already in it.</string>
     <string name="balance_entry_details">%1$s · %2$s</string>
-    <string name="balance_opening">Stan początkowy: %1$s</string>
-    <string name="balance_correction">Korekta: %1$s</string>
-    <string name="correction_title">Korekta salda</string>
-    <string name="correction_opening_title">Stan początkowy</string>
+    <string name="balance_opening">Opening balance: %1$s</string>
+    <string name="balance_correction">Correction: %1$s</string>
+    <string name="correction_title">Balance correction</string>
+    <string name="correction_opening_title">Opening balance</string>
     <string name="correction_details">%1$s · %2$s</string>
-    <string name="field_balance">Stan konta</string>
-    <string name="error_invalid_balance">Podaj kwotę, np. 1 234,50 albo -150</string>
+    <string name="field_balance">Balance</string>
+    <string name="error_invalid_balance">Enter an amount, such as 1,234.50 or -150</string>
 
-    <string name="investments_title">Inwestycje</string>
-    <string name="investments_choose_accounts">Wybierz konta</string>
-    <string name="investments_empty">Nie masz jeszcze kont inwestycyjnych. Wybierz je spośród swoich kont, np. XTB albo konto maklerskie. Wpłaty zapisuj jako przelewy na te konta.</string>
-    <string name="investments_total">Wpłacono łącznie (netto)</string>
-    <string name="investments_total_note">Bez przelewów między kontami inwestycyjnymi</string>
-    <string name="investments_total_value">Wartość łącznie</string>
-    <string name="investments_value">Wartość</string>
-    <string name="investments_value_date">Stan z %1$s</string>
-    <string name="investments_gain">Zysk</string>
+    <string name="investments_title">Investments</string>
+    <string name="investments_choose_accounts">Choose accounts</string>
+    <string name="investments_empty">You have no investment accounts yet. Choose them from your accounts, such as XTB or a brokerage account. Record payments in as transfers to those accounts.</string>
+    <string name="investments_total">Paid in overall (net)</string>
+    <string name="investments_total_note">Without transfers between investment accounts</string>
+    <string name="investments_total_value">Total value</string>
+    <string name="investments_value">Value</string>
+    <string name="investments_value_date">As of %1$s</string>
+    <string name="investments_gain">Gain</string>
     <string name="gain_with_percent">%1$s (%2$s)</string>
     <string name="percent_positive">+%1$s%%</string>
     <string name="percent_negative">−%1$s%%</string>
     <plurals name="investments_without_value">
-        <item quantity="one">%d konto nie ma jeszcze wartości, więc nie jest w sumie</item>
-        <item quantity="few">%d konta nie mają jeszcze wartości, więc nie są w sumie</item>
-        <item quantity="many">%d kont nie ma jeszcze wartości, więc nie są w sumie</item>
-        <item quantity="other">%d konta nie ma jeszcze wartości, więc nie są w sumie</item>
+        <item quantity="one">%d account has no value yet, so it isn’t in the total</item>
+        <item quantity="other">%d accounts have no value yet, so they aren’t in the total</item>
     </plurals>
-    <string name="investments_paid_in">Wpłacono</string>
-    <string name="investments_withdrawn">Wypłacono</string>
-    <string name="investments_net">Netto</string>
-    <string name="investments_picker_title">Konta inwestycyjne</string>
-    <string name="investments_picker_hint">Nowe konto dodasz w zakładce Konta.</string>
+    <string name="investments_paid_in">Paid in</string>
+    <string name="investments_withdrawn">Withdrawn</string>
+    <string name="investments_net">Net</string>
+    <string name="investments_picker_title">Investment accounts</string>
+    <string name="investments_picker_hint">Add a new account on the Accounts tab.</string>
 
-    <string name="profile_delete_message">Zaimportowane wpisy zostaną. Przy następnym imporcie z tego banku trzeba będzie znowu dopasować kolumny.</string>
+    <string name="profile_delete_message">Imported entries stay. The next import from this bank will need its columns matched again.</string>
 
-    <string name="charts_title">Wykresy</string>
-    <string name="charts_all_currencies">Wszystko w %1$s</string>
-    <string name="charts_period_six_months">6 mies.</string>
-    <string name="charts_period_twelve_months">12 mies.</string>
-    <string name="charts_period_all">Wszystko</string>
-    <string name="charts_period_custom">Zakres</string>
-    <string name="charts_step_day">Dni</string>
-    <string name="charts_step_week">Tygodnie</string>
-    <string name="charts_step_month">Miesiące</string>
-    <string name="charts_income_and_expenses">Przychody i wydatki</string>
-    <string name="charts_income_and_expenses_empty">Brak przychodów i wydatków w tym okresie.</string>
-    <string name="charts_categories">Wydatki według kategorii</string>
-    <string name="charts_categories_empty">Brak wydatków w tym okresie.</string>
-    <string name="charts_income_categories">Przychody według kategorii</string>
-    <string name="charts_income_categories_empty">Brak przychodów w tym okresie.</string>
+    <string name="charts_title">Charts</string>
+    <string name="charts_all_currencies">All in %1$s</string>
+    <string name="charts_period_six_months">6 mo.</string>
+    <string name="charts_period_twelve_months">12 mo.</string>
+    <string name="charts_period_all">All</string>
+    <string name="charts_period_custom">Range</string>
+    <string name="charts_step_day">Days</string>
+    <string name="charts_step_week">Weeks</string>
+    <string name="charts_step_month">Months</string>
+    <string name="charts_income_and_expenses">Incomes and expenses</string>
+    <string name="charts_income_and_expenses_empty">No incomes or expenses in this period.</string>
+    <string name="charts_categories">Expenses by category</string>
+    <string name="charts_categories_empty">No expenses in this period.</string>
+    <string name="charts_income_categories">Incomes by category</string>
+    <string name="charts_income_categories_empty">No incomes in this period.</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
-    <string name="charts_balance">Saldo</string>
-    <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>
-    <string name="charts_ignores_categories">Ten wykres nie uwzględnia filtra kategorii.</string>
-    <string name="charts_investments">Inwestycje: wartość i wpłaty</string>
-    <string name="charts_investments_value">Wartość</string>
-    <string name="charts_investments_net">Wpłacono netto</string>
-    <string name="charts_investments_empty">Żadne konto inwestycyjne nie ma podanego stanu w tej walucie.</string>
+    <string name="charts_balance">Balance</string>
+    <string name="charts_balance_empty">No entries in this currency.</string>
+    <string name="charts_ignores_categories">This chart ignores the category filter.</string>
+    <string name="charts_investments">Investments: value and payments in</string>
+    <string name="charts_investments_value">Value</string>
+    <string name="charts_investments_net">Paid in, net</string>
+    <string name="charts_investments_empty">No investment account has a balance in this currency.</string>
     <string name="charts_marker_line">%1$s: %2$s</string>
-    <string name="charts_expand">Rozwiń</string>
-    <string name="charts_collapse">Zwiń</string>
+    <string name="charts_expand">Expand</string>
+    <string name="charts_collapse">Collapse</string>
     <string name="charts_category_summary">%1$s %2$d%%</string>
-    <string name="charts_investments_gain_summary">Zysk %1$s</string>
+    <string name="charts_investments_gain_summary">Gain %1$s</string>
 </resources>
