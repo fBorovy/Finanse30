@@ -429,6 +429,15 @@
     <string name="charts_trend_summary">%1$s · średnio %2$s</string>
     <string name="charts_trend_empty">Nic w tej kategorii w tym okresie.</string>
     <string name="charts_trend_ignores_categories">Ten wykres pokazuje wybraną w nim kategorię, a nie filtr kategorii.</string>
+    <string name="charts_changes">W porównaniu z okresem przed</string>
+    <!-- O ile więcej lub mniej wydano w sumie, np. „+240,00 zł”. -->
+    <string name="charts_changes_summary">Wydatki %1$s względem okresu przed</string>
+    <string name="charts_changes_none">Wydatki jak w okresie przed</string>
+    <!-- Okres przed jako zakres dat. -->
+    <string name="charts_changes_compared_with">Okres przed: %1$s</string>
+    <string name="charts_changes_empty">Wydatki w każdej kategorii są takie jak w okresie przed.</string>
+    <!-- Wydatki kategorii w pokazanym okresie, potem w okresie przed. -->
+    <string name="charts_changes_now_before">teraz %1$s · przed %2$s</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Saldo</string>
     <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>

@@ -3,12 +3,15 @@ package com.fborowy.finanse30.ui.charts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.chart.BalanceSeries
+import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.chart.SpendingPace
 import com.fborowy.finanse30.domain.chart.StepTotals
 import com.fborowy.finanse30.domain.chart.balanceSeries
+import com.fborowy.finanse30.domain.chart.categoryChanges
+import com.fborowy.finanse30.domain.chart.previousRange
 import com.fborowy.finanse30.domain.chart.incomeAndExpenses
 import com.fborowy.finanse30.domain.chart.investmentSeries
 import com.fborowy.finanse30.domain.chart.spendingPace
@@ -93,6 +96,11 @@ data class ChartsUiState(
     val trendCategory: Category? = null,
     /** What [trendCategory] counted in each step: spent for an expense category, received for an income one. */
     val trendMinor: List<Long> = emptyList(),
+    /** The period shown, and the one of the same length before it, which [expenseChanges] compares with. */
+    val period: DateRange? = null,
+    val previousPeriod: DateRange? = null,
+    /** Each expense category next to the period before; null for the whole history, which has none. */
+    val expenseChanges: List<CategoryChange>? = null,
 )
 
 @HiltViewModel
@@ -192,6 +200,13 @@ class ChartsViewModel @Inject constructor(
                 null
             },
             today = today,
+            period = period,
+            previousPeriod = previousRange(period).takeIf { current.period != ChartPeriod.ALL },
+            expenseChanges = if (current.period == ChartPeriod.ALL) {
+                null
+            } else {
+                categoryChanges(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates)
+            },
             trendCategory = trendCategory,
             // Its own category, so the category filter doesn't apply.
             trendMinor = trendCategory?.let { category ->

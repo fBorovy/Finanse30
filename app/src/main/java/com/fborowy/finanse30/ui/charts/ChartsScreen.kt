@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
@@ -170,6 +171,13 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                         item {
                             ChartCard(stringResource(R.string.charts_trend), trendSummary(category, state.trendMinor, currency)) {
                                 TrendChart(state, category, labels, currency, viewModel::chooseTrendCategory)
+                            }
+                        }
+                    }
+                    state.expenseChanges?.let { changes ->
+                        item {
+                            ChartCard(stringResource(R.string.charts_changes), changesSummary(changes, state.chartCurrencyCode)) {
+                                CategoryChanges(changes, state.previousPeriod, state.chartCurrencyCode, currency)
                             }
                         }
                     }
@@ -335,6 +343,14 @@ private fun trendSummary(category: Category, amountsMinor: List<Long>, currency:
     val total = amountsMinor.fold(0L) { sum, it -> Math.addExact(sum, it) }
     val average = Math.floorDiv(Math.addExact(total, amountsMinor.size / 2L), amountsMinor.size.toLong())
     return stringResource(R.string.charts_trend_summary, category.name, LocalContext.current.resources.amountText(average, currency))
+}
+
+/** How much more or less was spent than in the period before, such as "Wydatki +240,00 zł względem okresu przed". */
+@Composable
+private fun changesSummary(changes: List<CategoryChange>, currencyCode: String): String {
+    if (changes.isEmpty()) return stringResource(R.string.charts_changes_none)
+    val total = changes.fold(0L) { sum, it -> Math.addExact(sum, it.changeMinor) }
+    return stringResource(R.string.charts_changes_summary, differenceText(total, currencyCode))
 }
 
 /** The largest category with its share, such as "Zakupy spożywcze 76%". */
@@ -511,6 +527,53 @@ private fun TrendChart(
     }
     if (state.settings.categoryIds.isNotEmpty()) NoteText(stringResource(R.string.charts_trend_ignores_categories))
 }
+
+/**
+ * The expense categories that changed most since [previousPeriod]: each with its change, red for
+ * more spent and green for less, and both totals under its name.
+ */
+@Composable
+private fun CategoryChanges(changes: List<CategoryChange>, previousPeriod: DateRange?, currencyCode: String, currency: String) {
+    if (previousPeriod != null) {
+        NoteText(
+            stringResource(
+                R.string.charts_changes_compared_with,
+                stringResource(R.string.period_range, previousPeriod.from.toDisplayText(), previousPeriod.to.toDisplayText()),
+            ),
+        )
+    }
+    if (changes.isEmpty()) {
+        EmptyText(stringResource(R.string.charts_changes_empty))
+        return
+    }
+    val resources = LocalContext.current.resources
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        changes.take(MAX_ROWS).forEach { change ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(change.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(
+                            R.string.charts_changes_now_before,
+                            resources.amountText(change.nowMinor, currency),
+                            resources.amountText(change.beforeMinor, currency),
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    differenceText(change.changeMinor, currencyCode),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (change.changeMinor > 0) MaterialTheme.moneyColors.moneyOut else MaterialTheme.moneyColors.moneyIn,
+                )
+            }
+        }
+    }
+}
+
+/** How many rows a list on the charts shows at most. */
+private const val MAX_ROWS = 10
 
 /** Columns drawn with [positive] for values from zero up and [negative] for those below zero. */
 private class SignColumns(private val positive: LineComponent, private val negative: LineComponent) : ColumnCartesianLayer.ColumnProvider {

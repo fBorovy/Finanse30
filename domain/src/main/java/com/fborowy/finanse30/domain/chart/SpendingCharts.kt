@@ -1,7 +1,9 @@
 package com.fborowy.finanse30.domain.chart
 
+import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.model.sortedByPolishName
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.Refunds
@@ -9,6 +11,8 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 /** What was left of the step's income once its expenses were paid: negative when more went out. */
 val StepTotals.savedMinor: Long get() = Math.subtractExact(incomeMinor, expenseMinor)
@@ -73,4 +77,49 @@ fun spendingPace(
         }
     }
     return SpendingPace(runningTotals(thisMonth).take(today.dayOfMonth), usual, compared.size)
+}
+
+/**
+ * The stretch of time of the same length just before [range]: as many whole months earlier when
+ * [range] starts on the 1st, so "the last 6 months to the 1st" compares with the 6 months before,
+ * to the same day; otherwise as many days earlier.
+ */
+fun previousRange(range: DateRange): DateRange =
+    if (range.from.dayOfMonth == 1) {
+        val months = ChronoUnit.MONTHS.between(YearMonth.from(range.from), YearMonth.from(range.to)) + 1
+        DateRange(range.from.minusMonths(months), range.to.minusMonths(months))
+    } else {
+        val days = ChronoUnit.DAYS.between(range.from, range.to) + 1
+        DateRange(range.from.minusDays(days), range.from.minusDays(1))
+    }
+
+/** What a category counted in a period and in the one before it. */
+data class CategoryChange(val categoryId: Long, val name: String, val nowMinor: Long, val beforeMinor: Long) {
+    val changeMinor: Long get() = Math.subtractExact(nowMinor, beforeMinor)
+}
+
+/**
+ * Each category's expenses or incomes ([type]) within [range] next to those in [previousRange],
+ * counted as in [totalsByCategory]. Categories that counted the same in both are left out. The
+ * largest change comes first, either way, and by name when equal. Throws [ArithmeticException] if
+ * a sum overflows.
+ */
+fun categoryChanges(
+    transactions: List<Transaction>,
+    type: TransactionType,
+    refunds: Refunds,
+    currencyCode: String,
+    range: DateRange,
+    rates: Rates? = null,
+): List<CategoryChange> {
+    val now = totalsByCategory(transactions, type, refunds, currencyCode, range, rates).associateBy { it.categoryId }
+    val before = totalsByCategory(transactions, type, refunds, currencyCode, previousRange(range), rates).associateBy { it.categoryId }
+    return (now.keys + before.keys)
+        .map { id ->
+            val name = (now[id] ?: before.getValue(id)).name
+            CategoryChange(id, name, now[id]?.amountMinor ?: 0, before[id]?.amountMinor ?: 0)
+        }
+        .filter { it.changeMinor != 0L }
+        .sortedByPolishName { it.name }
+        .sortedByDescending { abs(it.changeMinor) }
 }

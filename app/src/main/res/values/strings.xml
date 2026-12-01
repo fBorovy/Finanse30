@@ -400,6 +400,15 @@
     <string name="charts_trend_summary">%1$s · %2$s on average</string>
     <string name="charts_trend_empty">Nothing in this category in this period.</string>
     <string name="charts_trend_ignores_categories">This chart shows the category chosen in it, not the category filter.</string>
+    <string name="charts_changes">Compared with the period before</string>
+    <!-- How much more or less was spent in all, such as "+PLN 240.00". -->
+    <string name="charts_changes_summary">Expenses %1$s on the period before</string>
+    <string name="charts_changes_none">Expenses as in the period before</string>
+    <!-- The period before as a range of dates. -->
+    <string name="charts_changes_compared_with">Period before: %1$s</string>
+    <string name="charts_changes_empty">Each category’s expenses are as in the period before.</string>
+    <!-- A category’s expenses in the period shown, then in the period before. -->
+    <string name="charts_changes_now_before">%1$s now · %2$s before</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Balance</string>
     <string name="charts_balance_empty">No entries in this currency.</string>

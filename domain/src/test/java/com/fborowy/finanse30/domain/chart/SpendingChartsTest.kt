@@ -106,8 +106,55 @@ class SpendingChartsTest {
         assertEquals(SpendingPace(listOf(0, 0), emptyList(), monthsCompared = 0), pace)
     }
 
-    private fun expense(id: Long, amount: Long, date: LocalDate, currency: String = "PLN") =
-        transaction(id, TransactionType.EXPENSE, amount, date, currency)
+    // Compared with the previous period
+
+    @Test
+    fun `a period starting on the 1st is compared with as many months before, to the same day`() {
+        // Six months to 1 December, as "6 mo." shows on that day.
+        assertEquals(
+            DateRange(LocalDate.of(2026, 1, 1), LocalDate.of(2026, 6, 1)),
+            previousRange(DateRange(day(7, 1), day(12, 1))),
+        )
+        // One month to its last day, into a shorter month.
+        assertEquals(DateRange(day(2, 1), day(2, 28)), previousRange(DateRange(day(3, 1), day(3, 31))))
+    }
+
+    @Test
+    fun `any other period is compared with as many days just before it`() {
+        assertEquals(DateRange(day(11, 1), day(11, 10)), previousRange(DateRange(day(11, 11), day(11, 20))))
+    }
+
+    @Test
+    fun `categories are compared with the period before, largest change first, unchanged ones left out`() {
+        val changes = categoryChanges(
+            listOf(
+                expense(1, 1000, day(11, 5), category = 1),
+                expense(2, 4000, day(10, 5), category = 1),
+                expense(3, 500, day(11, 6), category = 2),
+                expense(4, 700, day(10, 6), category = 3),
+                expense(5, 300, day(11, 7), category = 3),
+                expense(6, 400, day(11, 7), category = 3),
+                expense(7, 900, day(9, 30), category = 2),
+                income(8, 5000, day(11, 1)),
+            ),
+            TransactionType.EXPENSE,
+            Refunds.NONE,
+            "PLN",
+            DateRange(day(11, 1), day(11, 30)),
+        )
+
+        assertEquals(
+            listOf(
+                CategoryChange(1, "Kategoria 1", nowMinor = 1000, beforeMinor = 4000),
+                CategoryChange(2, "Kategoria 2", nowMinor = 500, beforeMinor = 0),
+            ),
+            changes,
+        )
+        assertEquals(-3000, changes[0].changeMinor)
+    }
+
+    private fun expense(id: Long, amount: Long, date: LocalDate, currency: String = "PLN", category: Long = 1, group: Long? = null) =
+        transaction(id, TransactionType.EXPENSE, amount, date, currency, category, group)
 
     private fun income(id: Long, amount: Long, date: LocalDate) = transaction(id, TransactionType.INCOME, amount, date)
 
