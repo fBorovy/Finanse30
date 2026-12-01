@@ -3,7 +3,9 @@ package com.fborowy.finanse30.data
 import android.content.Context
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room
+import android.content.res.Configuration
 import androidx.test.core.app.ApplicationProvider
+import java.util.Locale
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fborowy.finanse30.data.local.FinanseDatabase
 import com.fborowy.finanse30.data.local.SeedCallback
@@ -70,8 +72,11 @@ class FinanseDatabaseTest {
     @Before
     fun setUp() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        // Seeded as on a phone in Polish, whatever the test device's language, so names such as
+        // "Gotówka" are known and the Polish sorting checks see Polish letters.
+        val polish = Configuration(context.resources.configuration).apply { setLocale(Locale.forLanguageTag("pl-PL")) }
         database = Room.inMemoryDatabaseBuilder(context, FinanseDatabase::class.java)
-            .addCallback(SeedCallback(context))
+            .addCallback(SeedCallback(context.createConfigurationContext(polish)))
             .build()
         accounts = AccountRepositoryImpl(
             database,
