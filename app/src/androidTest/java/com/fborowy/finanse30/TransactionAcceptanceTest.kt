@@ -391,8 +391,10 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
 
         val correction = hasText(string(R.string.correction_opening_title)) and hasText("$account · ", substring = true)
-        waitUntilExists(correction)
+        // Each row is brought on screen before it's tapped: starting the selection moves the list.
+        waitUntilExists(hasText(title))
         composeRule.onNodeWithText(title).performTouchInput { longClick() }
+        waitUntilExists(correction)
         composeRule.onNode(correction).performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertExists()
         composeRule.onNodeWithText(string(R.string.action_to_group)).assertDoesNotExist()
