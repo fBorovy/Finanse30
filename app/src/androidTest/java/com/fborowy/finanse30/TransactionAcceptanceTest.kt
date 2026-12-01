@@ -76,12 +76,12 @@ class TransactionAcceptanceTest {
         enterText(R.string.field_amount, "8")
 
         openCategoryMenu()
-        composeRule.onNodeWithText(string(R.string.category_new)).performClick()
+        chooseInMenu(string(R.string.category_new))
         addInDialog(category)
         waitUntilExists(hasText(category))
 
         composeRule.onNodeWithText(string(R.string.field_account)).performScrollTo().performClick()
-        composeRule.onNodeWithText(string(R.string.account_new)).performClick()
+        chooseInMenu(string(R.string.account_new))
         addInDialog(account)
         waitUntilExists(hasText(account))
         tapSave()
@@ -328,8 +328,7 @@ class TransactionAcceptanceTest {
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "40")
         composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
-        waitUntilExists(hasText(account))
-        composeRule.onNodeWithText(account).performClick()
+        chooseInMenu(account)
         tapSave()
         waitUntilExists(hasText(title))
 
@@ -374,8 +373,7 @@ class TransactionAcceptanceTest {
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "40")
         composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
-        waitUntilExists(hasText(account))
-        composeRule.onNodeWithText(account).performClick()
+        chooseInMenu(account)
         tapSave()
         waitUntilExists(hasText(title))
 
@@ -424,8 +422,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_amount, "250")
         composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
-        waitUntilExists(hasText(broker))
-        composeRule.onNodeWithText(broker).performClick()
+        chooseInMenu(broker)
         tapSave()
 
         val row = hasText(string(R.string.transfer_route, CASH, broker)) and
@@ -498,8 +495,7 @@ class TransactionAcceptanceTest {
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "250")
         composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
-        waitUntilExists(hasText(broker))
-        composeRule.onNodeWithText(broker).performClick()
+        chooseInMenu(broker)
         tapSave()
         waitUntilExists(hasText(title))
 
@@ -540,8 +536,7 @@ class TransactionAcceptanceTest {
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "250")
         composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
-        waitUntilExists(hasText(account))
-        composeRule.onNodeWithText(account).performClick()
+        chooseInMenu(account)
         tapSave()
         waitUntilExists(hasText(title))
 
@@ -761,8 +756,16 @@ class TransactionAcceptanceTest {
 
     private fun chooseCategory(name: String) {
         openCategoryMenu()
-        waitUntilExists(hasText(name))
-        composeRule.onNodeWithText(name).performClick()
+        chooseInMenu(name)
+    }
+
+    /**
+     * Taps [text] in the open drop-down menu. The menu scrolls once earlier tests have added many
+     * accounts or categories, and a tap on an item below its visible part would land outside it.
+     */
+    private fun chooseInMenu(text: String) {
+        waitUntilExists(hasText(text))
+        composeRule.onNodeWithText(text).performScrollTo().performClick()
     }
 
     /** Types [name] into the open new-name dialog and waits for it to close. */

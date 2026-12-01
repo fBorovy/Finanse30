@@ -589,11 +589,15 @@ class ImportAcceptanceTest {
      */
     private fun uniquePayee() = "Kawiarnia " + (1..6).map { ('A'..'Z').random() }.joinToString("")
 
-    /** Picks [item] in the open dropdown, then waits for the popup to close so later taps reach the screen. */
+    /**
+     * Picks [item] in the open dropdown, then waits for the popup to close so later taps reach the
+     * screen. The item is scrolled into view first, because the menu scrolls once earlier tests have
+     * added many accounts or categories, and a tap below its visible part would land outside it.
+     */
     private fun chooseFromMenu(item: String) {
         val inMenu = hasText(item) and hasAnyAncestor(isPopup())
         waitUntilExists(inMenu)
-        composeRule.onNode(inMenu).performClick()
+        composeRule.onNode(inMenu).performScrollTo().performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
     }
 
