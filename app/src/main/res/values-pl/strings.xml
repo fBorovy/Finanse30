@@ -424,6 +424,11 @@
     <string name="charts_categories_empty">Brak wydatków w tym okresie.</string>
     <string name="charts_income_categories">Przychody według kategorii</string>
     <string name="charts_income_categories_empty">Brak przychodów w tym okresie.</string>
+    <string name="charts_trend">Kategoria w czasie</string>
+    <!-- Kategoria i ile średnio liczyła na krok, np. „Zakupy spożywcze · średnio 820,00 zł”. -->
+    <string name="charts_trend_summary">%1$s · średnio %2$s</string>
+    <string name="charts_trend_empty">Nic w tej kategorii w tym okresie.</string>
+    <string name="charts_trend_ignores_categories">Ten wykres pokazuje wybraną w nim kategorię, a nie filtr kategorii.</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Saldo</string>
     <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>

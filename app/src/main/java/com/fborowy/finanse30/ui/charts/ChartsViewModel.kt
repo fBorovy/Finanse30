@@ -62,6 +62,8 @@ data class ChartSettings(
     val customRange: DateRange? = null,
     /** The categories the income and expense charts count; empty counts every category. */
     val categoryIds: Set<Long> = emptySet(),
+    /** The category shown over time, or null for the one with the most spent. */
+    val trendCategoryId: Long? = null,
 )
 
 data class ChartsUiState(
@@ -87,6 +89,10 @@ data class ChartsUiState(
     val today: LocalDate = LocalDate.now(),
     /** This month's spending day by day, next to an average month from the period shown. */
     val pace: SpendingPace = SpendingPace(emptyList(), emptyList(), 0),
+    /** The category shown over time, or null when there are no categories. */
+    val trendCategory: Category? = null,
+    /** What [trendCategory] counted in each step: spent for an expense category, received for an income one. */
+    val trendMinor: List<Long> = emptyList(),
 )
 
 @HiltViewModel
@@ -145,6 +151,7 @@ class ChartsViewModel @Inject constructor(
             currencyCode = chosen.currencyCode?.takeIf { it in currencyCodes },
             accountId = chosen.accountId?.takeIf { id -> accounts.any { it.id == id } },
             categoryIds = chosen.categoryIds intersect existingCategoryIds,
+            trendCategoryId = chosen.trendCategoryId?.takeIf { it in existingCategoryIds },
         )
         val today = LocalDate.now()
         // Every currency converted into the preferred one, unless one currency is chosen.
@@ -154,6 +161,11 @@ class ChartsViewModel @Inject constructor(
         val transactions = data.transactions.fromAccount(current.accountId).inCategories(current.categoryIds)
         val chosenAccount = accounts.firstOrNull { it.id == current.accountId }
         val period = DateRange(steps.first().from, steps.last().to)
+        val expenseTotals = totalsByCategory(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates)
+        // The chosen category, or else the one with the most spent, or else the first one.
+        val trendCategory = (expenseCategories + incomeCategories).firstOrNull { it.id == current.trendCategoryId }
+            ?: expenseTotals.firstOrNull()?.let { top -> expenseCategories.firstOrNull { it.id == top.categoryId } }
+            ?: expenseCategories.firstOrNull()
         ChartsUiState(
             isLoading = false,
             settings = current,
@@ -165,7 +177,7 @@ class ChartsViewModel @Inject constructor(
             incomeCategoryOptions = incomeCategories,
             steps = steps,
             incomeAndExpenses = incomeAndExpenses(transactions, data.refunds, code, steps, rates),
-            expenseCategories = totalsByCategory(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates),
+            expenseCategories = expenseTotals,
             incomeCategories = totalsByCategory(transactions, TransactionType.INCOME, data.refunds, code, period, rates),
             balance = balanceSeries(
                 data.balances,
@@ -180,6 +192,13 @@ class ChartsViewModel @Inject constructor(
                 null
             },
             today = today,
+            trendCategory = trendCategory,
+            // Its own category, so the category filter doesn't apply.
+            trendMinor = trendCategory?.let { category ->
+                val inCategory = data.transactions.fromAccount(current.accountId).filter { it.categoryId == category.id }
+                incomeAndExpenses(inCategory, data.refunds, code, steps, rates)
+                    .map { if (category.type == TransactionType.EXPENSE) it.expenseMinor else it.incomeMinor }
+            }.orEmpty(),
             // Months are compared from the start of the period, or of the data when it starts later.
             pace = spendingPace(
                 transactions,
@@ -206,6 +225,8 @@ class ChartsViewModel @Inject constructor(
     fun chooseAccount(accountId: Long?) = settings.update { it.copy(accountId = accountId) }
 
     fun chooseCategories(categoryIds: Set<Long>) = settings.update { it.copy(categoryIds = categoryIds) }
+
+    fun chooseTrendCategory(categoryId: Long) = settings.update { it.copy(trendCategoryId = categoryId) }
 
     private class ChartData(
         val transactions: List<Transaction>,

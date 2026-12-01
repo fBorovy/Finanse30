@@ -395,6 +395,11 @@
     <string name="charts_categories_empty">No expenses in this period.</string>
     <string name="charts_income_categories">Incomes by category</string>
     <string name="charts_income_categories_empty">No incomes in this period.</string>
+    <string name="charts_trend">Category over time</string>
+    <!-- The category and what it counted per step on average, such as "Groceries · PLN 820.00 on average". -->
+    <string name="charts_trend_summary">%1$s · %2$s on average</string>
+    <string name="charts_trend_empty">Nothing in this category in this period.</string>
+    <string name="charts_trend_ignores_categories">This chart shows the category chosen in it, not the category filter.</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Balance</string>
     <string name="charts_balance_empty">No entries in this currency.</string>

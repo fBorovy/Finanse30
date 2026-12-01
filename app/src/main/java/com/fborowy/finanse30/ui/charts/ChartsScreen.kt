@@ -59,7 +59,9 @@ import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.chart.SpendingPace
 import com.fborowy.finanse30.domain.chart.savedMinor
 import com.fborowy.finanse30.domain.chart.savingsRate
+import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.ui.components.amountStyle
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
@@ -67,6 +69,7 @@ import com.fborowy.finanse30.ui.components.CurrencyFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
 import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
+import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.AccountFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.differenceText
@@ -161,6 +164,13 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                     item {
                         ChartCard(stringResource(R.string.charts_income_categories), categoriesSummary(state.incomeCategories)) {
                             CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency, MaterialTheme.moneyColors.moneyIn)
+                        }
+                    }
+                    state.trendCategory?.let { category ->
+                        item {
+                            ChartCard(stringResource(R.string.charts_trend), trendSummary(category, state.trendMinor, currency)) {
+                                TrendChart(state, category, labels, currency, viewModel::chooseTrendCategory)
+                            }
                         }
                     }
                     item {
@@ -318,6 +328,15 @@ private fun paceSummary(pace: SpendingPace, currency: String): String? {
     return stringResource(R.string.charts_pace_summary, resources.amountText(spent, currency), resources.amountText(usual, currency))
 }
 
+/** The category with its average per step, such as "Zakupy spożywcze · średnio 820,00 zł". */
+@Composable
+private fun trendSummary(category: Category, amountsMinor: List<Long>, currency: String): String {
+    if (amountsMinor.isEmpty()) return category.name
+    val total = amountsMinor.fold(0L) { sum, it -> Math.addExact(sum, it) }
+    val average = Math.floorDiv(Math.addExact(total, amountsMinor.size / 2L), amountsMinor.size.toLong())
+    return stringResource(R.string.charts_trend_summary, category.name, LocalContext.current.resources.amountText(average, currency))
+}
+
 /** The largest category with its share, such as "Zakupy spożywcze 76%". */
 @Composable
 private fun categoriesSummary(categories: List<CategoryTotal>): String? {
@@ -457,6 +476,40 @@ private fun PaceChart(state: ChartsUiState, currency: String) {
     if (pace.monthsCompared > 0) {
         NoteText(pluralStringResource(R.plurals.charts_pace_months_compared, pace.monthsCompared, pace.monthsCompared))
     }
+}
+
+/**
+ * One category's total per step, picked in the card: red columns for an expense category, green
+ * for an income one. It has its own category, so the category filter doesn't apply to it.
+ */
+@Composable
+private fun TrendChart(
+    state: ChartsUiState,
+    category: Category,
+    labels: StepLabels,
+    currency: String,
+    onChoose: (Long) -> Unit,
+) {
+    SelectionField(
+        label = stringResource(R.string.field_category),
+        options = state.expenseCategoryOptions + state.incomeCategoryOptions,
+        selected = category,
+        optionLabel = { it.name },
+        onSelect = { onChoose(it.id) },
+    )
+    if (state.trendMinor.all { it == 0L }) {
+        EmptyText(stringResource(R.string.charts_trend_empty))
+    } else {
+        val color = if (category.type == TransactionType.EXPENSE) MaterialTheme.moneyColors.moneyOut else MaterialTheme.moneyColors.moneyIn
+        val series = listOf(Series(category.name, color, state.trendMinor))
+        val layer = rememberColumnCartesianLayer(
+            columnProvider = ColumnCartesianLayer.ColumnProvider.series(
+                rememberLineComponent(fill(color), thickness = 8.dp, shape = CorneredShape.rounded(topLeft = 2.dp, topRight = 2.dp)),
+            ),
+        )
+        StepChart(layer, isColumns = true, series, labels, currency)
+    }
+    if (state.settings.categoryIds.isNotEmpty()) NoteText(stringResource(R.string.charts_trend_ignores_categories))
 }
 
 /** Columns drawn with [positive] for values from zero up and [negative] for those below zero. */
