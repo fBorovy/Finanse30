@@ -104,7 +104,7 @@ class ImportAcceptanceTest {
         waitUntilCount(hasText(shop), 2)
 
         // The statement's closing balance is shown, to be saved with the rows.
-        val balance = string(R.string.amount_plain, "80,25", "zł")
+        val balance = string(R.string.amount_plain, amount("80,25"), PLN)
         waitUntilExists(hasText(string(R.string.import_balance, balance, "").substringBefore(" ("), substring = true))
 
         composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
@@ -373,7 +373,7 @@ class ImportAcceptanceTest {
         // The payment in JPY is last, below the screen, and skipped like the yen it was paid with.
         scrollPreviewTo(hasText("Ramen Ichiran"))
         waitUntilExists(hasText(string(R.string.import_skipped_currency, "JPY")))
-        val receivedEuro = hasText(string(R.string.amount_received, "23,40", "EUR"))
+        val receivedEuro = hasText(string(R.string.amount_received, amount("23,40"), "EUR"))
         composeRule.onAllNodes(receivedEuro).fetchSemanticsNodes().let { check(it.isEmpty()) { "EUR side shown as received too early" } }
 
         // Adding EUR joins its exchange into one row suggested as one.
@@ -386,7 +386,7 @@ class ImportAcceptanceTest {
         // JPY isn't added, so the złoty spent on it is an expense to fill in.
         scrollPreviewTo(hasText(string(R.string.import_exchange_currency, "JPY")))
         composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performScrollTo().performClick()
-        chooseFromMenu(FUN)
+        chooseFromMenu(ENTERTAINMENT)
         composeRule.onNode(hasSetTextAction() and hasText("Wymieniono na JPY")).performScrollTo().performTextReplacement(trip)
         Espresso.closeSoftKeyboard()
 
@@ -395,7 +395,7 @@ class ImportAcceptanceTest {
         val exchangeRoute = string(R.string.exchange_route, account, "PLN", "EUR")
         // Untitled, so the route is its headline and the label leads the line under it.
         waitUntilExists(hasText(exchangeRoute) and hasText("${string(R.string.exchange_label)} ·", substring = true))
-        waitUntilExists(hasText(trip) and hasText("$FUN · $account ·", substring = true))
+        waitUntilExists(hasText(trip) and hasText("$ENTERTAINMENT · $account ·", substring = true))
 
         // Both sides of the exchange and the złoty spent on JPY count as imported; the JPY rows don't.
         openImport()
@@ -431,11 +431,11 @@ class ImportAcceptanceTest {
 
         composeRule.onNodeWithText(string(R.string.field_received_currency)).performScrollTo().performClick()
         chooseFromMenu("EUR")
-        composeRule.onNodeWithText(string(R.string.field_received_amount)).performScrollTo().performTextInput("23,40")
+        composeRule.onNodeWithText(string(R.string.field_received_amount)).performScrollTo().performTextInput(amount("23,40"))
         composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
 
         val exchangeRoute = string(R.string.exchange_route, account, "PLN", "EUR")
-        val exchangeRow = hasText(exchangeRoute) and hasText(string(R.string.amount_received, "23,40", "EUR"))
+        val exchangeRow = hasText(exchangeRoute) and hasText(string(R.string.amount_received, amount("23,40"), "EUR"))
         waitUntilExists(exchangeRow)
 
         answerFilePickerWith(revolutEuroExchangeFile())
@@ -655,8 +655,5 @@ class ImportAcceptanceTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
-        const val GROCERY = "Zakupy spożywcze"
-        const val FUN = "Rozrywka"
-        const val CASH = "Gotówka"
     }
 }

@@ -56,7 +56,7 @@ class TransactionAcceptanceTest {
         tapSave()
 
         val row = hasText(title) and
-            hasText(string(R.string.amount_expense, "12,50", "zł")) and
+            hasText(string(R.string.amount_expense, amount("12,50"), PLN)) and
             hasText("$GROCERY · $CASH ·", substring = true)
         waitUntilExists(row)
         composeRule.onNode(row).assertIsDisplayed()
@@ -106,7 +106,7 @@ class TransactionAcceptanceTest {
         tapSave()
 
         val row = hasText(title) and
-            hasText(string(R.string.amount_income, "100,00", "zł")) and
+            hasText(string(R.string.amount_income, amount("100,00"), PLN)) and
             hasText("$SALARY · $CASH ·", substring = true)
         waitUntilExists(row)
         composeRule.onNode(row).assertIsDisplayed()
@@ -232,7 +232,7 @@ class TransactionAcceptanceTest {
 
         val groupRow = hasText(group) and
             hasText(groupCount(2), substring = true) and
-            hasText(string(R.string.amount_expense, "30,00", "zł"))
+            hasText(string(R.string.amount_expense, amount("30,00"), PLN))
         waitUntilExists(groupRow)
         composeRule.onNodeWithText(first).assertDoesNotExist()
         composeRule.onNodeWithText(second).assertDoesNotExist()
@@ -359,7 +359,7 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(string(R.string.accounts_new)))
         composeRule.onNodeWithText(account).assertDoesNotExist()
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
-        waitUntilExists(hasText(title) and hasText(string(R.string.amount_expense, "40,00", "zł")))
+        waitUntilExists(hasText(title) and hasText(string(R.string.amount_expense, amount("40,00"), PLN)))
         deleteTransaction(title)
     }
 
@@ -428,7 +428,7 @@ class TransactionAcceptanceTest {
         tapSave()
 
         val row = hasText(string(R.string.transfer_route, CASH, broker)) and
-            hasText(string(R.string.amount_plain, "250,00", "zł"))
+            hasText(string(R.string.amount_plain, amount("250,00"), PLN))
         waitUntilExists(row)
         assertEquals(totalsBefore, totalsText())
 
@@ -439,19 +439,19 @@ class TransactionAcceptanceTest {
         enterText(R.string.field_title_optional, title)
         tapSave()
 
-        waitUntilExists(hasText(title) and hasText(string(R.string.amount_plain, "250,00", "zł")))
+        waitUntilExists(hasText(title) and hasText(string(R.string.amount_plain, amount("250,00"), PLN)))
         deleteTransaction(title)
     }
 
     @Test
     fun aBalanceEnteredOnAnAccountShowsOnItsScreenAndOnTheKontaTab() {
         val account = named("Konto")
-        val balance = string(R.string.amount_plain, "500,00", "zł")
+        val balance = string(R.string.amount_plain, amount("500,00"), PLN)
         addAccount(account)
         val totalsBefore = totalsText()
 
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
-        waitUntilExists(hasText(account) and hasText(string(R.string.amount_plain, "0,00", "zł")))
+        waitUntilExists(hasText(account) and hasText(string(R.string.amount_plain, amount("0,00"), PLN)))
         composeRule.onNodeWithText(account).performClick()
         waitUntilExists(hasText(string(R.string.balance_history_empty)))
 
@@ -461,7 +461,7 @@ class TransactionAcceptanceTest {
 
         waitUntilExists(hasText(string(R.string.balance_today)) and hasText(balance))
         // With nothing recorded before it, the whole first balance is what the account started with.
-        waitUntilExists(hasText(string(R.string.balance_opening, string(R.string.amount_income, "500,00", "zł")), substring = true))
+        waitUntilExists(hasText(string(R.string.balance_opening, string(R.string.amount_income, amount("500,00"), PLN)), substring = true))
 
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         waitUntilExists(hasText(account) and hasText(balance))
@@ -470,7 +470,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
         val row = hasText(string(R.string.correction_opening_title)) and
             hasText("$account · ", substring = true) and
-            hasText(string(R.string.amount_income, "500,00", "zł"))
+            hasText(string(R.string.amount_income, amount("500,00"), PLN))
         waitUntilExists(row)
         composeRule.onNode(row).performScrollTo().assertIsDisplayed()
         assertEquals(totalsBefore, totalsText())
@@ -488,7 +488,7 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(broker))
         composeRule.onNodeWithText(broker).performClick()
         composeRule.onNodeWithText(string(R.string.action_ok)).performClick()
-        val emptyAccount = hasText(broker) and hasText(string(R.string.amount_plain, "0,00", "zł"))
+        val emptyAccount = hasText(broker) and hasText(string(R.string.amount_plain, amount("0,00"), PLN))
         waitUntilExists(emptyAccount)
 
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()
@@ -503,7 +503,7 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(title))
 
         composeRule.onNodeWithText(string(R.string.investments_title)).performClick()
-        val paidAccount = hasText(broker) and hasText(string(R.string.amount_plain, "250,00", "zł"))
+        val paidAccount = hasText(broker) and hasText(string(R.string.amount_plain, amount("250,00"), PLN))
         waitUntilExists(paidAccount)
         composeRule.onNode(paidAccount).performScrollTo().assertIsDisplayed()
 
@@ -513,12 +513,12 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithContentDescription(string(R.string.balance_add)).performClick()
         composeRule.onNodeWithText(string(R.string.field_balance)).performTextInput("300")
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
-        waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, "300,00", "zł")))
+        waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, amount("300,00"), PLN)))
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         val gain = string(
             R.string.gain_with_percent,
-            string(R.string.amount_income, "50,00", "zł"),
-            string(R.string.percent_positive, "20,00"),
+            string(R.string.amount_income, amount("50,00"), PLN),
+            string(R.string.percent_positive, amount("20,00")),
         )
         val valuedAccount = hasText(broker) and hasText(gain)
         waitUntilExists(valuedAccount)
@@ -547,7 +547,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account))
         composeRule.onNodeWithText(account).performClick()
-        waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, "250,00", "zł")))
+        waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, amount("250,00"), PLN)))
         waitUntilExists(hasText(string(R.string.balance_history_empty)))
 
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
@@ -609,8 +609,8 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(onAccount))
         composeRule.onNodeWithText(inCash).assertDoesNotExist()
         val totals = totalsText()
-        assertTrue(totals.contains("12,00"))
-        assertTrue(!totals.contains("34,00"))
+        assertTrue(totals.contains(amount("12,00")))
+        assertTrue(!totals.contains(amount("34,00")))
 
         // Back to every account.
         tapChip(account)
@@ -639,8 +639,8 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(fun_))
         composeRule.onNodeWithText(groceries).assertDoesNotExist()
         val totals = totalsText()
-        assertTrue(totals.contains("34,00"))
-        assertTrue(!totals.contains("12,00"))
+        assertTrue(totals.contains(amount("34,00")))
+        assertTrue(!totals.contains(amount("12,00")))
 
         // Clearing the ticks shows every category again.
         tapChip(ENTERTAINMENT)
@@ -668,28 +668,28 @@ class TransactionAcceptanceTest {
         waitUntilExists(inPicker)
         composeRule.onNode(inPicker).performClick()
         // The amount starts at what's left of both: all 200 zł of the present.
-        waitUntilExists(hasSetTextAction() and hasText("200,00"))
+        waitUntilExists(hasSetTextAction() and hasText(amount("200,00")))
         tapSave()
 
         // Each row shows what it counts, with the full and linked amounts under it, each with its arrow.
         waitUntilExists(
-            hasText(present) and hasText("200,00 zł") and
+            hasText(present) and hasText(string(R.string.amount_plain, amount("200,00"), PLN)) and
                 hasContentDescription(string(R.string.linked_spent)) and hasContentDescription(string(R.string.linked_paid_back)),
         )
         waitUntilExists(
-            hasText(fromMum) and hasText("250,00 zł") and hasText("200,00 zł") and
+            hasText(fromMum) and hasText(string(R.string.amount_plain, amount("250,00"), PLN)) and hasText(string(R.string.amount_plain, amount("200,00"), PLN)) and
                 hasContentDescription(string(R.string.linked_received)) and hasContentDescription(string(R.string.linked_covered)),
         )
-        waitUntilExists(hasText("0,00 zł"))
-        waitUntilExists(hasText("+50,00 zł"))
-        assertTrue(totalsText().contains("50,00"))
+        waitUntilExists(hasText(string(R.string.amount_plain, amount("0,00"), PLN)))
+        waitUntilExists(hasText(string(R.string.amount_income, amount("50,00"), PLN)))
+        assertTrue(totalsText().contains(amount("50,00")))
 
         // Paying back more than the present cost is refused.
         composeRule.onNodeWithText(fromMum).performClick()
-        waitUntilExists(hasSetTextAction() and hasText("200,00"))
-        composeRule.onNode(hasSetTextAction() and hasText("200,00")).performScrollTo().performTextReplacement("300")
+        waitUntilExists(hasSetTextAction() and hasText(amount("200,00")))
+        composeRule.onNode(hasSetTextAction() and hasText(amount("200,00"))).performScrollTo().performTextReplacement("300")
         tapSave()
-        waitUntilExists(hasText(string(R.string.error_refund_more_than_left, "200,00", "zł")))
+        waitUntilExists(hasText(string(R.string.error_refund_more_than_left, amount("200,00"), PLN)))
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
 
         deleteTransaction(fromMum)
@@ -807,9 +807,5 @@ class TransactionAcceptanceTest {
         const val TIMEOUT_MILLIS = 5_000L
 
         // The starting data the product promises, written out so that a change to it fails here.
-        const val CASH = "Gotówka"
-        const val GROCERY = "Zakupy spożywcze"
-        const val ENTERTAINMENT = "Rozrywka"
-        const val SALARY = "Wynagrodzenie"
     }
 }

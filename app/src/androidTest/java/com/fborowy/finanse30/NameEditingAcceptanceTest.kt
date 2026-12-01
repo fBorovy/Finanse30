@@ -162,7 +162,5 @@ class NameEditingAcceptanceTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
-        const val CASH = "Gotówka"
-        const val GROCERY = "Zakupy spożywcze"
     }
 }
