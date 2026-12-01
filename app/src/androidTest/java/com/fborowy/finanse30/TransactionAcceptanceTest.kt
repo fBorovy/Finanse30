@@ -812,22 +812,7 @@ class TransactionAcceptanceTest {
     /** Database work runs off the main thread, so the test rule can't wait for it by itself. */
     private fun waitUntilExists(matcher: SemanticsMatcher) {
         composeRule.waitUntil(TIMEOUT_MILLIS) {
-            exists(matcher) || scrollListsTo(matcher)
-        }
-    }
-
-    private fun exists(matcher: SemanticsMatcher): Boolean =
-        composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
-
-    /**
-     * Scrolls a list on screen to [matcher]. The tests share one database, so late in a run a
-     * month holds entries earlier tests left, and a new row can be below the screen, where a lazy
-     * list hasn't drawn it yet.
-     */
-    private fun scrollListsTo(matcher: SemanticsMatcher): Boolean {
-        val lists = composeRule.onAllNodes(hasScrollToNodeAction())
-        return (0 until lists.fetchSemanticsNodes().size).any { index ->
-            runCatching { lists[index].performScrollToNode(matcher) }.isSuccess && exists(matcher)
+            composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
         }
     }
 
