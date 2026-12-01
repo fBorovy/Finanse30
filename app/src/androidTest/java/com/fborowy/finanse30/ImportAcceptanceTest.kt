@@ -387,7 +387,9 @@ class ImportAcceptanceTest {
         scrollPreviewTo(hasText(string(R.string.import_exchange_currency, "JPY")))
         composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performScrollTo().performClick()
         chooseFromMenu(ENTERTAINMENT)
-        composeRule.onNode(hasSetTextAction() and hasText("Wymieniono na JPY")).performScrollTo().performTextReplacement(trip)
+        // Its title names the yen it bought, as the bank's text may name only one side.
+        val boughtYen = string(R.string.import_split_exchange_title, "PLN", string(R.string.amount_plain, amount("1950,00"), "JPY"))
+        composeRule.onNode(hasSetTextAction() and hasText(boughtYen)).performScrollTo().performTextReplacement(trip)
         Espresso.closeSoftKeyboard()
 
         composeRule.onNodeWithText(string(R.string.import_save)).performClick()

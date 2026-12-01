@@ -547,6 +547,23 @@ class ImportPreviewTest {
     }
 
     @Test
+    fun `the side on the list of a split exchange keeps the other side, so its currency can be named`() {
+        val rows = listOf(
+            exchangeRow("plnOut", -100000, "PLN", key = "t1"),
+            exchangeRow("usdIn", 25000, "USD", key = "t1"),
+            exchangeRow("usdOut", -10000, "USD", key = "t2"),
+            exchangeRow("plnIn", 39000, "PLN", key = "t2"),
+            row("pln", -500),
+        )
+
+        val preview = preview(rows).rows.associateBy { it.row.importKey }
+
+        assertEquals(exchangeRow("usdIn", 25000, "USD", key = "t1"), preview.getValue("plnOut").exchangeOtherSide)
+        assertEquals(exchangeRow("usdOut", -10000, "USD", key = "t2"), preview.getValue("plnIn").exchangeOtherSide)
+        assertNull(preview.getValue("pln").exchangeOtherSide)
+    }
+
+    @Test
     fun `adding the currency suggests again the rows that missed it, unless the user decided on them`() {
         val rows = listOf(
             exchangeRow("plnOut", -100000, "PLN", key = "t1"),

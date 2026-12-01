@@ -40,6 +40,9 @@ import com.fborowy.finanse30.domain.statement.readTable
 import com.fborowy.finanse30.domain.statement.resuggestWithCurrency
 import com.fborowy.finanse30.domain.statement.suggestKeyword
 import com.fborowy.finanse30.domain.statement.suggestedTitle
+import com.fborowy.finanse30.R
+import com.fborowy.finanse30.ui.components.displayAmount
+import kotlin.math.absoluteValue
 import com.fborowy.finanse30.domain.usecase.AddCategoryUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
@@ -472,7 +475,7 @@ class ImportViewModel @Inject constructor(
     fun titleOf(index: Int): String = titles[index] ?: session.value.rows.getOrNull(index)?.preview?.let {
         it.title ?: when (it.decision) {
             is ImportDecision.Transfer, ImportDecision.Exchange -> ""
-            else -> it.row.suggestedTitle()
+            else -> it.suggestedTitle()
         }
     }.orEmpty()
 
@@ -551,7 +554,9 @@ class ImportViewModel @Inject constructor(
         viewModelScope.launch {
             val result = saveImport(
                 accountId,
-                current.rows.mapIndexed { index, row -> row.preview.copy(title = titles[index] ?: row.preview.title) },
+                current.rows.mapIndexed { index, row ->
+                    row.preview.copy(title = titles[index] ?: row.preview.title ?: row.preview.splitExchangeTitle())
+                },
                 rulesToSave(current.rows),
                 current.balances,
                 current.ownerNames,
@@ -591,7 +596,7 @@ class ImportViewModel @Inject constructor(
             }
             // Only a title that differs from the bank's text is worth remembering.
             val title = (titles[index] ?: preview.title)?.trim()
-                ?.takeIf { it.isNotEmpty() && it != preview.row.suggestedTitle() }
+                ?.takeIf { it.isNotEmpty() && it != preview.suggestedTitle() }
             target?.let { NewPayeeRule(keyword.uppercase(), it, title) }
         }.distinctBy { it.keyword }
 
@@ -631,6 +636,25 @@ class ImportViewModel @Inject constructor(
 
     private fun updateRow(index: Int, change: (ImportRowState) -> ImportRowState) = session.update { state ->
         state.copy(isEdited = true, rows = state.rows.mapIndexed { i, row -> if (i == index) change(row).decided() else row })
+    }
+
+    /** The title a transaction from this row gets unless the user types another. */
+    private fun PreviewRow.suggestedTitle(): String = splitExchangeTitle() ?: row.suggestedTitle()
+
+    /**
+     * For a side of an exchange split up because the other currency isn't on the list, a title
+     * naming both sides, such as "Wymiana 100,00 USD → PLN". The bank's own text may name only the
+     * currency that came in, so several exchanges on one day can't be told apart without it.
+     */
+    private fun PreviewRow.splitExchangeTitle(): String? {
+        val other = exchangeOtherSide ?: return null
+        if (decision !is ImportDecision.Expense && decision !is ImportDecision.Income) return null
+        val otherAmount = context.getString(R.string.amount_plain, displayAmount(other.amountMinor.absoluteValue), other.currencyCode)
+        return if (row.amountMinor < 0) {
+            context.getString(R.string.import_split_exchange_title, row.currencyCode, otherAmount)
+        } else {
+            context.getString(R.string.import_split_exchange_title, otherAmount, row.currencyCode)
+        }
     }
 
     /** The row as the user decided it, so adding a currency no longer suggests it again. */

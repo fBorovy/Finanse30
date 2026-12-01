@@ -79,6 +79,12 @@ data class PreviewRow(
      * the currency suggests the row again, until the user decides it, which clears this.
      */
     val missingCurrency: String? = null,
+    /**
+     * When [row] is the side on the list of an exchange split up for [missingCurrency], the other
+     * side. The bank's text may name only one currency, such as "Exchanged to PLN" on both sides,
+     * so this tells which currency and how much of it went the other way.
+     */
+    val exchangeOtherSide: StatementRow? = null,
 )
 
 data class ImportPreview(
@@ -108,7 +114,8 @@ data class ImportPreview(
  *
  * A row in a currency not in [currencyCodes] is skipped, as it can't be saved. An exchange with such
  * a currency stays two rows, and its side in a currency on the list is suggested as an expense or
- * income, such as PLN spent on JPY for a trip. Both are marked with [PreviewRow.missingCurrency].
+ * income, such as PLN spent on JPY for a trip. Both are marked with [PreviewRow.missingCurrency],
+ * and the side on the list keeps the other as [PreviewRow.exchangeOtherSide].
  *
  * Rows come oldest first. A file listing the newest first is read backwards, so rows on the same day
  * also keep the order they happened in, and are saved in that order.
@@ -129,10 +136,10 @@ fun buildImportPreview(
     val (exchanges, outsideList) = pairExchanges(unimported).entries
         .partition { (out, into) -> out.currencyCode in currencyCodes && into.currencyCode in currencyCodes }
         .let { (kept, split) -> kept.associate { it.toPair() } to split }
-    // Each side of an exchange split up, with the currency it misses.
+    // Each side of an exchange split up, with the currency it misses and the other side.
     val splitSides = outsideList.flatMap { (out, into) ->
         val missing = if (out.currencyCode in currencyCodes) into.currencyCode else out.currencyCode
-        listOf(out to missing, into to missing)
+        listOf(out to (missing to into), into to (missing to out))
     }.toMap()
     val received = exchanges.values.toSet()
     val newRows = unimported.filterNot { it in received }
@@ -147,7 +154,7 @@ fun buildImportPreview(
         if (row.currencyCode !in currencyCodes) {
             return@mapIndexed PreviewRow(row, ImportDecision.Skip, missingCurrency = row.currencyCode)
         }
-        val missingCurrency = splitSides[row]
+        val (missingCurrency, exchangeOtherSide) = splitSides[row] ?: (null to null)
         // A side of a split exchange is money spent or got back, like any other row.
         val decided = if (missingCurrency == null) {
             row
@@ -168,6 +175,7 @@ fun buildImportPreview(
             rule = usedRule?.keyword,
             title = usedRule?.title,
             missingCurrency = missingCurrency,
+            exchangeOtherSide = exchangeOtherSide,
         )
     }
     return ImportPreview(previewRows, alreadyImportedCount = rows.size - unimported.size)

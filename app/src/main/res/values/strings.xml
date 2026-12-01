@@ -218,6 +218,8 @@
     <string name="import_show_problem">Show</string>
     <string name="import_skipped_currency">Skipped, because %1$s isn’t on your list of currencies</string>
     <string name="import_exchange_currency">The other side of the exchange is in %1$s, which isn’t on your list of currencies</string>
+    <!-- The title of a kept side of an exchange split up: what went out, then what came in, such as "Exchange USD 100.00 → PLN". -->
+    <string name="import_split_exchange_title">Exchange %1$s → %2$s</string>
     <string name="import_error_other_account">Choose the other account</string>
     <string name="import_error_same_account">The other account must differ from the statement’s account</string>
     <string name="import_save">Import</string>
