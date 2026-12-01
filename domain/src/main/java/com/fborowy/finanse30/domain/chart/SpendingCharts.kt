@@ -148,3 +148,38 @@ fun largestExpenses(
         }
         .sortedWith(compareByDescending<LargeExpense> { it.amountMinor }.thenByDescending { it.transaction.date }.thenByDescending { it.transaction.id })
         .take(count)
+
+/** What a group of transactions came to: its expenses less its incomes, and how many it has. */
+data class GroupTotal(val groupId: Long, val name: String, val spentMinor: Long, val transactionCount: Int)
+
+/**
+ * Each group with a transaction within [range], with what all of its transactions came to in
+ * [currencyCode], counted as in [incomeAndExpenses]: expenses less incomes, so a trip's refunds
+ * lower its cost. A group counts whole, even when it began before [range] or ends after it. Most
+ * spent first, and by name when equal. Throws [ArithmeticException] if a sum overflows.
+ */
+fun groupTotals(
+    transactions: List<Transaction>,
+    refunds: Refunds,
+    currencyCode: String,
+    range: DateRange,
+    rates: Rates? = null,
+): List<GroupTotal> {
+    val shown = transactions.filter { it.groupId != null && it.date in range }.mapNotNull { it.groupId }.toSet()
+    return transactions
+        .filter { it.groupId in shown }
+        .groupBy { checkNotNull(it.groupId) }
+        .map { (id, items) ->
+            val spent = items.fold(0L) { sum, it ->
+                val counted = countedIn(CurrencyAmount(it.currencyCode, refunds.countedAmount(it)), it.date, currencyCode, rates)
+                when {
+                    counted == null -> sum
+                    it.type == TransactionType.EXPENSE -> Math.addExact(sum, counted)
+                    else -> Math.subtractExact(sum, counted)
+                }
+            }
+            GroupTotal(id, items.first().groupName.orEmpty(), spent, items.size)
+        }
+        .sortedByPolishName { it.name }
+        .sortedByDescending { it.spentMinor }
+}

@@ -176,6 +176,34 @@ class SpendingChartsTest {
         assertEquals(listOf(LargeExpense(big, 9000), LargeExpense(newerTie, 5000), LargeExpense(olderTie, 5000)), result)
     }
 
+    // Groups
+
+    @Test
+    fun `a group with a transaction in the range counts whole, expenses less incomes, most spent first`() {
+        val result = groupTotals(
+            listOf(
+                // A trip from 30 October to 2 November, with 100 zł back on the way.
+                expense(1, 30000, day(10, 30), group = 1),
+                expense(2, 20000, day(11, 2), group = 1),
+                transaction(3, TransactionType.INCOME, 10000, day(11, 2), group = 1),
+                // Renovation in November.
+                expense(4, 50000, day(11, 10), group = 2),
+                // A group only before the range.
+                expense(5, 99999, day(10, 1), group = 3),
+                // Not in a group.
+                expense(6, 99999, day(11, 5)),
+            ),
+            Refunds.NONE,
+            "PLN",
+            DateRange(day(11, 1), day(11, 30)),
+        )
+
+        assertEquals(
+            listOf(GroupTotal(2, "Grupa 2", 50000, transactionCount = 1), GroupTotal(1, "Grupa 1", 40000, transactionCount = 3)),
+            result,
+        )
+    }
+
     private fun expense(id: Long, amount: Long, date: LocalDate, currency: String = "PLN", category: Long = 1, group: Long? = null) =
         transaction(id, TransactionType.EXPENSE, amount, date, currency, category, group)
 

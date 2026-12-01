@@ -414,6 +414,11 @@
     <string name="charts_largest_summary">%1$d%% of all expenses</string>
     <!-- An expense's category and date. -->
     <string name="charts_largest_details">%1$s · %2$s</string>
+    <string name="charts_groups">Groups</string>
+    <!-- The group that cost most and what it came to. -->
+    <string name="charts_groups_summary">%1$s · %2$s</string>
+    <string name="charts_groups_empty">No groups in this period.</string>
+    <string name="charts_groups_note">Each group counts whole, with its entries outside the period too, and its incomes lower its cost. The category filter doesn’t apply.</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Balance</string>
     <string name="charts_balance_empty">No entries in this currency.</string>

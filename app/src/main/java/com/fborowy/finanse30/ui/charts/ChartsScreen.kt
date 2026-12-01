@@ -56,6 +56,7 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.chart.GroupTotal
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.chart.LargeExpense
 import com.fborowy.finanse30.domain.chart.SpendingPace
@@ -185,6 +186,11 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
                     item {
                         ChartCard(stringResource(R.string.charts_largest), largestSummary(state)) {
                             LargestExpenses(state.largestExpenses, state.chartCurrencyCode, onOpenTransaction)
+                        }
+                    }
+                    item {
+                        ChartCard(stringResource(R.string.charts_groups), groupsSummary(state.groups, currency)) {
+                            GroupTotals(state, currency)
                         }
                     }
                     item {
@@ -367,6 +373,13 @@ private fun largestSummary(state: ChartsUiState): String? {
     val largest = state.largestExpenses.fold(0L) { sum, it -> Math.addExact(sum, it.amountMinor) }
     val share = Math.floorDiv(Math.addExact(Math.multiplyExact(largest, 100L), total / 2), total)
     return stringResource(R.string.charts_largest_summary, share)
+}
+
+/** The group that cost most, such as "Wyjazd w góry 2 340,00 zł". */
+@Composable
+private fun groupsSummary(groups: List<GroupTotal>, currency: String): String? {
+    val top = groups.firstOrNull() ?: return null
+    return stringResource(R.string.charts_groups_summary, top.name, LocalContext.current.resources.amountText(top.spentMinor, currency))
 }
 
 /** The largest category with its share, such as "Zakupy spożywcze 76%". */
@@ -631,6 +644,52 @@ private fun LargestExpenses(expenses: List<LargeExpense>, currencyCode: String, 
             }
         }
     }
+}
+
+/**
+ * The groups with a transaction in the period, each with what it came to in all, as a bar as long
+ * as its share of the costliest, like the categories. A group counts whole, beyond the period too.
+ */
+@Composable
+private fun GroupTotals(state: ChartsUiState, currency: String) {
+    val groups = state.groups
+    if (groups.isEmpty()) {
+        EmptyText(stringResource(R.string.charts_groups_empty))
+        return
+    }
+    val largest = groups.maxOf { it.spentMinor }.coerceAtLeast(1)
+    val resources = LocalContext.current.resources
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        groups.take(MAX_ROWS).forEach { group ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(group.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            pluralStringResource(R.plurals.transaction_count, group.transactionCount, group.transactionCount),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Text(resources.amountText(group.spentMinor, currency), style = MaterialTheme.typography.bodyMedium)
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(4.dp)),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(group.spentMinor.coerceAtLeast(0).toFloat() / largest)
+                            .fillMaxHeight()
+                            .background(MaterialTheme.moneyColors.moneyOut, RoundedCornerShape(4.dp)),
+                    )
+                }
+            }
+        }
+    }
+    NoteText(stringResource(R.string.charts_groups_note))
 }
 
 /** How many rows a list on the charts shows at most. */

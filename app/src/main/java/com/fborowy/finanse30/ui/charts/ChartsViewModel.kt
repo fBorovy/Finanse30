@@ -6,12 +6,14 @@ import com.fborowy.finanse30.domain.chart.BalanceSeries
 import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.chart.GroupTotal
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.chart.LargeExpense
 import com.fborowy.finanse30.domain.chart.SpendingPace
 import com.fborowy.finanse30.domain.chart.StepTotals
 import com.fborowy.finanse30.domain.chart.balanceSeries
 import com.fborowy.finanse30.domain.chart.categoryChanges
+import com.fborowy.finanse30.domain.chart.groupTotals
 import com.fborowy.finanse30.domain.chart.previousRange
 import com.fborowy.finanse30.domain.chart.incomeAndExpenses
 import com.fborowy.finanse30.domain.chart.investmentSeries
@@ -105,6 +107,8 @@ data class ChartsUiState(
     val expenseChanges: List<CategoryChange>? = null,
     /** The expenses in the period that count most, largest first. */
     val largestExpenses: List<LargeExpense> = emptyList(),
+    /** The groups with a transaction in the period, each counted whole; the category filter doesn't apply. */
+    val groups: List<GroupTotal> = emptyList(),
 )
 
 @HiltViewModel
@@ -212,6 +216,7 @@ class ChartsViewModel @Inject constructor(
                 categoryChanges(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates)
             },
             largestExpenses = largestExpenses(transactions, data.refunds, code, period, rates),
+            groups = groupTotals(data.transactions.fromAccount(current.accountId), data.refunds, code, period, rates),
             trendCategory = trendCategory,
             // Its own category, so the category filter doesn't apply.
             trendMinor = trendCategory?.let { category ->

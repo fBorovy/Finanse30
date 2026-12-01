@@ -443,6 +443,11 @@
     <string name="charts_largest_summary">%1$d%% wszystkich wydatków</string>
     <!-- Kategoria i data wydatku. -->
     <string name="charts_largest_details">%1$s · %2$s</string>
+    <string name="charts_groups">Grupy</string>
+    <!-- Grupa, która kosztowała najwięcej, i ile wyniosła. -->
+    <string name="charts_groups_summary">%1$s · %2$s</string>
+    <string name="charts_groups_empty">Brak grup w tym okresie.</string>
+    <string name="charts_groups_note">Każda grupa liczy się w całości, także z wpisami spoza okresu, a jej przychody obniżają jej koszt. Filtr kategorii jej nie dotyczy.</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Saldo</string>
     <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>
