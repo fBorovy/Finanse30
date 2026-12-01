@@ -42,6 +42,9 @@ jobs:
     timeout-minutes: 60
     env:
       API_LEVEL: 36
+      # A full-size phone like the local test emulator. Without a profile the emulator gets a
+      # 320x640 screen, where rows and menu items the tests look for are never drawn.
+      DEVICE_PROFILE: pixel_6
     steps:
       - uses: actions/checkout@v4
 
@@ -65,7 +68,7 @@ jobs:
           path: |
             ~/.android/avd/*
             ~/.android/adb*
-          key: avd-${{ env.API_LEVEL }}
+          key: avd-${{ env.API_LEVEL }}-${{ env.DEVICE_PROFILE }}
 
       # The first run boots once to save a snapshot; later runs start from it.
       - name: Create the emulator snapshot
@@ -75,6 +78,7 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
           arch: x86_64
+          profile: ${{ env.DEVICE_PROFILE }}
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
@@ -86,6 +90,7 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           target: google_apis
           arch: x86_64
+          profile: ${{ env.DEVICE_PROFILE }}
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
