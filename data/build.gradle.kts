@@ -22,6 +22,12 @@ android {
 
     // Lets migration tests read the exported database schemas.
     sourceSets.getByName("androidTest").assets.srcDir("schemas")
+
+    // CI runs lint for the translations of the starting names.
+    lint {
+        checkOnly += setOf("MissingTranslation", "ExtraTranslation", "StringFormatMatches", "StringFormatCount", "StringFormatInvalid")
+        warningsAsErrors = true
+    }
 }
 
 ksp {

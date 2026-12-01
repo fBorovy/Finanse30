@@ -36,6 +36,12 @@ android {
     buildFeatures {
         compose = true
     }
+    // CI runs lint for the translations: every text must exist in English and Polish, with
+    // the same placeholders.
+    lint {
+        checkOnly += setOf("MissingTranslation", "ExtraTranslation", "StringFormatMatches", "StringFormatCount", "StringFormatInvalid")
+        warningsAsErrors = true
+    }
 }
 
 dependencies {
