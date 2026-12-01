@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
@@ -294,6 +295,6 @@ private fun ReplacementRow(name: String, selected: Boolean, onSelect: () -> Unit
             .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton),
     ) {
         RadioButton(selected = selected, onClick = null)
-        Text(name)
+        Text(name, modifier = Modifier.padding(start = 12.dp))
     }
 }
