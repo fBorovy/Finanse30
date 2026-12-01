@@ -22,7 +22,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.statement.ColumnMapping
 import com.fborowy.finanse30.domain.statement.StatementRow
 import com.fborowy.finanse30.ui.components.SegmentedSelector
@@ -198,7 +198,7 @@ private fun CheckedRow(row: StatementRow) {
         Text(
             text = stringResource(
                 if (row.amountMinor < 0) R.string.amount_expense else R.string.amount_income,
-                formatAmount(abs(row.amountMinor)),
+                displayAmount(abs(row.amountMinor)),
                 if (row.currencyCode == DEFAULT_CURRENCY_CODE) stringResource(R.string.currency_pln_symbol) else row.currencyCode,
             ),
             style = MaterialTheme.typography.bodySmall,

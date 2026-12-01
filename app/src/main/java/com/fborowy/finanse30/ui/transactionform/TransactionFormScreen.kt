@@ -45,7 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.money.RefundProblem
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
 import com.fborowy.finanse30.domain.usecase.SaveTransferResult
 import com.fborowy.finanse30.ui.components.BackTopBar
@@ -326,8 +326,8 @@ private fun RefundSection(state: TransactionFormUiState, viewModel: TransactionF
                     Text(
                         stringResource(
                             R.string.refund_left,
-                            formatAmount(target.leftMinor),
-                            formatAmount(expense.amountMinor),
+                            displayAmount(target.leftMinor),
+                            displayAmount(expense.amountMinor),
                             currencyLabel(expense.currencyCode),
                             expense.date.toDisplayText(),
                         ),
@@ -369,7 +369,7 @@ private fun refundProblemText(problem: RefundProblem, target: RefundTarget): Str
     RefundProblem.OTHER_CURRENCY -> stringResource(R.string.error_refund_other_currency, target.expense.currencyCode)
     RefundProblem.MORE_THAN_LEFT -> stringResource(
         R.string.error_refund_more_than_left,
-        formatAmount(target.leftMinor),
+        displayAmount(target.leftMinor),
         currencyLabel(target.expense.currencyCode),
     )
 }
@@ -413,8 +413,8 @@ private fun RefundPicker(
                                     Text(
                                         stringResource(
                                             R.string.refund_left,
-                                            formatAmount(target.leftMinor),
-                                            formatAmount(target.expense.amountMinor),
+                                            displayAmount(target.leftMinor),
+                                            displayAmount(target.expense.amountMinor),
                                             currencyLabel(target.expense.currencyCode),
                                             target.expense.date.toDisplayText(),
                                         ),

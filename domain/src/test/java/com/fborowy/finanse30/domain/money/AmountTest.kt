@@ -67,16 +67,35 @@ class AmountTest {
 
     @Test
     fun `formats hundredths in Polish style`() {
-        assertEquals("0,00", formatAmount(0))
-        assertEquals("0,05", formatAmount(5))
-        assertEquals("12,50", formatAmount(1250))
-        assertEquals("999,99", formatAmount(99999))
-        assertEquals("1 000,00", formatAmount(100000))
-        assertEquals("1 234 567,89", formatAmount(123456789))
+        assertEquals("0,00", formatAmount(0, AmountStyle.POLISH))
+        assertEquals("0,05", formatAmount(5, AmountStyle.POLISH))
+        assertEquals("12,50", formatAmount(1250, AmountStyle.POLISH))
+        assertEquals("999,99", formatAmount(99999, AmountStyle.POLISH))
+        assertEquals("1 000,00", formatAmount(100000, AmountStyle.POLISH))
+        assertEquals("1 234 567,89", formatAmount(123456789, AmountStyle.POLISH))
+    }
+
+    @Test
+    fun `formats hundredths in English style`() {
+        val english = AmountStyle.ENGLISH
+        assertEquals("0.00", formatAmount(0, english))
+        assertEquals("12.50", formatAmount(1250, english))
+        assertEquals("999.99", formatAmount(99999, english))
+        assertEquals("1,000.00", formatAmount(100000, english))
+        assertEquals("1,234,567.89", formatAmount(123456789, english))
+    }
+
+    @Test
+    fun `a formatted amount reads back the same in either style`() {
+        listOf(5L, 1250L, 100000L, 123456789L).forEach { amount ->
+            AmountStyle.entries.forEach { style ->
+                assertEquals("$amount in $style", amount, parseAmount(formatAmount(amount, style)))
+            }
+        }
     }
 
     @Test(expected = IllegalArgumentException::class)
     fun `refuses to format a negative amount`() {
-        formatAmount(-1)
+        formatAmount(-1, AmountStyle.POLISH)
     }
 }

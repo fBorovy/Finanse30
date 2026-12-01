@@ -46,7 +46,7 @@ import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.CurrencyGain
 import com.fborowy.finanse30.domain.money.InvestmentAccount
 import com.fborowy.finanse30.domain.money.InvestmentSummary
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.ui.components.ConvertedAmounts
 import com.fborowy.finanse30.ui.components.amountsText
 import com.fborowy.finanse30.ui.components.differenceText
@@ -233,7 +233,7 @@ private fun gainText(gain: CurrencyGain): String {
     val percent = stringResource(
         if (basisPoints < 0) R.string.percent_negative else R.string.percent_positive,
         // Basis points are hundredths of a percent, so they format like grosze.
-        formatAmount(basisPoints.absoluteValue),
+        displayAmount(basisPoints.absoluteValue),
     )
     return stringResource(R.string.gain_with_percent, amount, percent)
 }

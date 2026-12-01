@@ -10,9 +10,18 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.res.stringResource
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
+import com.fborowy.finanse30.domain.money.AmountStyle
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.formatAmount
+import java.util.Locale
 import kotlin.math.absoluteValue
+
+/** Polish amounts on a phone in Polish, English ones on any other, like the app's text. */
+fun amountStyle(locale: Locale = Locale.getDefault()): AmountStyle =
+    if (locale.language == "pl") AmountStyle.POLISH else AmountStyle.ENGLISH
+
+/** Non-negative hundredths as the phone's language writes them, without the currency: "1 234,50" or "1,234.50". */
+fun displayAmount(amountMinor: Long): String = formatAmount(amountMinor, amountStyle())
 
 /** "zł" for the default currency, the ISO code for any other. */
 @Composable
@@ -28,7 +37,7 @@ fun differenceText(amountMinor: Long, currencyCode: String): String =
             amountMinor < 0 -> R.string.amount_expense
             else -> R.string.amount_plain
         },
-        formatAmount(amountMinor.absoluteValue),
+        displayAmount(amountMinor.absoluteValue),
         currencyLabel(currencyCode),
     )
 
@@ -39,12 +48,12 @@ fun differenceText(amountMinor: Long, currencyCode: String): String =
 @Composable
 fun amountsText(amounts: List<CurrencyAmount>): String {
     if (amounts.isEmpty()) {
-        return stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
+        return stringResource(R.string.amount_plain, displayAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
     }
     val texts = amounts.map {
         stringResource(
             if (it.amountMinor < 0) R.string.amount_negative else R.string.amount_plain,
-            formatAmount(it.amountMinor.absoluteValue),
+            displayAmount(it.amountMinor.absoluteValue),
             currencyLabel(it.currencyCode),
         )
     }

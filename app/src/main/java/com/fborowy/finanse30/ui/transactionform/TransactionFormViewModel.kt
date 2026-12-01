@@ -17,7 +17,7 @@ import com.fborowy.finanse30.domain.money.RefundDraft
 import com.fborowy.finanse30.domain.money.RefundProblems
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.checkRefunds
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.money.parseAmount
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
@@ -258,9 +258,9 @@ class TransactionFormViewModel @Inject constructor(
             return
         }
         title = transaction.title
-        amount = formatAmount(transaction.amountMinor)
+        amount = displayAmount(transaction.amountMinor)
         val links = refundRepository.getLinksOfIncome(id)
-        links.forEach { refundAmounts[it.expenseId] = formatAmount(it.amountMinor) }
+        links.forEach { refundAmounts[it.expenseId] = displayAmount(it.amountMinor) }
         form.update {
             it.copy(
                 isLoading = false,
@@ -282,8 +282,8 @@ class TransactionFormViewModel @Inject constructor(
             return
         }
         title = transfer.title.orEmpty()
-        amount = formatAmount(transfer.sentAmountMinor)
-        receivedAmount = formatAmount(transfer.receivedAmountMinor)
+        amount = displayAmount(transfer.sentAmountMinor)
+        receivedAmount = displayAmount(transfer.receivedAmountMinor)
         form.update {
             it.copy(
                 isLoading = false,
@@ -367,7 +367,7 @@ class TransactionFormViewModel @Inject constructor(
         val income = parseAmount(amount)
         val alreadyLinked = form.value.refundExpenseIds.sumOf { parseAmount(refundAmounts[it].orEmpty()) ?: 0 }
         val incomeLeft = income?.let { it - alreadyLinked }?.takeIf { it > 0 }
-        refundAmounts[target.expense.id] = formatAmount(minOf(target.leftMinor, incomeLeft ?: target.leftMinor))
+        refundAmounts[target.expense.id] = displayAmount(minOf(target.leftMinor, incomeLeft ?: target.leftMinor))
         form.update {
             it.copy(
                 refundExpenseIds = it.refundExpenseIds + target.expense.id,

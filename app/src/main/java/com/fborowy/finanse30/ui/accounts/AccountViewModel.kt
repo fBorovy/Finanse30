@@ -20,7 +20,7 @@ import com.fborowy.finanse30.domain.money.Conversion
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.AccountBalances
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.money.parseSignedAmount
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
@@ -285,7 +285,7 @@ class AccountViewModel @Inject constructor(
     }
 
     fun editEntry(entry: BalanceEntry) {
-        val magnitude = formatAmount(entry.amountMinor.absoluteValue)
+        val magnitude = displayAmount(entry.amountMinor.absoluteValue)
         entryAmount = if (entry.amountMinor < 0) "-$magnitude" else magnitude
         entryDialog.value = EntryDialog(entryId = entry.id, date = entry.date, currencyCode = entry.currencyCode)
     }

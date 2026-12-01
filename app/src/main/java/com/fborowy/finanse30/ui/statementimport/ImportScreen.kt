@@ -57,7 +57,7 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.money.CurrencyAmount
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.statement.ExistingMatch
 import com.fborowy.finanse30.domain.statement.ImportDecision
 import com.fborowy.finanse30.domain.statement.ImportProblem
@@ -306,7 +306,7 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
                     Text(
                         text = stringResource(
                             if (row.amountMinor < 0) R.string.amount_expense else R.string.amount_income,
-                            formatAmount(abs(row.amountMinor)),
+                            displayAmount(abs(row.amountMinor)),
                             currencyLabel(row.currencyCode),
                         ),
                         style = MaterialTheme.typography.titleMedium,
@@ -316,7 +316,7 @@ private fun ImportRowCard(index: Int, rowState: ImportRowState, state: ImportUiS
                         Text(
                             text = stringResource(
                                 R.string.amount_received,
-                                formatAmount(received.amountMinor),
+                                displayAmount(received.amountMinor),
                                 currencyLabel(received.currencyCode),
                             ),
                             style = MaterialTheme.typography.titleMedium,

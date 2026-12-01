@@ -57,7 +57,8 @@ import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
 import com.fborowy.finanse30.domain.model.DateRange
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.amountStyle
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.CurrencyFilterChip
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
@@ -333,7 +334,7 @@ private fun stepLabels(steps: List<DateRange>, step: ChartStep): StepLabels {
 private fun Resources.amountText(amountMinor: Long, currency: String): String =
     getString(
         if (amountMinor < 0) R.string.amount_negative else R.string.amount_plain,
-        formatAmount(amountMinor.absoluteValue),
+        displayAmount(amountMinor.absoluteValue),
         currency,
     )
 
@@ -486,9 +487,9 @@ private fun StepChart(
     }
 }
 
-/** Axis labels in whole units with spaces between thousands, such as "12 000". */
+/** Axis labels in whole units with thousands grouped as the phone's language writes them, such as "12 000" or "12,000". */
 private fun wholeUnitsFormatter(): CartesianValueFormatter {
-    val format = DecimalFormat("#,##0;−#,##0", DecimalFormatSymbols().apply { groupingSeparator = ' ' })
+    val format = DecimalFormat("#,##0;−#,##0", DecimalFormatSymbols().apply { groupingSeparator = amountStyle().groupSeparator })
     return CartesianValueFormatter { _, value, _ -> format.format(value) }
 }
 

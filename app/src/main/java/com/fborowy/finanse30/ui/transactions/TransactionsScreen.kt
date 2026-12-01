@@ -88,7 +88,7 @@ import com.fborowy.finanse30.domain.money.ConvertedTotal
 import com.fborowy.finanse30.domain.money.ConvertedTotals
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.TransactionTotals
-import com.fborowy.finanse30.domain.money.formatAmount
+import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.money.summarizeIn
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.CurrencyFilterChip
@@ -593,9 +593,9 @@ private fun TotalLine(label: String, amounts: List<CurrencyAmount>, converted: C
     val text = when {
         // Nothing counted has no sign, as before conversion.
         converted != null && converted.amount.amountMinor == 0L ->
-            stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(converted.amount.currencyCode))
+            stringResource(R.string.amount_plain, displayAmount(0), currencyLabel(converted.amount.currencyCode))
         converted != null -> signedAmount(type, converted.amount.amountMinor, converted.amount.currencyCode)
-        amounts.isEmpty() -> stringResource(R.string.amount_plain, formatAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
+        amounts.isEmpty() -> stringResource(R.string.amount_plain, displayAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
         else -> perCurrency
     }
     Column {
@@ -860,12 +860,12 @@ private fun TransferRow(
                     // Between two currencies, the amount received already says what the money was worth.
                     conversion = conversion.takeIf { transfer.receivedCurrencyCode == transfer.sentCurrencyCode },
                     color = color,
-                ) { stringResource(R.string.amount_plain, formatAmount(it.amountMinor), currencyLabel(it.currencyCode)) }
+                ) { stringResource(R.string.amount_plain, displayAmount(it.amountMinor), currencyLabel(it.currencyCode)) }
                 if (transfer.receivedCurrencyCode != transfer.sentCurrencyCode) {
                     Text(
                         text = stringResource(
                             R.string.amount_received,
-                            formatAmount(transfer.receivedAmountMinor),
+                            displayAmount(transfer.receivedAmountMinor),
                             currencyLabel(transfer.receivedCurrencyCode),
                         ),
                         style = MaterialTheme.typography.titleMedium,
@@ -1008,7 +1008,7 @@ private fun LinkedAmountLine(amountMinor: Long, currencyCode: String, isIn: Bool
     val color = if (isIn) MaterialTheme.moneyColors.moneyIn else MaterialTheme.moneyColors.moneyOut
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-            text = stringResource(R.string.amount_plain, formatAmount(amountMinor), currencyLabel(currencyCode)),
+            text = stringResource(R.string.amount_plain, displayAmount(amountMinor), currencyLabel(currencyCode)),
             style = MaterialTheme.typography.bodySmall,
             color = color,
         )
@@ -1033,6 +1033,6 @@ private fun signedAmount(type: TransactionType, amountMinor: Long, currencyCode:
             type == TransactionType.INCOME -> R.string.amount_income
             else -> R.string.amount_expense
         },
-        formatAmount(amountMinor),
+        displayAmount(amountMinor),
         currencyLabel(currencyCode),
     )

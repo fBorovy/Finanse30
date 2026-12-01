@@ -59,15 +59,21 @@ private fun String.isGroupedBy(separator: Char): Boolean {
         groups.all { group -> group.all(Char::isDigit) }
 }
 
-/** Formats non-negative hundredths in Polish style, without the currency: 123450 becomes "1 234,50". */
-fun formatAmount(amountMinor: Long): String {
+/** How amounts are written: 123450 is "1 234,50" in Polish and "1,234.50" in English. */
+enum class AmountStyle(val groupSeparator: Char, val decimalMark: Char) {
+    POLISH(NON_BREAKING_SPACE, ','),
+    ENGLISH(',', '.'),
+}
+
+/** Formats non-negative hundredths in [style], without the currency. */
+fun formatAmount(amountMinor: Long, style: AmountStyle): String {
     require(amountMinor >= 0) { "Amount must not be negative: $amountMinor" }
     val whole = (amountMinor / MINOR_UNITS_PER_WHOLE)
         .toString()
         .reversed()
         .chunked(3)
-        .joinToString(NON_BREAKING_SPACE.toString())
+        .joinToString(style.groupSeparator.toString())
         .reversed()
     val hundredths = (amountMinor % MINOR_UNITS_PER_WHOLE).toString().padStart(2, '0')
-    return "$whole,$hundredths"
+    return "$whole${style.decimalMark}$hundredths"
 }
