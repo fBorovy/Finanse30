@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -543,7 +545,10 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
     }
 }
 
-/** Read as one block by screen readers, and found by tests through [TOTALS_TAG]. */
+/**
+ * Read as one block by screen readers, and found by tests through [TOTALS_TAG]. Tapping it shows or
+ * hides the details under both totals, which start hidden each time the screen opens.
+ */
 @Composable
 private fun Totals(
     totals: TransactionTotals,
@@ -552,9 +557,20 @@ private fun Totals(
     showsIncomes: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    var showsDetails by rememberSaveable { mutableStateOf(false) }
+    // The same details TotalLine shows: other currencies, or entries without a rate.
+    fun hasDetails(amounts: List<CurrencyAmount>, total: ConvertedTotal) =
+        total.missingRateCount > 0 || amounts.any { it.currencyCode != total.amount.currencyCode }
+    val canShowDetails = converted != null &&
+        ((showsExpenses && hasDetails(totals.expenses, converted.expenses)) || (showsIncomes && hasDetails(totals.incomes, converted.incomes)))
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clickable(
+                enabled = canShowDetails,
+                onClickLabel = stringResource(if (showsDetails) R.string.totals_hide_details else R.string.totals_show_details),
+                onClick = { showsDetails = !showsDetails },
+            )
             .testTag(TOTALS_TAG)
             .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -566,6 +582,7 @@ private fun Totals(
                 converted = converted?.expenses,
                 type = TransactionType.EXPENSE,
                 color = MaterialTheme.colorScheme.onSurface,
+                showsDetails = showsDetails,
             )
         }
         if (showsIncomes) {
@@ -575,18 +592,27 @@ private fun Totals(
                 converted = converted?.incomes,
                 type = TransactionType.INCOME,
                 color = MaterialTheme.moneyColors.moneyIn,
+                showsDetails = showsDetails,
             )
         }
     }
 }
 
 /**
- * One total: [converted] into the preferred currency when given, with the sums per currency in a
- * smaller line under it if any other currency is in it, and how many entries had no rate. Without
- * [converted] the sums per currency are the total.
+ * One total: [converted] into the preferred currency when given, with details in a smaller line
+ * under it when [showsDetails]: the sums per currency if any other currency is in it, and how many
+ * entries had no rate. A small arrow by the label shows there are details. Without [converted] the
+ * sums per currency are the total.
  */
 @Composable
-private fun TotalLine(label: String, amounts: List<CurrencyAmount>, converted: ConvertedTotal?, type: TransactionType, color: Color) {
+private fun TotalLine(
+    label: String,
+    amounts: List<CurrencyAmount>,
+    converted: ConvertedTotal?,
+    type: TransactionType,
+    color: Color,
+    showsDetails: Boolean,
+) {
     val perCurrency = amounts
         .map { signedAmount(type, it.amountMinor, it.currencyCode) }
         .joinToString(stringResource(R.string.amounts_separator))
@@ -598,9 +624,28 @@ private fun TotalLine(label: String, amounts: List<CurrencyAmount>, converted: C
         amounts.isEmpty() -> stringResource(R.string.amount_plain, displayAmount(0), currencyLabel(DEFAULT_CURRENCY_CODE))
         else -> perCurrency
     }
+    val notes = if (converted == null) {
+        emptyList()
+    } else {
+        listOfNotNull(
+            perCurrency.takeIf { amounts.any { it.currencyCode != converted.amount.currencyCode } },
+            converted.missingRateCount.takeIf { it > 0 }?.let {
+                pluralStringResource(R.plurals.totals_missing_rate, it, it)
+            },
+        )
+    }
     Column {
         Row {
             Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
+            if (notes.isNotEmpty()) {
+                // Only a hint that tapping shows more; the block itself says so to screen readers.
+                Icon(
+                    if (showsDetails) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp).align(Alignment.CenterVertically),
+                )
+            }
             Text(
                 text = text,
                 style = MaterialTheme.typography.titleMedium,
@@ -609,22 +654,14 @@ private fun TotalLine(label: String, amounts: List<CurrencyAmount>, converted: C
                 modifier = Modifier.weight(1f).padding(start = 16.dp).alignByBaseline(),
             )
         }
-        if (converted != null) {
-            val notes = listOfNotNull(
-                perCurrency.takeIf { amounts.any { it.currencyCode != converted.amount.currencyCode } },
-                converted.missingRateCount.takeIf { it > 0 }?.let {
-                    pluralStringResource(R.plurals.totals_missing_rate, it, it)
-                },
+        if (showsDetails && notes.isNotEmpty()) {
+            Text(
+                text = notes.joinToString(stringResource(R.string.amounts_separator)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth(),
             )
-            if (notes.isNotEmpty()) {
-                Text(
-                    text = notes.joinToString(stringResource(R.string.amounts_separator)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.End,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
         }
     }
 }

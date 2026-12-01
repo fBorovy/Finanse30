@@ -47,6 +47,8 @@
 
     <string name="totals_expenses">Wydatki</string>
     <string name="totals_incomes">Przychody</string>
+    <string name="totals_show_details">Pokaż szczegóły</string>
+    <string name="totals_hide_details">Ukryj szczegóły</string>
 
     <string name="transfer_label">Przelew</string>
     <string name="transfer_route">%1$s → %2$s</string>

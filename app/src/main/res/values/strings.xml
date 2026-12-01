@@ -45,6 +45,8 @@
 
     <string name="totals_expenses">Expenses</string>
     <string name="totals_incomes">Incomes</string>
+    <string name="totals_show_details">Show details</string>
+    <string name="totals_hide_details">Hide details</string>
 
     <string name="transfer_label">Transfer</string>
     <string name="transfer_route">%1$s → %2$s</string>
