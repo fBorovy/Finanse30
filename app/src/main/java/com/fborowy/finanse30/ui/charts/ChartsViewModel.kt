@@ -6,10 +6,12 @@ import com.fborowy.finanse30.domain.chart.BalanceSeries
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
+import com.fborowy.finanse30.domain.chart.SpendingPace
 import com.fborowy.finanse30.domain.chart.StepTotals
 import com.fborowy.finanse30.domain.chart.balanceSeries
 import com.fborowy.finanse30.domain.chart.incomeAndExpenses
 import com.fborowy.finanse30.domain.chart.investmentSeries
+import com.fborowy.finanse30.domain.chart.spendingPace
 import com.fborowy.finanse30.domain.chart.stepsOf
 import com.fborowy.finanse30.domain.chart.totalsByCategory
 import com.fborowy.finanse30.domain.list.fromAccount
@@ -81,6 +83,10 @@ data class ChartsUiState(
     val balance: BalanceSeries = BalanceSeries(emptyList()),
     /** Null when there's no investment account, or the chosen Konto isn't one, so the chart isn't shown. */
     val investments: InvestmentSeries? = null,
+    /** The day the charts were made for, whose month the spending pace shows. */
+    val today: LocalDate = LocalDate.now(),
+    /** This month's spending day by day, next to an average month from the period shown. */
+    val pace: SpendingPace = SpendingPace(emptyList(), emptyList(), 0),
 )
 
 @HiltViewModel
@@ -173,6 +179,16 @@ class ChartsViewModel @Inject constructor(
             } else {
                 null
             },
+            today = today,
+            // Months are compared from the start of the period, or of the data when it starts later.
+            pace = spendingPace(
+                transactions,
+                data.refunds,
+                code,
+                today,
+                YearMonth.from(maxOf(period.from, data.firstDate ?: period.from)),
+                rates,
+            ),
         )
     }
         .flowOn(Dispatchers.Default)

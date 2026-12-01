@@ -56,6 +56,7 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
+import com.fborowy.finanse30.domain.chart.SpendingPace
 import com.fborowy.finanse30.domain.chart.savedMinor
 import com.fborowy.finanse30.domain.chart.savingsRate
 import com.fborowy.finanse30.domain.model.DateRange
@@ -75,6 +76,7 @@ import com.fborowy.finanse30.ui.theme.moneyColors
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
+import com.patrykandpatrick.vico.compose.cartesian.layer.continuous
 import com.patrykandpatrick.vico.compose.cartesian.layer.dashed
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberColumnCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
@@ -108,6 +110,7 @@ import com.patrykandpatrick.vico.core.cartesian.marker.DefaultCartesianMarker
 import com.patrykandpatrick.vico.core.common.component.LineComponent
 import com.patrykandpatrick.vico.core.common.data.ExtraStore
 import com.patrykandpatrick.vico.core.common.shape.CorneredShape
+import java.time.YearMonth
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import kotlin.math.absoluteValue
@@ -143,6 +146,11 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                     item {
                         ChartCard(stringResource(R.string.charts_savings), savingsSummary(state)) {
                             SavingsChart(state, labels, currency)
+                        }
+                    }
+                    item {
+                        ChartCard(stringResource(R.string.charts_pace), paceSummary(state.pace, currency)) {
+                            PaceChart(state, currency)
                         }
                     }
                     item {
@@ -300,6 +308,16 @@ private fun savingsSummary(state: ChartsUiState): String? {
     return stringResource(R.string.charts_savings_summary, text, rate)
 }
 
+/** Spent so far this month, and what an average month had spent by today, such as "812,00 zł so far · usually 1 040,00 zł". */
+@Composable
+private fun paceSummary(pace: SpendingPace, currency: String): String? {
+    val spent = pace.thisMonthMinor.lastOrNull() ?: return null
+    val resources = LocalContext.current.resources
+    val usual = pace.usualMinor.getOrNull(pace.thisMonthMinor.lastIndex)
+        ?: return stringResource(R.string.charts_pace_summary_alone, resources.amountText(spent, currency))
+    return stringResource(R.string.charts_pace_summary, resources.amountText(spent, currency), resources.amountText(usual, currency))
+}
+
 /** The largest category with its share, such as "Zakupy spożywcze 76%". */
 @Composable
 private fun categoriesSummary(categories: List<CategoryTotal>): String? {
@@ -403,6 +421,42 @@ private fun SavingsChart(state: ChartsUiState, labels: StepLabels, currency: Str
     )
     val layer = rememberColumnCartesianLayer(columnProvider = remember(saved, overspent) { SignColumns(saved, overspent) })
     StepChart(layer, isColumns = true, series, labels, currency)
+}
+
+/**
+ * This month's spending added up day by day, as a red line to today, next to a dashed line for an
+ * average earlier month. It always covers this month by days, whatever the period and step.
+ */
+@Composable
+private fun PaceChart(state: ChartsUiState, currency: String) {
+    val pace = state.pace
+    if (pace.thisMonthMinor.all { it == 0L } && pace.usualMinor.all { it == 0L }) {
+        EmptyText(stringResource(R.string.charts_pace_empty))
+        return
+    }
+    val month = YearMonth.from(state.today)
+    val days = (1..month.lengthOfMonth()).map { month.atDay(it) }
+    val labels = remember(month) { StepLabels(short = days.map { it.dayOfMonth.toString() }, full = days.map { it.toDisplayText() }) }
+    val series = buildList {
+        add(Series(stringResource(R.string.charts_pace_this_month), MaterialTheme.moneyColors.moneyOut, pace.thisMonthMinor))
+        if (pace.usualMinor.isNotEmpty()) {
+            add(Series(stringResource(R.string.charts_pace_usual), MaterialTheme.colorScheme.onSurfaceVariant, pace.usualMinor))
+        }
+    }
+    val layer = rememberLineCartesianLayer(
+        lineProvider = LineCartesianLayer.LineProvider.series(
+            series.mapIndexed { index, s ->
+                LineCartesianLayer.rememberLine(
+                    LineCartesianLayer.LineFill.single(fill(s.color)),
+                    stroke = if (index == 0) LineCartesianLayer.LineStroke.continuous() else LineCartesianLayer.LineStroke.dashed(),
+                )
+            },
+        ),
+    )
+    StepChart(layer, isColumns = false, series, labels, currency)
+    if (pace.monthsCompared > 0) {
+        NoteText(pluralStringResource(R.plurals.charts_pace_months_compared, pace.monthsCompared, pace.monthsCompared))
+    }
 }
 
 /** Columns drawn with [positive] for values from zero up and [negative] for those below zero. */

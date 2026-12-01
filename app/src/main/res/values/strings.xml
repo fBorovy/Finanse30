@@ -380,6 +380,17 @@
     <string name="charts_savings_saved">Saved</string>
     <!-- What was saved, such as "+PLN 730.00", and its share of the incomes. -->
     <string name="charts_savings_summary">%1$s · %2$d%% of incomes</string>
+    <string name="charts_pace">Spending this month</string>
+    <string name="charts_pace_this_month">This month</string>
+    <string name="charts_pace_usual">Average month</string>
+    <string name="charts_pace_empty">No expenses this month or in the months before it.</string>
+    <!-- Spent so far this month, then what an average month had spent by the same day. -->
+    <string name="charts_pace_summary">%1$s so far · usually %2$s by now</string>
+    <string name="charts_pace_summary_alone">%1$s so far</string>
+    <plurals name="charts_pace_months_compared">
+        <item quantity="one">The average month is the one month before this one in the period shown.</item>
+        <item quantity="other">The average month is drawn from the %d months before this one in the period shown.</item>
+    </plurals>
     <string name="charts_categories">Expenses by category</string>
     <string name="charts_categories_empty">No expenses in this period.</string>
     <string name="charts_income_categories">Incomes by category</string>

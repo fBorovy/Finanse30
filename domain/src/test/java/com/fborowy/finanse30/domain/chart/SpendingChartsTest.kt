@@ -1,7 +1,11 @@
 package com.fborowy.finanse30.domain.chart
 
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.Transaction
+import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.Refunds
 import java.time.LocalDate
+import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -38,4 +42,95 @@ class SpendingChartsTest {
         assertNull(savingsRate(listOf(totals(0, 1500))))
         assertNull(savingsRate(emptyList()))
     }
+
+    // Spending pace
+
+    @Test
+    fun `this month adds up day by day to today, leaving out incomes and other currencies`() {
+        val pace = spendingPace(
+            listOf(
+                expense(1, 1000, day(11, 2)),
+                expense(2, 500, day(11, 2)),
+                expense(3, 300, day(11, 4)),
+                income(4, 9999, day(11, 3)),
+                expense(5, 777, day(11, 3), currency = "EUR"),
+                expense(6, 888, day(10, 30)),
+            ),
+            Refunds.NONE,
+            "PLN",
+            today = day(11, 4),
+            comparedFrom = null,
+        )
+
+        assertEquals(SpendingPace(listOf(0, 1500, 1500, 1800), emptyList(), monthsCompared = 0), pace)
+    }
+
+    @Test
+    fun `a usual month is the average of the earlier months, each added up day by day`() {
+        val pace = spendingPace(
+            listOf(expense(1, 1000, day(9, 1)), expense(2, 2001, day(10, 2)), expense(3, 400, day(11, 1))),
+            Refunds.NONE,
+            "PLN",
+            today = day(11, 2),
+            comparedFrom = YearMonth.of(2026, 9),
+        )
+
+        // September has 1 000 from the 1st; October 0 on the 1st and 2 001 from the 2nd. The average
+        // on the 2nd is 1 500,5 groszy, rounded half up.
+        assertEquals(listOf(400L, 400L), pace.thisMonthMinor)
+        assertEquals(2, pace.monthsCompared)
+        assertEquals(30, pace.usualMinor.size)
+        assertEquals(listOf(500L, 1501L, 1501L), pace.usualMinor.take(3))
+    }
+
+    @Test
+    fun `an earlier month shorter than this one keeps its last total on the days it lacks`() {
+        // November has 30 days; December 31, so its last day takes November's total on the 30th.
+        val pace = spendingPace(
+            listOf(expense(1, 1000, day(11, 30))),
+            Refunds.NONE,
+            "PLN",
+            today = day(12, 1),
+            comparedFrom = YearMonth.of(2026, 11),
+        )
+
+        assertEquals(31, pace.usualMinor.size)
+        // The 29th, 30th and 31st.
+        assertEquals(listOf(0L, 1000L, 1000L), pace.usualMinor.subList(28, 31))
+    }
+
+    @Test
+    fun `nothing is compared when comparing would start this month`() {
+        val pace = spendingPace(emptyList(), Refunds.NONE, "PLN", today = day(11, 2), comparedFrom = YearMonth.of(2026, 11))
+
+        assertEquals(SpendingPace(listOf(0, 0), emptyList(), monthsCompared = 0), pace)
+    }
+
+    private fun expense(id: Long, amount: Long, date: LocalDate, currency: String = "PLN") =
+        transaction(id, TransactionType.EXPENSE, amount, date, currency)
+
+    private fun income(id: Long, amount: Long, date: LocalDate) = transaction(id, TransactionType.INCOME, amount, date)
+
+    private fun transaction(
+        id: Long,
+        type: TransactionType,
+        amount: Long,
+        date: LocalDate,
+        currency: String = "PLN",
+        category: Long = 1,
+        group: Long? = null,
+    ) = Transaction(
+        id = id,
+        title = "Transakcja $id",
+        type = type,
+        amountMinor = amount,
+        currencyCode = currency,
+        date = date,
+        accountId = 1,
+        accountName = "Konto",
+        categoryId = category,
+        categoryName = "Kategoria $category",
+        groupId = group,
+        groupName = group?.let { "Grupa $it" },
+    )
 }
