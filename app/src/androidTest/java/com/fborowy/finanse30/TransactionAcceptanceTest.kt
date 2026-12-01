@@ -6,6 +6,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
@@ -396,7 +397,13 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(title))
         composeRule.onNodeWithText(title).performScrollTo().performTouchInput { longClick() }
         waitUntilExists(hasText(string(R.string.selection_count, 1)))
-        waitUntilExists(correction)
+        // Added after the transfer, the correction is below it, and earlier tests' corrections can
+        // push it below the screen, where the list hasn't drawn it yet.
+        // The innermost list: the month pager around it scrolls too, to other months.
+        val innermostList = hasScrollToNodeAction() and !hasAnyDescendant(hasScrollToNodeAction())
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(innermostList).performScrollToNode(correction) }.isSuccess
+        }
         composeRule.onNode(correction).performScrollTo().performClick()
         waitUntilExists(hasText(string(R.string.selection_count, 2)))
         composeRule.onNodeWithText(string(R.string.action_to_group)).assertDoesNotExist()
