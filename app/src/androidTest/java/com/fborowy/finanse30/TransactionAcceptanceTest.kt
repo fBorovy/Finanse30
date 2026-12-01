@@ -32,6 +32,7 @@ import com.fborowy.finanse30.ui.transactions.TOTALS_TAG
 import java.time.YearMonth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,6 +48,20 @@ class TransactionAcceptanceTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
+
+    /**
+     * Shows the newest first, so an entry a test adds today is at the top of the list. The tests
+     * share one database, and oldest first, entries left by earlier tests push it below the screen,
+     * where the list hasn't drawn it.
+     */
+    @Before
+    fun showNewestFirst() {
+        composeRule.onNodeWithContentDescription(string(R.string.action_sort)).performClick()
+        val newest = hasText(string(R.string.sort_newest)) and hasAnyAncestor(isPopup())
+        waitUntilExists(newest)
+        composeRule.onNode(newest).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+    }
 
     @Test
     fun addedExpenseAppearsInTheListWithItsDetails() {
@@ -397,8 +412,8 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(title))
         composeRule.onNodeWithText(title).performScrollTo().performTouchInput { longClick() }
         waitUntilExists(hasText(string(R.string.selection_count, 1)))
-        // Added after the transfer, the correction is below it, and earlier tests' corrections can
-        // push it below the screen, where the list hasn't drawn it yet.
+        // Earlier tests' corrections on the same day can push it off the screen, where the list
+        // hasn't drawn it yet.
         // The innermost list: the month pager around it scrolls too, to other months.
         val innermostList = hasScrollToNodeAction() and !hasAnyDescendant(hasScrollToNodeAction())
         composeRule.waitUntil(TIMEOUT_MILLIS) {
