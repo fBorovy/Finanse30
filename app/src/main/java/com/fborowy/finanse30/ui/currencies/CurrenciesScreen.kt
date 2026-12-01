@@ -62,8 +62,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-private val POLISH = Locale.forLanguageTag("pl-PL")
-
 data class CurrencyOption(val code: String, val name: String)
 
 data class CurrenciesUiState(
@@ -84,7 +82,7 @@ class CurrenciesViewModel @Inject constructor(
     private val inUseCode = MutableStateFlow<String?>(null)
 
     private val allOptions = AVAILABLE_CURRENCY_CODES.map { code ->
-        CurrencyOption(code, Currency.getInstance(code).getDisplayName(POLISH))
+        CurrencyOption(code, Currency.getInstance(code).getDisplayName(Locale.getDefault()))
     }
 
     var searchQuery by mutableStateOf("")
