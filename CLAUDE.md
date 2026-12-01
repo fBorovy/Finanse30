@@ -7,14 +7,14 @@ Stack: Kotlin, Jetpack Compose, Material 3, Hilt, Room, coroutines and Flow.
 ## Product
 
 - The app tracks expenses and incomes. Each has a required title, which is its main label in the list.
-- Each expense or income comes from an account, such as cash or a bank account. Users can add their own accounts, including several bank accounts. The app starts with one account: Gotówka (cash). The UI calls every account "Konto" (plural "Konta", the tab's name), cash included; never "źródło". Code calls them `Account` too, but the database keeps its older names: the `sources` table and `sourceId`-style columns, mapped with `@ColumnInfo`.
+- Each expense or income comes from an account, such as cash or a bank account. Users can add their own accounts, including several bank accounts. The app starts with one account: Gotówka (Cash in English). The UI calls every account "Konto" (plural "Konta", the tab's name) in Polish and "Account" in English, cash included; never "źródło". Code calls them `Account` too, but the database keeps its older names: the `sources` table and `sourceId`-style columns, mapped with `@ColumnInfo`.
 - Each expense or income has a category. Users can add their own categories.
-- Expenses and incomes have separate category lists. Initial categories, shown in Polish in the app:
-  - Expenses: Grocery (Zakupy spożywcze), Entertainment (Rozrywka)
+- Expenses and incomes have separate category lists. Initial categories, created in the phone's language on first launch:
+  - Expenses: Groceries (Zakupy spożywcze), Entertainment (Rozrywka)
   - Incomes: Salary (Wynagrodzenie)
 - Each expense or income has a currency, which must be on the user's list. Users add currencies to that list from a built-in list of world currencies. The app starts with PLN.
 - Amounts are stored in their own currency and never changed. For display they're converted into the user's preferred currency (Waluta główna, PLN unless chosen on Waluty) at NBP rates kept on the device: an entry at the last table published before its date, a balance at the newest table. The converted amount comes first and the original under it in smaller text. An amount without a rate yet is shown as it is, and a total says how many it left out. Filtering a list or chart to one currency shows that currency as it is.
-- The app's language is Polish.
+- The app is in Polish on a phone set to Polish and in English on any other phone. Amounts and dates follow the same language: "1 234,50 zł" and "5.12.2026" in Polish, "PLN 1,234.50" and the phone's own medium date ("Dec 5, 2026") in English. Typed amounts are read the same way in both.
 
 ## Commands
 
@@ -24,6 +24,8 @@ Use `gradlew.bat` in PowerShell and `./gradlew` in Bash.
 - Unit tests: `gradlew.bat test`
 - One module's unit tests: `gradlew.bat :domain:test`
 - Instrumented tests (needs a device or emulator): `gradlew.bat connectedAndroidTest`
+- Translation check: `gradlew.bat lintDebug`
+- CI (`.github/workflows/ci.yml`) runs the build, unit tests and lint, and separately the instrumented tests on an emulator, on every push to `main`.
 
 ## Architecture
 
@@ -63,5 +65,7 @@ Money:
 
 Conventions:
 - Dependency versions go in `gradle/libs.versions.toml`.
-- User-facing text goes in `strings.xml`.
+- User-facing text goes in `strings.xml`, in both languages: English in `values/`, Polish in `values-pl/`. Lint fails the build when one is missing (CI runs `lintDebug`).
+- Write amounts with `displayAmount` and dates with `toDisplayText`, never with fixed patterns, so they follow the phone's language.
+- Tests compare text the way the app shows it on the test phone: use the resources and `TestText.kt` in androidTest, not fixed Polish text.
 - New logic in `:domain` gets unit tests.

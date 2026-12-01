@@ -6,7 +6,8 @@ A personal finance tracker for Android. It keeps track of expenses, incomes and 
 your accounts (cash, bank accounts, investment accounts) and in any currency, and shows where the
 money goes. Everything stays on the phone: there is no sign-in and no server.
 
-The app's language is Polish.
+The app is in Polish on a phone set to Polish and in English on any other, with amounts and dates
+written the way each language writes them.
 
 <p>
   <img src="docs/screenshots/transactions.png" width="240" alt="Transakcje: the month's entries with totals">
