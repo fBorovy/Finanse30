@@ -1,6 +1,5 @@
 package com.fborowy.finanse30.ui.components
 
-import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +17,13 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.unit.Velocity
 import kotlin.math.roundToInt
 
 /**
  * Controls in [header] above a list in [content] that uses [listState]. Scrolling down slides the
  * header away before the list moves; any scroll up brings it back at once, wherever the list is.
+ * It moves exactly as far as the list is scrolled and stays where the scroll leaves it, part way
+ * too, so it never jumps on its own when the finger lifts.
  * The header only hides while the list has more to show, so on a short list it stays put. A
  * divider under the header shows while the list is scrolled, or always with [alwaysShowDivider].
  */
@@ -38,27 +38,12 @@ fun HideOnScrollLayout(
     val state = remember { HeaderState() }
     val connection = remember(listState) {
         object : NestedScrollConnection {
-            /** Whether the last scroll went up, towards the start of the list. */
-            var wasScrollingUp = false
-
             override fun onPreScroll(available: Offset, account: NestedScrollSource): Offset {
                 val delta = available.y
-                if (delta != 0f) wasScrollingUp = delta > 0
                 if (delta < 0 && !listState.canScrollForward) return Offset.Zero
                 val before = state.offset
                 state.offset = (before + delta).coerceIn(-state.height.toFloat(), 0f)
                 return Offset(0f, state.offset - before)
-            }
-
-            // A header left part way settles in the direction of the last scroll, so even a short
-            // scroll up shows all of it.
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                val height = state.height.toFloat()
-                if (state.offset < 0f && state.offset > -height) {
-                    val target = if (wasScrollingUp || !listState.canScrollForward) 0f else -height
-                    animate(state.offset, target) { value, _ -> state.offset = value }
-                }
-                return Velocity.Zero
             }
         }
     }
