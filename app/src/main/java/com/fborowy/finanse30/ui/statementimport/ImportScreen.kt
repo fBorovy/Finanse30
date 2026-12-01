@@ -513,7 +513,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
                     missing,
                 ),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
+                // A label, so smaller than the row's own text.
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { viewModel.addCurrency(missing) }) {
