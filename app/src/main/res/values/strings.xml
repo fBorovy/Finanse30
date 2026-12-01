@@ -409,6 +409,11 @@
     <string name="charts_changes_empty">Each category’s expenses are as in the period before.</string>
     <!-- A category’s expenses in the period shown, then in the period before. -->
     <string name="charts_changes_now_before">%1$s now · %2$s before</string>
+    <string name="charts_largest">Biggest expenses</string>
+    <!-- The share of all expenses in the period that the biggest ones make up. -->
+    <string name="charts_largest_summary">%1$d%% of all expenses</string>
+    <!-- An expense's category and date. -->
+    <string name="charts_largest_details">%1$s · %2$s</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Balance</string>
     <string name="charts_balance_empty">No entries in this currency.</string>

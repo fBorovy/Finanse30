@@ -7,6 +7,7 @@ import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
+import com.fborowy.finanse30.domain.chart.LargeExpense
 import com.fborowy.finanse30.domain.chart.SpendingPace
 import com.fborowy.finanse30.domain.chart.StepTotals
 import com.fborowy.finanse30.domain.chart.balanceSeries
@@ -14,6 +15,7 @@ import com.fborowy.finanse30.domain.chart.categoryChanges
 import com.fborowy.finanse30.domain.chart.previousRange
 import com.fborowy.finanse30.domain.chart.incomeAndExpenses
 import com.fborowy.finanse30.domain.chart.investmentSeries
+import com.fborowy.finanse30.domain.chart.largestExpenses
 import com.fborowy.finanse30.domain.chart.spendingPace
 import com.fborowy.finanse30.domain.chart.stepsOf
 import com.fborowy.finanse30.domain.chart.totalsByCategory
@@ -101,6 +103,8 @@ data class ChartsUiState(
     val previousPeriod: DateRange? = null,
     /** Each expense category next to the period before; null for the whole history, which has none. */
     val expenseChanges: List<CategoryChange>? = null,
+    /** The expenses in the period that count most, largest first. */
+    val largestExpenses: List<LargeExpense> = emptyList(),
 )
 
 @HiltViewModel
@@ -207,6 +211,7 @@ class ChartsViewModel @Inject constructor(
             } else {
                 categoryChanges(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates)
             },
+            largestExpenses = largestExpenses(transactions, data.refunds, code, period, rates),
             trendCategory = trendCategory,
             // Its own category, so the category filter doesn't apply.
             trendMinor = trendCategory?.let { category ->

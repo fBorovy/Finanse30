@@ -438,6 +438,11 @@
     <string name="charts_changes_empty">Wydatki w każdej kategorii są takie jak w okresie przed.</string>
     <!-- Wydatki kategorii w pokazanym okresie, potem w okresie przed. -->
     <string name="charts_changes_now_before">teraz %1$s · przed %2$s</string>
+    <string name="charts_largest">Największe wydatki</string>
+    <!-- Jaką część wszystkich wydatków w okresie stanowią te największe. -->
+    <string name="charts_largest_summary">%1$d%% wszystkich wydatków</string>
+    <!-- Kategoria i data wydatku. -->
+    <string name="charts_largest_details">%1$s · %2$s</string>
     <string name="charts_category_share">%1$s · %2$s%%</string>
     <string name="charts_balance">Saldo</string>
     <string name="charts_balance_empty">Brak wpisów w tej walucie.</string>

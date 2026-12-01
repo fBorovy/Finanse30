@@ -153,6 +153,29 @@ class SpendingChartsTest {
         assertEquals(-3000, changes[0].changeMinor)
     }
 
+    // Biggest expenses
+
+    @Test
+    fun `the biggest expenses in the range come first, equal ones newest first, up to the count`() {
+        val big = expense(1, 9000, day(11, 3))
+        val olderTie = expense(2, 5000, day(11, 1))
+        val newerTie = expense(3, 5000, day(11, 9))
+        val small = expense(4, 100, day(11, 2))
+        val outside = expense(5, 99999, day(10, 31))
+        val incomeRow = income(6, 99999, day(11, 4))
+        val foreign = expense(7, 99999, day(11, 4), currency = "EUR")
+
+        val result = largestExpenses(
+            listOf(big, olderTie, newerTie, small, outside, incomeRow, foreign),
+            Refunds.NONE,
+            "PLN",
+            DateRange(day(11, 1), day(11, 30)),
+            count = 3,
+        )
+
+        assertEquals(listOf(LargeExpense(big, 9000), LargeExpense(newerTie, 5000), LargeExpense(olderTie, 5000)), result)
+    }
+
     private fun expense(id: Long, amount: Long, date: LocalDate, currency: String = "PLN", category: Long = 1, group: Long? = null) =
         transaction(id, TransactionType.EXPENSE, amount, date, currency, category, group)
 

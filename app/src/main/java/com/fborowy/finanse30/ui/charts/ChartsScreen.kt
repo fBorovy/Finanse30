@@ -57,6 +57,7 @@ import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
+import com.fborowy.finanse30.domain.chart.LargeExpense
 import com.fborowy.finanse30.domain.chart.SpendingPace
 import com.fborowy.finanse30.domain.chart.savedMinor
 import com.fborowy.finanse30.domain.chart.savingsRate
@@ -122,7 +123,7 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
+fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.charts_title)) }) }) { padding ->
@@ -179,6 +180,11 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                             ChartCard(stringResource(R.string.charts_changes), changesSummary(changes, state.chartCurrencyCode)) {
                                 CategoryChanges(changes, state.previousPeriod, state.chartCurrencyCode, currency)
                             }
+                        }
+                    }
+                    item {
+                        ChartCard(stringResource(R.string.charts_largest), largestSummary(state)) {
+                            LargestExpenses(state.largestExpenses, state.chartCurrencyCode, onOpenTransaction)
                         }
                     }
                     item {
@@ -351,6 +357,16 @@ private fun changesSummary(changes: List<CategoryChange>, currencyCode: String):
     if (changes.isEmpty()) return stringResource(R.string.charts_changes_none)
     val total = changes.fold(0L) { sum, it -> Math.addExact(sum, it.changeMinor) }
     return stringResource(R.string.charts_changes_summary, differenceText(total, currencyCode))
+}
+
+/** The share of all expenses the biggest ones make up, such as "45% of all expenses". */
+@Composable
+private fun largestSummary(state: ChartsUiState): String? {
+    val total = state.expenseCategories.fold(0L) { sum, it -> Math.addExact(sum, it.amountMinor) }
+    if (total <= 0 || state.largestExpenses.isEmpty()) return null
+    val largest = state.largestExpenses.fold(0L) { sum, it -> Math.addExact(sum, it.amountMinor) }
+    val share = Math.floorDiv(Math.addExact(Math.multiplyExact(largest, 100L), total / 2), total)
+    return stringResource(R.string.charts_largest_summary, share)
 }
 
 /** The largest category with its share, such as "Zakupy spożywcze 76%". */
@@ -567,6 +583,51 @@ private fun CategoryChanges(changes: List<CategoryChange>, previousPeriod: DateR
                     style = MaterialTheme.typography.bodyMedium,
                     color = if (change.changeMinor > 0) MaterialTheme.moneyColors.moneyOut else MaterialTheme.moneyColors.moneyIn,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * The biggest expenses as rows that open the expense when tapped: its title, category and date,
+ * and its amount in the chart's currency, with the amount as entered under it when that differs.
+ */
+@Composable
+private fun LargestExpenses(expenses: List<LargeExpense>, currencyCode: String, onOpen: (Long) -> Unit) {
+    if (expenses.isEmpty()) {
+        EmptyText(stringResource(R.string.charts_categories_empty))
+        return
+    }
+    val resources = LocalContext.current.resources
+    Column {
+        expenses.forEach { (transaction, amountMinor) ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpen(transaction.id) }
+                    .padding(vertical = 8.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(transaction.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        stringResource(R.string.charts_largest_details, transaction.categoryName, transaction.date.toDisplayText()),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(resources.amountText(amountMinor, currencyLabel(currencyCode)), style = MaterialTheme.typography.bodyMedium)
+                    if (transaction.currencyCode != currencyCode) {
+                        Text(
+                            resources.amountText(transaction.amountMinor, currencyLabel(transaction.currencyCode)),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }

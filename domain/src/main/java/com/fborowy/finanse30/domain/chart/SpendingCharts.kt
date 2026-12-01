@@ -123,3 +123,28 @@ fun categoryChanges(
         .sortedByPolishName { it.name }
         .sortedByDescending { abs(it.changeMinor) }
 }
+
+/** An expense with what it counts in the chart's currency. */
+data class LargeExpense(val transaction: Transaction, val amountMinor: Long)
+
+/**
+ * The [count] expenses within [range] that count most in [currencyCode], counted as in
+ * [incomeAndExpenses]: less what was paid back, and with [rates], converted at their own date's
+ * rate. Those counting nothing are left out. Equal ones come newest first.
+ */
+fun largestExpenses(
+    transactions: List<Transaction>,
+    refunds: Refunds,
+    currencyCode: String,
+    range: DateRange,
+    rates: Rates? = null,
+    count: Int = 10,
+): List<LargeExpense> =
+    transactions
+        .filter { it.type == TransactionType.EXPENSE && it.date in range }
+        .mapNotNull { transaction ->
+            val amount = CurrencyAmount(transaction.currencyCode, refunds.countedAmount(transaction))
+            countedIn(amount, transaction.date, currencyCode, rates)?.takeIf { it > 0 }?.let { LargeExpense(transaction, it) }
+        }
+        .sortedWith(compareByDescending<LargeExpense> { it.amountMinor }.thenByDescending { it.transaction.date }.thenByDescending { it.transaction.id })
+        .take(count)

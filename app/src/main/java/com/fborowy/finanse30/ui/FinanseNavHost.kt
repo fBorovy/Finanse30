@@ -155,7 +155,7 @@ fun FinanseNavHost() {
                 InvestmentsScreen(onOpenAccount = { open(Routes.account(it)) })
             }
             composable(Routes.CHARTS) {
-                ChartsScreen()
+                ChartsScreen(onOpenTransaction = { open(Routes.editTransaction(it)) })
             }
             composable(
                 route = Routes.ACCOUNT,
