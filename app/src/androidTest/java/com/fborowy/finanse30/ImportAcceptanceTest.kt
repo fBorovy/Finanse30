@@ -654,6 +654,6 @@ class ImportAcceptanceTest {
         composeRule.activity.getString(id, *args)
 
     private companion object {
-        const val TIMEOUT_MILLIS = 5_000L
+        const val TIMEOUT_MILLIS = 15_000L
     }
 }

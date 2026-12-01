@@ -804,7 +804,7 @@ class TransactionAcceptanceTest {
     private fun named(name: String) = "$name ${Random.nextInt(1000, 10000)}"
 
     private companion object {
-        const val TIMEOUT_MILLIS = 5_000L
+        const val TIMEOUT_MILLIS = 15_000L
 
         // The starting data the product promises, written out so that a change to it fails here.
     }

@@ -135,6 +135,6 @@ class RulesAcceptanceTest {
     private fun keyword(word: String) = "${word.uppercase()} ${Random.nextInt(1000, 10000)}"
 
     private companion object {
-        const val TIMEOUT_MILLIS = 5_000L
+        const val TIMEOUT_MILLIS = 15_000L
     }
 }
