@@ -69,6 +69,7 @@ import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.toShortDayText
+import com.fborowy.finanse30.ui.theme.moneyColors
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
@@ -136,12 +137,12 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                     }
                     item {
                         ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state.expenseCategories)) {
-                            CategoryBars(state.expenseCategories, stringResource(R.string.charts_categories_empty), currency)
+                            CategoryBars(state.expenseCategories, stringResource(R.string.charts_categories_empty), currency, MaterialTheme.moneyColors.moneyOut)
                         }
                     }
                     item {
                         ChartCard(stringResource(R.string.charts_income_categories), categoriesSummary(state.incomeCategories)) {
-                            CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency)
+                            CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency, MaterialTheme.moneyColors.moneyIn)
                         }
                     }
                     item {
@@ -345,8 +346,8 @@ private class Series(val name: String, val color: Color, val amountsMinor: List<
 @Composable
 private fun IncomeAndExpensesChart(state: ChartsUiState, labels: StepLabels, currency: String) {
     val series = listOf(
-        Series(stringResource(R.string.totals_incomes), MaterialTheme.colorScheme.primary, state.incomeAndExpenses.map { it.incomeMinor }),
-        Series(stringResource(R.string.totals_expenses), MaterialTheme.colorScheme.tertiary, state.incomeAndExpenses.map { it.expenseMinor }),
+        Series(stringResource(R.string.totals_incomes), MaterialTheme.moneyColors.moneyIn, state.incomeAndExpenses.map { it.incomeMinor }),
+        Series(stringResource(R.string.totals_expenses), MaterialTheme.moneyColors.moneyOut, state.incomeAndExpenses.map { it.expenseMinor }),
     )
     if (series.all { s -> s.amountsMinor.all { it == 0L } }) {
         EmptyText(stringResource(R.string.charts_income_and_expenses_empty))
@@ -506,9 +507,9 @@ private fun Legend(series: List<Series>) {
     }
 }
 
-/** Each category's spending as a bar as long as its share of the largest one. */
+/** Each category's amount as a bar in [color] as long as its share of the largest one. */
 @Composable
-private fun CategoryBars(categories: List<CategoryTotal>, emptyText: String, currency: String) {
+private fun CategoryBars(categories: List<CategoryTotal>, emptyText: String, currency: String, color: Color) {
     if (categories.isEmpty()) {
         EmptyText(emptyText)
         return
@@ -545,7 +546,7 @@ private fun CategoryBars(categories: List<CategoryTotal>, emptyText: String, cur
                         Modifier
                             .fillMaxWidth(category.amountMinor.toFloat() / largest)
                             .fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(4.dp)),
+                            .background(color, RoundedCornerShape(4.dp)),
                     )
                 }
             }
