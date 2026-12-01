@@ -376,6 +376,10 @@
     <string name="charts_step_month">Months</string>
     <string name="charts_income_and_expenses">Incomes and expenses</string>
     <string name="charts_income_and_expenses_empty">No incomes or expenses in this period.</string>
+    <string name="charts_savings">Savings</string>
+    <string name="charts_savings_saved">Saved</string>
+    <!-- What was saved, such as "+PLN 730.00", and its share of the incomes. -->
+    <string name="charts_savings_summary">%1$s · %2$d%% of incomes</string>
     <string name="charts_categories">Expenses by category</string>
     <string name="charts_categories_empty">No expenses in this period.</string>
     <string name="charts_income_categories">Incomes by category</string>

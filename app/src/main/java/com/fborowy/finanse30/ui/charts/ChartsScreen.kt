@@ -56,6 +56,8 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.chart.CategoryTotal
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
+import com.fborowy.finanse30.domain.chart.savedMinor
+import com.fborowy.finanse30.domain.chart.savingsRate
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.ui.components.amountStyle
 import com.fborowy.finanse30.ui.components.displayAmount
@@ -95,6 +97,7 @@ import com.patrykandpatrick.vico.core.cartesian.Zoom
 import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
 import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
+import com.patrykandpatrick.vico.core.cartesian.data.ColumnCartesianLayerModel
 import com.patrykandpatrick.vico.core.cartesian.data.CartesianValueFormatter
 import com.patrykandpatrick.vico.core.cartesian.data.columnSeries
 import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
@@ -102,6 +105,8 @@ import com.patrykandpatrick.vico.core.cartesian.layer.CartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.ColumnCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.core.cartesian.marker.DefaultCartesianMarker
+import com.patrykandpatrick.vico.core.common.component.LineComponent
+import com.patrykandpatrick.vico.core.common.data.ExtraStore
 import com.patrykandpatrick.vico.core.common.shape.CorneredShape
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -133,6 +138,11 @@ fun ChartsScreen(viewModel: ChartsViewModel = hiltViewModel()) {
                     item {
                         ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
                             IncomeAndExpensesChart(state, labels, currency)
+                        }
+                    }
+                    item {
+                        ChartCard(stringResource(R.string.charts_savings), savingsSummary(state)) {
+                            SavingsChart(state, labels, currency)
                         }
                     }
                     item {
@@ -280,6 +290,16 @@ private fun incomeAndExpensesSummary(state: ChartsUiState): String? {
     return differenceText(income, code) + stringResource(R.string.amounts_separator) + differenceText(-expenses, code)
 }
 
+/** What was saved over the period with its share of the income, such as "+730,00 zł · 18% przychodów". */
+@Composable
+private fun savingsSummary(state: ChartsUiState): String? {
+    if (state.incomeAndExpenses.all { it.incomeMinor == 0L && it.expenseMinor == 0L }) return null
+    val saved = state.incomeAndExpenses.fold(0L) { sum, it -> Math.addExact(sum, it.savedMinor) }
+    val text = differenceText(saved, state.chartCurrencyCode)
+    val rate = savingsRate(state.incomeAndExpenses) ?: return text
+    return stringResource(R.string.charts_savings_summary, text, rate)
+}
+
 /** The largest category with its share, such as "Zakupy spożywcze 76%". */
 @Composable
 private fun categoriesSummary(categories: List<CategoryTotal>): String? {
@@ -359,6 +379,38 @@ private fun IncomeAndExpensesChart(state: ChartsUiState, labels: StepLabels, cur
         ),
     )
     StepChart(layer, isColumns = true, series, labels, currency)
+}
+
+/** Income less expenses per step: a green column up for money saved, a red one down for more spent. */
+@Composable
+private fun SavingsChart(state: ChartsUiState, labels: StepLabels, currency: String) {
+    if (state.incomeAndExpenses.all { it.incomeMinor == 0L && it.expenseMinor == 0L }) {
+        EmptyText(stringResource(R.string.charts_income_and_expenses_empty))
+        return
+    }
+    val series = listOf(
+        Series(stringResource(R.string.charts_savings_saved), MaterialTheme.moneyColors.moneyIn, state.incomeAndExpenses.map { it.savedMinor }),
+    )
+    val saved = rememberLineComponent(
+        fill(MaterialTheme.moneyColors.moneyIn),
+        thickness = 8.dp,
+        shape = CorneredShape.rounded(topLeft = 2.dp, topRight = 2.dp),
+    )
+    val overspent = rememberLineComponent(
+        fill(MaterialTheme.moneyColors.moneyOut),
+        thickness = 8.dp,
+        shape = CorneredShape.rounded(bottomLeft = 2.dp, bottomRight = 2.dp),
+    )
+    val layer = rememberColumnCartesianLayer(columnProvider = remember(saved, overspent) { SignColumns(saved, overspent) })
+    StepChart(layer, isColumns = true, series, labels, currency)
+}
+
+/** Columns drawn with [positive] for values from zero up and [negative] for those below zero. */
+private class SignColumns(private val positive: LineComponent, private val negative: LineComponent) : ColumnCartesianLayer.ColumnProvider {
+    override fun getColumn(entry: ColumnCartesianLayerModel.Entry, seriesIndex: Int, extraStore: ExtraStore): LineComponent =
+        if (entry.y < 0) negative else positive
+
+    override fun getWidestSeriesColumn(seriesIndex: Int, extraStore: ExtraStore): LineComponent = positive
 }
 
 @Composable

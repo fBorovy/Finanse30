@@ -43,7 +43,7 @@ private fun endOfStep(date: LocalDate, step: ChartStep): LocalDate = when (step)
  * converted at [rates] when they're given. Null when it isn't counted: in another currency without
  * [rates], or without a rate yet.
  */
-private fun countedIn(amount: CurrencyAmount, date: LocalDate, currencyCode: String, rates: Rates?): Long? =
+internal fun countedIn(amount: CurrencyAmount, date: LocalDate, currencyCode: String, rates: Rates?): Long? =
     if (amount.currencyCode == currencyCode) amount.amountMinor else rates?.convert(amount, date, currencyCode)
 
 /** What came in and went out in one step, in one currency. */
