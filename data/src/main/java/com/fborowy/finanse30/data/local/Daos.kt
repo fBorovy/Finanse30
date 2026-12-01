@@ -277,6 +277,12 @@ internal interface TransactionDao {
     @Query("DELETE FROM transactions WHERE sourceId = :accountId")
     suspend fun deleteByAccount(accountId: Long)
 
+    @Query("SELECT DISTINCT groupId FROM transactions WHERE categoryId = :categoryId AND groupId IS NOT NULL")
+    suspend fun findGroupIdsOfCategory(categoryId: Long): List<Long>
+
+    @Query("DELETE FROM transactions WHERE categoryId = :categoryId")
+    suspend fun deleteByCategory(categoryId: Long)
+
     @Query("UPDATE transactions SET categoryId = :toId WHERE categoryId = :fromId")
     suspend fun moveCategory(fromId: Long, toId: Long)
 

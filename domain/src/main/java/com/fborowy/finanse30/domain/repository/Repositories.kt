@@ -80,6 +80,12 @@ interface CategoryRepository {
      * unused; its rules are deleted.
      */
     suspend fun deleteCategory(id: Long, replacementId: Long?)
+
+    /**
+     * Deletes the category with its transactions, their links to what they pay back, the groups
+     * they leave empty and its payee rules. Can't be undone.
+     */
+    suspend fun deleteCategoryWithTransactions(id: Long)
 }
 
 interface CurrencyRepository {

@@ -1,5 +1,7 @@
 package com.fborowy.finanse30.ui.components
 
+import androidx.annotation.PluralsRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,6 +53,14 @@ interface NamedItemOperations {
 
     /** Called when the user chooses to delete [item] with its entries, which the caller confirms first. */
     fun deleteWithEntries(item: NamedItem) = Unit
+
+    /** With [canDeleteWithEntries], the question above the choices, given how many entries there are. */
+    @get:PluralsRes
+    val deleteOrMoveQuestion: Int get() = R.plurals.delete_or_move_entries
+
+    /** With [canDeleteWithEntries], the choice that deletes the entries with the item. */
+    @get:StringRes
+    val deleteWithEntriesLabel: Int get() = R.string.delete_with_entries
 }
 
 /** The dialog open on a list screen, for the item tapped. */
@@ -74,6 +84,8 @@ sealed interface NameDialog {
         val selectedId: Long? = null,
         val canDeleteEntries: Boolean = false,
         val deletesEntries: Boolean = false,
+        @PluralsRes val deleteOrMoveQuestion: Int = R.plurals.delete_or_move_entries,
+        @StringRes val deleteWithEntriesLabel: Int = R.string.delete_with_entries,
     ) : NameDialog {
         val canConfirm: Boolean get() = useCount == 0 || selectedId != null || canChooseNone || deletesEntries
     }
@@ -137,6 +149,8 @@ class NameEditor(
                 canChooseNone = operations.canDeleteWithoutReplacement,
                 selectedId = if (preselects) options.firstOrNull()?.id else null,
                 canDeleteEntries = operations.canDeleteWithEntries,
+                deleteOrMoveQuestion = operations.deleteOrMoveQuestion,
+                deleteWithEntriesLabel = operations.deleteWithEntriesLabel,
             )
         }
     }
@@ -234,7 +248,7 @@ private fun ConfirmDeleteDialog(dialog: NameDialog.ConfirmDelete, editor: NameEd
                 dialog.options.isEmpty() && !dialog.canChooseNone && !dialog.canDeleteEntries ->
                     Text(stringResource(R.string.delete_no_replacement))
                 else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val question = if (dialog.canDeleteEntries) R.plurals.delete_or_move_entries else R.plurals.delete_move_entries
+                    val question = if (dialog.canDeleteEntries) dialog.deleteOrMoveQuestion else R.plurals.delete_move_entries
                     Text(pluralStringResource(question, dialog.useCount, dialog.useCount))
                     val choices: List<Pair<Long?, String>> =
                         (if (dialog.canChooseNone) listOf(null to stringResource(R.string.group_move_out)) else emptyList()) +
@@ -243,7 +257,7 @@ private fun ConfirmDeleteDialog(dialog: NameDialog.ConfirmDelete, editor: NameEd
                         if (dialog.canDeleteEntries) {
                             item(key = "delete-entries") {
                                 ReplacementRow(
-                                    name = stringResource(R.string.delete_with_entries),
+                                    name = stringResource(dialog.deleteWithEntriesLabel),
                                     selected = dialog.deletesEntries,
                                     onSelect = editor::selectDeletingEntries,
                                 )

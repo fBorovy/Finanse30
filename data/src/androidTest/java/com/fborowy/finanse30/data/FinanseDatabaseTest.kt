@@ -93,6 +93,7 @@ class FinanseDatabaseTest {
             database.categoryDao(),
             database.transactionDao(),
             database.payeeRuleDao(),
+            database.groupDao(),
         )
         currencies = CurrencyRepositoryImpl(database.currencyDao())
         transactions = TransactionRepositoryImpl(database, database.transactionDao(), database.groupDao())
@@ -825,6 +826,34 @@ class FinanseDatabaseTest {
         assertEquals(listOf(other), categories.observeCategories(TransactionType.EXPENSE).first())
         assertTrue(allTransactions().all { it.categoryId == other.id })
         assertEquals(PayeeRuleTarget.Category(other.id), imports.getPayeeRules().single().target)
+    }
+
+    @Test
+    fun deletingACategoryWithItsTransactionsTakesTheirLinksEmptyGroupsAndRulesToo() = runBlocking {
+        val account = accounts.observeAccounts().first().single()
+        val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        groups.addGroup("Kino")
+        groups.addGroup("Wyjazd")
+        val (cinema, trip) = groups.observeGroups().first().sortedBy { it.name }
+        val date = LocalDate.of(2026, 11, 5)
+        transactions.addTransaction(TransactionInput("Bilety", 5000, "PLN", date, account.id, entertainment.id, cinema.id))
+        transactions.addTransaction(TransactionInput("Koncert", 9000, "PLN", date, account.id, entertainment.id, trip.id))
+        transactions.addTransaction(TransactionInput("Obiad", 4000, "PLN", date, account.id, grocery.id, trip.id))
+        transactions.addTransaction(TransactionInput("Zwrot za bilety", 5000, "PLN", date, account.id, income.id, null))
+        val byTitle = allTransactions().associateBy { it.title }
+        val refund = byTitle.getValue("Zwrot za bilety").id
+        refunds.setLinksOfIncome(refund, listOf(RefundLink(refund, byTitle.getValue("Bilety").id, 5000)))
+        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("KINO", PayeeRuleTarget.Category(entertainment.id)))))
+
+        categories.deleteCategoryWithTransactions(entertainment.id)
+
+        assertEquals(listOf(grocery), categories.observeCategories(TransactionType.EXPENSE).first())
+        assertEquals(setOf("Obiad", "Zwrot za bilety"), allTransactions().map { it.title }.toSet())
+        assertEquals(emptyList<RefundLink>(), refunds.getLinksOfIncome(refund))
+        // The cinema group is left empty and goes; the trip still has the dinner.
+        assertEquals(listOf("Wyjazd"), groups.observeGroups().first().map { it.name })
+        assertTrue(imports.getPayeeRules().isEmpty())
     }
 
     @Test

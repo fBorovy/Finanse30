@@ -303,6 +303,14 @@
         <item quantity="other">Zostanie usunięte %d transakcji.</item>
     </plurals>
     <string name="delete_with_entries_rest">Usunięte zostaną też historia salda i reguły, które kierują wpisy na to konto. Tej operacji nie można cofnąć.</string>
+    <plurals name="category_delete_or_move">
+        <item quantity="one">Kategoria ma %d transakcję. Usuń ją albo przenieś do innej kategorii:</item>
+        <item quantity="few">Kategoria ma %d transakcje. Usuń je albo przenieś do innej kategorii:</item>
+        <item quantity="many">Kategoria ma %d transakcji. Usuń je albo przenieś do innej kategorii:</item>
+        <item quantity="other">Kategoria ma %d transakcji. Usuń je albo przenieś do innej kategorii:</item>
+    </plurals>
+    <string name="category_delete_with_transactions">Usuń razem z kategorią</string>
+    <string name="category_delete_with_transactions_rest">Usunięte zostaną też reguły importu, które kierują wpisy do tej kategorii. Tej operacji nie można cofnąć.</string>
     <plurals name="delete_with_entries_transfers">
         <item quantity="one">%d przelew z innym kontem zostanie na nim jako wydatek lub przychód, żeby jego saldo się nie zmieniło.</item>
         <item quantity="few">%d przelewy z innymi kontami zostaną na nich jako wydatki lub przychody, żeby ich salda się nie zmieniły.</item>

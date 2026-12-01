@@ -283,6 +283,12 @@
         <item quantity="other">%d transactions will be deleted.</item>
     </plurals>
     <string name="delete_with_entries_rest">Its balance history and the rules that send entries to this account will be deleted too. This can’t be undone.</string>
+    <plurals name="category_delete_or_move">
+        <item quantity="one">The category has %d transaction. Delete it or move it to another category:</item>
+        <item quantity="other">The category has %d transactions. Delete them or move them to another category:</item>
+    </plurals>
+    <string name="category_delete_with_transactions">Delete with the category</string>
+    <string name="category_delete_with_transactions_rest">The import rules that send entries to this category will be deleted too. This can’t be undone.</string>
     <plurals name="delete_with_entries_transfers">
         <item quantity="one">%d transfer with another account will stay on it as an expense or income, so its balance doesn’t change.</item>
         <item quantity="other">%d transfers with other accounts will stay on them as expenses or incomes, so their balances don’t change.</item>

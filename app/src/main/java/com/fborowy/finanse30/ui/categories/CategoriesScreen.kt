@@ -5,12 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -47,7 +52,12 @@ data class CategoriesUiState(
     val items: List<NamedItem> = emptyList(),
     val error: AddNameResult? = null,
     val dialog: NameDialog? = null,
+    /** Asks before deleting a category with its transactions, which can't be undone. */
+    val deleteWithTransactions: DeleteWithTransactionsDialog? = null,
 )
+
+/** The category about to be deleted with its [transactionCount] transactions. */
+data class DeleteWithTransactionsDialog(val item: NamedItem, val transactionCount: Int)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -59,6 +69,7 @@ class CategoriesViewModel @Inject constructor(
 
     private val type = MutableStateFlow(TransactionType.EXPENSE)
     private val error = MutableStateFlow<AddNameResult?>(null)
+    private val deleteDialog = MutableStateFlow<DeleteWithTransactionsDialog?>(null)
 
     var newName by mutableStateOf("")
         private set
@@ -72,6 +83,16 @@ class CategoriesViewModel @Inject constructor(
             override suspend fun rename(id: Long, name: String) = renameCategory(id, name, type.value)
             override suspend fun countUses(id: Long) = repository.countCategoryUses(id)
             override suspend fun delete(id: Long, replacementId: Long?) = repository.deleteCategory(id, replacementId)
+
+            override val canDeleteWithEntries = true
+            override val deleteOrMoveQuestion = R.plurals.category_delete_or_move
+            override val deleteWithEntriesLabel = R.string.category_delete_with_transactions
+
+            override fun deleteWithEntries(item: NamedItem) {
+                viewModelScope.launch {
+                    deleteDialog.value = DeleteWithTransactionsDialog(item, repository.countCategoryUses(item.id))
+                }
+            }
         },
     )
 
@@ -80,15 +101,27 @@ class CategoriesViewModel @Inject constructor(
         type.flatMapLatest { repository.observeCategories(it) },
         error,
         editor.dialog,
-    ) { type, categories, error, dialog ->
+        deleteDialog,
+    ) { type, categories, error, dialog, deleteWithTransactions ->
         // The two type flows can briefly disagree after a switch, so keep only matching rows.
         CategoriesUiState(
             type = type,
             items = categories.filter { it.type == type }.map { NamedItem(it.id, it.name) },
             error = error,
             dialog = dialog,
+            deleteWithTransactions = deleteWithTransactions,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CategoriesUiState())
+
+    fun confirmDeleteWithTransactions() {
+        val dialog = deleteDialog.value ?: return
+        deleteDialog.value = null
+        viewModelScope.launch { repository.deleteCategoryWithTransactions(dialog.item.id) }
+    }
+
+    fun dismissDeleteWithTransactions() {
+        deleteDialog.value = null
+    }
 
     fun onTypeChange(value: TransactionType) {
         type.value = value
@@ -118,6 +151,9 @@ fun CategoriesScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     NameDialogs(state.dialog, viewModel.editor)
+    state.deleteWithTransactions?.let {
+        DeleteWithTransactionsDialog(it, viewModel::confirmDeleteWithTransactions, viewModel::dismissDeleteWithTransactions)
+    }
 
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.categories_title), onBack) },
@@ -143,4 +179,27 @@ fun CategoriesScreen(
             )
         }
     }
+}
+
+/** Asks before deleting a category with its transactions, saying what goes. */
+@Composable
+private fun DeleteWithTransactionsDialog(dialog: DeleteWithTransactionsDialog, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.delete_with_entries_title, dialog.item.name)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(pluralStringResource(R.plurals.delete_with_entries_transactions, dialog.transactionCount, dialog.transactionCount))
+                Text(stringResource(R.string.category_delete_with_transactions_rest))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }

@@ -200,6 +200,7 @@ internal class CategoryRepositoryImpl @Inject constructor(
     private val dao: CategoryDao,
     private val transactionDao: TransactionDao,
     private val payeeRuleDao: PayeeRuleDao,
+    private val groupDao: GroupDao,
 ) : CategoryRepository {
 
     override fun observeCategories(type: TransactionType): Flow<List<Category>> =
@@ -222,6 +223,17 @@ internal class CategoryRepositoryImpl @Inject constructor(
                 transactionDao.moveCategory(id, replacementId)
                 payeeRuleDao.moveCategory(id, replacementId)
             }
+            dao.deleteById(id)
+        }
+    }
+
+    override suspend fun deleteCategoryWithTransactions(id: Long) {
+        database.withTransaction {
+            val groupIds = transactionDao.findGroupIdsOfCategory(id)
+            // Their refund links go with them, through their foreign keys.
+            transactionDao.deleteByCategory(id)
+            if (groupIds.isNotEmpty()) groupDao.deleteEmpty(groupIds)
+            // Its payee rules go with it, through their foreign key.
             dao.deleteById(id)
         }
     }
