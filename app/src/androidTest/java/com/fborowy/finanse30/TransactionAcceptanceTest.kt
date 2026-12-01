@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -119,7 +120,7 @@ class TransactionAcceptanceTest {
         openNewTransactionForm()
         enterText(R.string.field_amount, "12,50")
         chooseCategory(GROCERY)
-        tapSave()
+        tapSaveExpectingError()
 
         waitUntilExists(hasText(string(R.string.error_missing_title)))
         composeRule.onNodeWithText(string(R.string.action_save)).assertExists()
@@ -688,7 +689,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(fromMum).performClick()
         waitUntilExists(hasSetTextAction() and hasText(amount("200,00")))
         composeRule.onNode(hasSetTextAction() and hasText(amount("200,00"))).performScrollTo().performTextReplacement("300")
-        tapSave()
+        tapSaveExpectingError()
         waitUntilExists(hasText(string(R.string.error_refund_more_than_left, amount("200,00"), PLN)))
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
 
@@ -774,7 +775,19 @@ class TransactionAcceptanceTest {
         composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
     }
 
+    /**
+     * Saves and waits for the form to close. On a slow emulator the form is still shown for a
+     * while, and its title field alone would satisfy a wait for the new row's title.
+     */
     private fun tapSave() {
+        tapSaveExpectingError()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            composeRule.onAllNodesWithText(string(R.string.action_save)).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    /** Saves a form that is expected to stay open with an error. */
+    private fun tapSaveExpectingError() {
         composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
     }
 
