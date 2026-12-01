@@ -495,6 +495,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
             Text(
                 stringResource(R.string.import_currency_missing, currency),
                 color = MaterialTheme.colorScheme.error,
+                // The same small label as the note on a skipped row, in red as it must be fixed to save.
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 modifier = Modifier.weight(1f),
             )
             TextButton(onClick = { viewModel.addCurrency(currency) }) {
