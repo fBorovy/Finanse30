@@ -38,7 +38,7 @@ fun HideOnScrollLayout(
     val state = remember { HeaderState() }
     val connection = remember(listState) {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, account: NestedScrollSource): Offset {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val delta = available.y
                 if (delta < 0 && !listState.canScrollForward) return Offset.Zero
                 val before = state.offset
