@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -80,7 +81,7 @@ class TransactionAcceptanceTest {
         addInDialog(category)
         waitUntilExists(hasText(category))
 
-        composeRule.onNodeWithText(string(R.string.field_account)).performScrollTo().performClick()
+        openMenu(R.string.field_account)
         chooseInMenu(string(R.string.account_new))
         addInDialog(account)
         waitUntilExists(hasText(account))
@@ -327,7 +328,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "40")
-        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        openMenu(R.string.field_to)
         chooseInMenu(account)
         tapSave()
         waitUntilExists(hasText(title))
@@ -372,7 +373,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "40")
-        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        openMenu(R.string.field_to)
         chooseInMenu(account)
         tapSave()
         waitUntilExists(hasText(title))
@@ -424,7 +425,7 @@ class TransactionAcceptanceTest {
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_amount, "250")
-        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        openMenu(R.string.field_to)
         chooseInMenu(broker)
         tapSave()
 
@@ -497,7 +498,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "250")
-        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        openMenu(R.string.field_to)
         chooseInMenu(broker)
         tapSave()
         waitUntilExists(hasText(title))
@@ -538,7 +539,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         enterText(R.string.field_title_optional, title)
         enterText(R.string.field_amount, "250")
-        composeRule.onNodeWithText(string(R.string.field_to)).performScrollTo().performClick()
+        openMenu(R.string.field_to)
         chooseInMenu(account)
         tapSave()
         waitUntilExists(hasText(title))
@@ -596,7 +597,7 @@ class TransactionAcceptanceTest {
         enterText(R.string.field_title, onAccount)
         enterText(R.string.field_amount, "12")
         chooseCategory(GROCERY)
-        composeRule.onNodeWithText(string(R.string.field_account)).performScrollTo().performClick()
+        openMenu(R.string.field_account)
         composeRule.onNodeWithText(account).performScrollTo().performClick()
         tapSave()
         waitUntilExists(hasText(onAccount))
@@ -732,7 +733,7 @@ class TransactionAcceptanceTest {
     }
 
     private fun openGroupMenu() {
-        composeRule.onNodeWithText(string(R.string.field_group)).performScrollTo().performClick()
+        openMenu(R.string.field_group)
     }
 
     private fun groupCount(count: Int): String =
@@ -754,12 +755,23 @@ class TransactionAcceptanceTest {
     }
 
     private fun openCategoryMenu() {
-        composeRule.onNodeWithText(string(R.string.field_category)).performScrollTo().performClick()
+        openMenu(R.string.field_category)
     }
 
     private fun chooseCategory(name: String) {
         openCategoryMenu()
         chooseInMenu(name)
+    }
+
+    /**
+     * Opens the drop-down field labelled [label] and waits for its menu. The keyboard is closed
+     * first: a tap on the field right after typing, with the keyboard still open, left the menu
+     * closed on a slow emulator.
+     */
+    private fun openMenu(@StringRes label: Int) {
+        Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithText(string(label)).performScrollTo().performClick()
+        waitUntilExists(isPopup())
     }
 
     /**

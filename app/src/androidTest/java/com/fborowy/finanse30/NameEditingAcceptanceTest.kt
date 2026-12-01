@@ -6,6 +6,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlin.random.Random
 import org.junit.Rule
@@ -129,9 +131,12 @@ class NameEditingAcceptanceTest {
         waitUntilExists(hasText(CASH))
         composeRule.onNodeWithText(string(R.string.field_title)).performScrollTo().performTextInput(title)
         composeRule.onNodeWithText(string(R.string.field_amount)).performScrollTo().performTextInput("15")
+        // The keyboard is closed first: a tap on the field with it still open can leave the menu closed.
+        Espresso.closeSoftKeyboard()
         composeRule.onNodeWithText(string(R.string.field_category)).performScrollTo().performClick()
+        waitUntilExists(isPopup())
         waitUntilExists(hasText(category))
-        composeRule.onNodeWithText(category).performClick()
+        composeRule.onNodeWithText(category).performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
     }
 
