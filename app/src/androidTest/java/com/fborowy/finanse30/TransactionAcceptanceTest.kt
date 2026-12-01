@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
@@ -718,10 +719,13 @@ class TransactionAcceptanceTest {
         deleteTransaction(present)
     }
 
-    /** A chip is the only clickable node with its label. */
-    /** The chip row scrolls sideways on a narrow screen, so the chip is scrolled into view first. */
+    /**
+     * Taps the chip labelled [label]: the clickable node with it, other than the totals, which show
+     * the same labels and can be tapped for their details. The chip row scrolls sideways on a narrow
+     * screen, so the chip is scrolled into view first.
+     */
     private fun tapChip(label: String) {
-        composeRule.onNode(hasText(label) and hasClickAction()).performScrollTo().performClick()
+        composeRule.onNode(hasText(label) and hasClickAction() and !hasTestTag(TOTALS_TAG)).performScrollTo().performClick()
     }
 
     /** The chip, not the totals line with the same label. */

@@ -566,10 +566,16 @@ private fun Totals(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(
-                enabled = canShowDetails,
-                onClickLabel = stringResource(if (showsDetails) R.string.totals_hide_details else R.string.totals_show_details),
-                onClick = { showsDetails = !showsDetails },
+            // Only tappable with details to show, so a screen reader doesn't offer a button that does nothing.
+            .then(
+                if (canShowDetails) {
+                    Modifier.clickable(
+                        onClickLabel = stringResource(if (showsDetails) R.string.totals_hide_details else R.string.totals_show_details),
+                        onClick = { showsDetails = !showsDetails },
+                    )
+                } else {
+                    Modifier
+                },
             )
             .testTag(TOTALS_TAG)
             .semantics(mergeDescendants = true) {},
