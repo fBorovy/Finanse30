@@ -21,10 +21,23 @@ fun parseSignedAmount(text: String): Long? {
     return if (isNegative) -magnitude else magnitude
 }
 
+/**
+ * Reads the decimal mark the same way in every language. A single "," or "." is the decimal mark,
+ * so "12,50" and "12.50" are equal and "12,345" is a typo. With both, the last is the decimal
+ * mark and the other groups thousands, so "1,234.50" and "1.234,50" are both 1234.50.
+ */
 private fun parseMagnitude(text: String): Long? {
-    val normalized = text
-        .filterNot { it == ' ' || it == NON_BREAKING_SPACE }
-        .replace(',', '.')
+    val compact = text.filterNot { it == ' ' || it == NON_BREAKING_SPACE }
+    val decimalAt = compact.lastIndexOf(',').coerceAtLeast(compact.lastIndexOf('.'))
+    val usesBoth = ',' in compact && '.' in compact
+    val normalized = if (usesBoth) {
+        val groupSeparator = if (compact[decimalAt] == ',') '.' else ','
+        val whole = compact.substring(0, decimalAt)
+        if (!whole.isGroupedBy(groupSeparator)) return null
+        whole.replace(groupSeparator.toString(), "") + "." + compact.substring(decimalAt + 1)
+    } else {
+        compact.replace(',', '.')
+    }
     val match = AMOUNT_PATTERN.matchEntire(normalized) ?: return null
     val whole = match.groupValues[1].toLongOrNull() ?: return null
     val hundredths = match.groupValues[2].padEnd(2, '0').toLong()
@@ -35,6 +48,15 @@ private fun parseMagnitude(text: String): Long? {
         return null
     }
     return total
+}
+
+/** Whether this is digits in groups of three after the first, such as "1,234,567". */
+private fun String.isGroupedBy(separator: Char): Boolean {
+    val groups = split(separator)
+    return groups.size > 1 &&
+        groups.first().length in 1..3 &&
+        groups.drop(1).all { it.length == 3 } &&
+        groups.all { group -> group.all(Char::isDigit) }
 }
 
 /** Formats non-negative hundredths in Polish style, without the currency: 123450 becomes "1 234,50". */

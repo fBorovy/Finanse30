@@ -17,6 +17,17 @@ class AmountTest {
     }
 
     @Test
+    fun `thousands may be grouped with whichever mark isnt the decimal one`() {
+        assertEquals(123450L, parseAmount("1,234.50"))
+        assertEquals(123450L, parseAmount("1.234,50"))
+        assertEquals(123456789L, parseAmount("1,234,567.89"))
+        assertEquals(-123450L, parseSignedAmount("-1,234.50"))
+        listOf("1,23.50", "1,2345.50", "12,34,567.89", "1.234.567,8,9", ",123.50", "1,234.").forEach {
+            assertNull("Expected '$it' to be rejected", parseAmount(it))
+        }
+    }
+
+    @Test
     fun `a balance may be zero or negative`() {
         assertEquals(0L, parseSignedAmount("0"))
         assertEquals(0L, parseSignedAmount("0,00"))
