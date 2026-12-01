@@ -1,6 +1,7 @@
 package com.fborowy.finanse30.ui.components
 
 import java.time.LocalDate
+import java.util.Locale
 import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -31,8 +32,20 @@ class DateFormattingTest {
     }
 
     @Test
-    fun `dates are displayed in Polish style`() {
-        assertEquals("5.11.2026", LocalDate.of(2026, 11, 5).toDisplayText())
-        assertEquals("31.01.2026", LocalDate.of(2026, 1, 31).toDisplayText())
+    fun `dates are displayed in Polish style on a Polish phone`() {
+        assertEquals("5.11.2026", LocalDate.of(2026, 11, 5).toDisplayText(POLISH))
+        assertEquals("31.01.2026", LocalDate.of(2026, 1, 31).toDisplayText(POLISH))
+        assertEquals("05.11", LocalDate.of(2026, 11, 5).toShortDayText(POLISH))
+    }
+
+    @Test
+    fun `dates follow the phone's own style on any other phone`() {
+        assertEquals("Nov 5, 2026", LocalDate.of(2026, 11, 5).toDisplayText(Locale.US))
+        assertEquals("5 Nov 2026", LocalDate.of(2026, 11, 5).toDisplayText(Locale.UK))
+        assertEquals("Nov 5", LocalDate.of(2026, 11, 5).toShortDayText(Locale.US))
+    }
+
+    private companion object {
+        val POLISH: Locale = Locale.forLanguageTag("pl-PL")
     }
 }

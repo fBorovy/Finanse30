@@ -68,6 +68,7 @@ import com.fborowy.finanse30.ui.components.AccountFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.differenceText
 import com.fborowy.finanse30.ui.components.toDisplayText
+import com.fborowy.finanse30.ui.components.toShortDayText
 import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
 import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
@@ -315,7 +316,7 @@ private fun stepLabels(steps: List<DateRange>, step: ChartStep): StepLabels {
         StepLabels(
             short = steps.map {
                 when (step) {
-                    ChartStep.DAY, ChartStep.WEEK -> "%02d.%02d".format(it.from.dayOfMonth, it.from.monthValue)
+                    ChartStep.DAY, ChartStep.WEEK -> it.from.toShortDayText()
                     ChartStep.MONTH -> "${shortMonthNames[it.from.monthValue - 1]} ${it.from.year % 100}"
                 }
             },
