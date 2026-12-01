@@ -136,4 +136,13 @@ class PayeesTest {
         assertNull(cardPaymentShop("Przelew na telefon Dla Anna Kowalska Od JAN NOWAK"))
         assertNull(cardPaymentShop("Anna Kowalska"))
     }
+
+    @Test
+    fun `shared words are counted once each, ignoring case, Polish letters and words under 3 letters`() {
+        assertEquals(2, sharedWordCount("Zwrot za bilet do Krakowa i Kraków", "BILET KRAKOW"))
+        // "za" and "do" are too short to count.
+        assertEquals(0, sharedWordCount("Zwrot za obiad do domu", "Opłata za prąd do"))
+        assertEquals(1, sharedWordCount("Zwrot bilet bilet", "Bilet"))
+        assertEquals(0, sharedWordCount("", "Bilet"))
+    }
 }

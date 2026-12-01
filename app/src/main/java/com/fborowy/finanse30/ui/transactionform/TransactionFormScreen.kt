@@ -374,7 +374,10 @@ private fun refundProblemText(problem: RefundProblem, target: RefundTarget): Str
     )
 }
 
-/** Expenses with something left to pay back, newest first, narrowed by a search of their titles. */
+/**
+ * Expenses with something left to pay back, those sharing a word with the income's title first,
+ * then newest first, narrowed by a search of their titles.
+ */
 @Composable
 private fun RefundPicker(
     candidates: List<RefundTarget>,

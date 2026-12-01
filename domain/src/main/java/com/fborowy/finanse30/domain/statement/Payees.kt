@@ -113,6 +113,16 @@ fun containsName(text: String, name: String): Boolean {
     return wanted.isNotEmpty() && nameWords(text).toSet().containsAll(wanted)
 }
 
+/**
+ * How many words [a] and [b] have in common, each counted once, ignoring case and Polish letters,
+ * so "Zwrot za bilet Kraków" and "BILET KRAKOW" share 2. Words under 3 letters, such as "za" or
+ * "do", don't count, as nearly any two titles share them.
+ */
+fun sharedWordCount(a: String, b: String): Int {
+    fun words(text: String) = nameWords(text).filter { it.length >= 3 }.toSet()
+    return (words(a) intersect words(b)).size
+}
+
 /** Whether [a] and [b] are the same name, as "ZAWADA PIOTR" and "Piotr Zawada" are. */
 fun isSameName(a: String, b: String): Boolean = nameWords(a).sorted() == nameWords(b).sorted()
 

@@ -32,6 +32,7 @@ import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
 import com.fborowy.finanse30.domain.usecase.RefundInput
 import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
+import com.fborowy.finanse30.domain.statement.sharedWordCount
 import com.fborowy.finanse30.domain.usecase.SaveTransactionUseCase
 import com.fborowy.finanse30.domain.usecase.SaveTransferResult
 import com.fborowy.finanse30.domain.usecase.SaveTransferUseCase
@@ -146,6 +147,8 @@ class TransactionFormViewModel @Inject constructor(
         val refundExpenseIds: List<Long> = emptyList(),
         val refundProblems: RefundProblems = RefundProblems.NONE,
         val isChoosingRefund: Boolean = false,
+        // The income's title when the picker opened; expenses sharing a word with it come first.
+        val refundMatchTitle: String = "",
     )
 
     private val transactionId: Long? = savedStateHandle[TRANSACTION_ID_ARG]
@@ -233,7 +236,9 @@ class TransactionFormViewModel @Inject constructor(
                         it.leftMinor > 0 &&
                         it.expense.id !in form.refundExpenseIds
                 }
-                .sortedWith(compareByDescending<RefundTarget> { it.expense.date }.thenByDescending { it.expense.id }),
+                .sortedWith(compareByDescending<RefundTarget> { it.expense.date }.thenByDescending { it.expense.id })
+                // Those sharing words with the income's title first; newest first among equals.
+                .sortedByDescending { sharedWordCount(form.refundMatchTitle, it.expense.title) },
         )
     }.stateIn(
         viewModelScope,
@@ -353,7 +358,7 @@ class TransactionFormViewModel @Inject constructor(
 
     fun startChoosingRefund() {
         refundSearch = ""
-        form.update { it.copy(isChoosingRefund = true) }
+        form.update { it.copy(isChoosingRefund = true, refundMatchTitle = title) }
     }
 
     fun cancelChoosingRefund() = form.update { it.copy(isChoosingRefund = false) }
