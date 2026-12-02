@@ -20,6 +20,7 @@
         <item quantity="other">%d kategorii</item>
     </plurals>
     <string name="filter_transfers">Przelewy</string>
+    <string name="filter_exchanges">Wymiany</string>
     <string name="filter_corrections">Korekty salda</string>
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%1$s %2$s</string>

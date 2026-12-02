@@ -18,6 +18,7 @@
         <item quantity="other">%d categories</item>
     </plurals>
     <string name="filter_transfers">Transfers</string>
+    <string name="filter_exchanges">Exchanges</string>
     <string name="filter_corrections">Balance corrections</string>
     <string name="transaction_details">%1$s · %2$s · %3$s</string>
     <string name="amount_expense">−%2$s %1$s</string>

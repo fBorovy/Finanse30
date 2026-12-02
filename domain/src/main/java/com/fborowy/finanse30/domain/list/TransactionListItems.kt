@@ -90,8 +90,9 @@ fun buildListItems(
                 totals = summarize(sorted, refunds),
             )
         }
-    val transferRows = if (anyCategory && kinds.shows(EntryKind.TRANSFER)) {
+    val transferRows = if (anyCategory) {
         transfers
+            .filter { kinds.shows(if (it.isExchange) EntryKind.EXCHANGE else EntryKind.TRANSFER) }
             .filter { accountId == null || it.fromAccountId == accountId || it.toAccountId == accountId }
             .filter { currencyCode == null || it.sentCurrencyCode == currencyCode || it.receivedCurrencyCode == currencyCode }
             .map(TransactionListItem::Transfer)

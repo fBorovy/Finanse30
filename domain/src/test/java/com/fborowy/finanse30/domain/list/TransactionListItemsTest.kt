@@ -144,6 +144,16 @@ class TransactionListItemsTest {
     }
 
     @Test
+    fun `transfers between accounts and exchanges inside one account are picked separately`() {
+        val exchange = transfer(id = 2, day = 4, sentAmountMinor = 800).copy(toAccountId = 1, receivedCurrencyCode = "EUR")
+        fun picked(kind: EntryKind) =
+            buildListItems(emptyList(), listOf(deposit, exchange), TransactionSort.NEWEST, kinds = setOf(kind)).labels()
+
+        assertEquals(listOf("transfer 1"), picked(EntryKind.TRANSFER))
+        assertEquals(listOf("transfer 2"), picked(EntryKind.EXCHANGE))
+    }
+
+    @Test
     fun `a group keeps and totals only its transactions of the picked kinds`() {
         val group = filtered(EntryKind.INCOME).single() as TransactionListItem.Group
 

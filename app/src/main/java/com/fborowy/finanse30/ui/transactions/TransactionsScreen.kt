@@ -534,6 +534,7 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
             EntryKind.EXPENSE to R.string.totals_expenses,
             EntryKind.INCOME to R.string.totals_incomes,
             EntryKind.TRANSFER to R.string.filter_transfers,
+            EntryKind.EXCHANGE to R.string.filter_exchanges,
             EntryKind.CORRECTION to R.string.filter_corrections,
         ).forEach { (kind, label) ->
             FilterChip(
