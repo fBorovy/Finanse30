@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.chart.BalanceSeries
 import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
+import com.fborowy.finanse30.domain.chart.ChartPeriod
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.GroupTotal
 import com.fborowy.finanse30.domain.chart.InvestmentSeries
@@ -39,6 +40,7 @@ import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
+import com.fborowy.finanse30.domain.repository.SettingsRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import com.fborowy.finanse30.domain.repository.TransferRepository
@@ -58,8 +60,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** How far back the charts reach, or [CUSTOM] for the days in [ChartSettings.customRange]. */
-enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
 
 /** What the user picked above the charts. [accountId] null means every Konto. */
 data class ChartSettings(
@@ -125,9 +125,18 @@ class ChartsViewModel @Inject constructor(
     categoryRepository: CategoryRepository,
     exchangeRateRepository: ExchangeRateRepository,
     private val chartRequests: ChartRequests,
+    private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
 
     private val settings = MutableStateFlow(ChartSettings())
+
+    // The period and step come from the ones kept, except a custom range, which is picked for one look.
+    private val chosen = combine(settings, settingsRepository.observeChartView()) { chosen, kept ->
+        chosen.copy(
+            period = if (chosen.period == ChartPeriod.CUSTOM) ChartPeriod.CUSTOM else kept.period,
+            step = kept.step,
+        )
+    }
 
     private val balanceRequested = MutableStateFlow(false)
 
@@ -179,7 +188,7 @@ class ChartsViewModel @Inject constructor(
         accountRepository.observeAccounts(),
         currencies,
         data,
-        settings,
+        chosen,
         categories,
     ) { accounts, (allRates, preferred, currencyCodes), data, chosen, (expenseCategories, incomeCategories) ->
         // A Konto, currency or category removed elsewhere stops being picked.
@@ -262,11 +271,18 @@ class ChartsViewModel @Inject constructor(
     /** Null shows every currency converted into the preferred one. */
     fun chooseCurrency(code: String?) = settings.update { it.copy(currencyCode = code) }
 
-    fun choosePeriod(period: ChartPeriod) = settings.update { it.copy(period = period) }
+    /** Keeps [period] for next time too; a custom range is picked with [chooseRange]. */
+    fun choosePeriod(period: ChartPeriod) {
+        settings.update { it.copy(period = period) }
+        if (period != ChartPeriod.CUSTOM) viewModelScope.launch { settingsRepository.setChartPeriod(period) }
+    }
 
     fun chooseRange(range: DateRange) = settings.update { it.copy(period = ChartPeriod.CUSTOM, customRange = range) }
 
-    fun chooseStep(step: ChartStep) = settings.update { it.copy(step = step) }
+    /** Keeps [step] for next time too. */
+    fun chooseStep(step: ChartStep) {
+        viewModelScope.launch { settingsRepository.setChartStep(step) }
+    }
 
     fun chooseAccount(accountId: Long?) = settings.update { it.copy(accountId = accountId) }
 

@@ -17,6 +17,15 @@ import java.time.temporal.TemporalAdjusters
 /** How long each point of a chart covers. Weeks run from Monday to Sunday. */
 enum class ChartStep { DAY, WEEK, MONTH }
 
+/** How far back the charts reach, or [CUSTOM] for days the user picks. */
+enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
+
+/**
+ * The period and step last chosen on Wykresy, which it opens with. A custom range is picked for
+ * one look, so [period] is never [ChartPeriod.CUSTOM].
+ */
+data class ChartView(val period: ChartPeriod, val step: ChartStep)
+
 /**
  * [range] cut into steps: one per day, week or month that overlaps it, in order. The first and last
  * are cut to [range], so a week or month that has only begun ends on [range]'s last day.

@@ -116,7 +116,19 @@ internal interface SettingsDao {
 
     @Query("UPDATE settings SET appLockEnabled = :enabled WHERE id = $SETTINGS_ID")
     suspend fun setAppLockEnabled(enabled: Boolean)
+
+    @Query("SELECT chartPeriod, chartStep FROM settings WHERE id = $SETTINGS_ID")
+    fun observeChartView(): Flow<ChartViewRow>
+
+    @Query("UPDATE settings SET chartPeriod = :period WHERE id = $SETTINGS_ID")
+    suspend fun setChartPeriod(period: String)
+
+    @Query("UPDATE settings SET chartStep = :step WHERE id = $SETTINGS_ID")
+    suspend fun setChartStep(step: String)
 }
+
+/** The names of the period and step kept for Wykresy. */
+internal data class ChartViewRow(val chartPeriod: String, val chartStep: String)
 
 internal data class CurrencyFirstUse(val currencyCode: String, val firstEpochDay: Long)
 

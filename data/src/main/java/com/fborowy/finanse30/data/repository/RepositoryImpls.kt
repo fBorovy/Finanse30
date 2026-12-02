@@ -25,6 +25,8 @@ import com.fborowy.finanse30.data.local.PayeeRuleEntity
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.RefundLinkEntity
 import com.fborowy.finanse30.data.local.RefundLinkRow
+import com.fborowy.finanse30.data.local.DEFAULT_CHART_PERIOD
+import com.fborowy.finanse30.data.local.DEFAULT_CHART_STEP
 import com.fborowy.finanse30.data.local.DEFAULT_TRANSACTION_SORT
 import com.fborowy.finanse30.data.local.SettingsDao
 import com.fborowy.finanse30.data.local.AccountDao
@@ -55,6 +57,9 @@ import com.fborowy.finanse30.domain.model.normalizedRuleKeyword
 import com.fborowy.finanse30.domain.model.normalizedRuleTitle
 import com.fborowy.finanse30.domain.model.RefundConversion
 import com.fborowy.finanse30.domain.model.RefundLink
+import com.fborowy.finanse30.domain.chart.ChartPeriod
+import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.chart.ChartView
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.Transaction
@@ -285,6 +290,25 @@ internal class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setAppLockEnabled(enabled: Boolean) {
         dao.setAppLockEnabled(enabled)
+    }
+
+    // A name this version doesn't know, or a custom range, falls back to the starting view.
+    override fun observeChartView(): Flow<ChartView> =
+        dao.observeChartView().map { row ->
+            ChartView(
+                period = ChartPeriod.entries.firstOrNull { it.name == row.chartPeriod && it != ChartPeriod.CUSTOM }
+                    ?: ChartPeriod.valueOf(DEFAULT_CHART_PERIOD),
+                step = ChartStep.entries.firstOrNull { it.name == row.chartStep } ?: ChartStep.valueOf(DEFAULT_CHART_STEP),
+            )
+        }
+
+    override suspend fun setChartPeriod(period: ChartPeriod) {
+        require(period != ChartPeriod.CUSTOM) { "A custom range isn't kept" }
+        dao.setChartPeriod(period.name)
+    }
+
+    override suspend fun setChartStep(step: ChartStep) {
+        dao.setChartStep(step.name)
     }
 }
 

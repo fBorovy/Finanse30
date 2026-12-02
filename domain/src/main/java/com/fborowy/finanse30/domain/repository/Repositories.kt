@@ -1,5 +1,8 @@
 package com.fborowy.finanse30.domain.repository
 
+import com.fborowy.finanse30.domain.chart.ChartPeriod
+import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.chart.ChartView
 import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
@@ -117,6 +120,14 @@ interface SettingsRepository {
     fun observeTransactionSort(): Flow<TransactionSort>
 
     suspend fun setTransactionSort(sort: TransactionSort)
+
+    /** The period and step last chosen on Wykresy; 12 months by month until the user picks others. */
+    fun observeChartView(): Flow<ChartView>
+
+    /** Keeps [period] for Wykresy. A custom range isn't kept, so [period] mustn't be [ChartPeriod.CUSTOM]. */
+    suspend fun setChartPeriod(period: ChartPeriod)
+
+    suspend fun setChartStep(step: ChartStep)
 
     /** Whether opening the app asks for the phone's lock; off until the user turns it on. */
     fun observeAppLockEnabled(): Flow<Boolean>

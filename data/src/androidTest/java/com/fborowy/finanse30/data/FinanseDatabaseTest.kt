@@ -22,6 +22,9 @@ import com.fborowy.finanse30.data.repository.SettingsRepositoryImpl
 import com.fborowy.finanse30.data.repository.AccountRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
+import com.fborowy.finanse30.domain.chart.ChartPeriod
+import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.chart.ChartView
 import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
@@ -139,6 +142,17 @@ class FinanseDatabaseTest {
         settings.setTransactionSort(TransactionSort.HIGHEST)
 
         assertEquals(TransactionSort.HIGHEST, settings.observeTransactionSort().first())
+    }
+
+    @Test
+    fun chartsStartAtTwelveMonthsByMonthAndKeepTheLastPeriodAndStep() = runBlocking {
+        val settings = SettingsRepositoryImpl(database.settingsDao())
+        assertEquals(ChartView(ChartPeriod.TWELVE_MONTHS, ChartStep.MONTH), settings.observeChartView().first())
+
+        settings.setChartPeriod(ChartPeriod.ALL)
+        settings.setChartStep(ChartStep.WEEK)
+
+        assertEquals(ChartView(ChartPeriod.ALL, ChartStep.WEEK), settings.observeChartView().first())
     }
 
     @Test

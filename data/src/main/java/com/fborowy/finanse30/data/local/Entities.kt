@@ -61,6 +61,7 @@ internal data class CurrencyEntity(
  * The app's settings, in one row with [id] 1. The preferred currency, which amounts are converted
  * into, must be on the user's list. [transactionSort] is the name of the order last chosen on
  * Transakcje. [appLockEnabled] says whether opening the app asks for the phone's lock.
+ * [chartPeriod] and [chartStep] are the names of the period and step last chosen on Wykresy.
  */
 @Entity(
     tableName = "settings",
@@ -79,12 +80,18 @@ internal data class SettingsEntity(
     val preferredCurrencyCode: String,
     @ColumnInfo(defaultValue = "'OLDEST'") val transactionSort: String = DEFAULT_TRANSACTION_SORT,
     @ColumnInfo(defaultValue = "0") val appLockEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "'TWELVE_MONTHS'") val chartPeriod: String = DEFAULT_CHART_PERIOD,
+    @ColumnInfo(defaultValue = "'MONTH'") val chartStep: String = DEFAULT_CHART_STEP,
 )
 
 internal const val SETTINGS_ID = 1L
 
 /** The order Transakcje starts in until the user picks another. */
 internal const val DEFAULT_TRANSACTION_SORT = "OLDEST"
+
+/** The period and step Wykresy starts with until the user picks others. */
+internal const val DEFAULT_CHART_PERIOD = "TWELVE_MONTHS"
+internal const val DEFAULT_CHART_STEP = "MONTH"
 
 /**
  * How many złoty one unit of [currencyCode] was worth in NBP's table of [epochDay]. The rate is kept

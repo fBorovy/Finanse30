@@ -29,7 +29,7 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
         ExchangeRateEntity::class,
         RateCoverageEntity::class,
     ],
-    version = 17,
+    version = 18,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -391,5 +391,13 @@ internal val MIGRATION_15_16 = object : Migration(15, 16) {
 internal val MIGRATION_16_17 = object : Migration(16, 17) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE settings ADD COLUMN `appLockEnabled` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+/** Remembers the period and step chosen on Wykresy, which start at 12 months by month. */
+internal val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE settings ADD COLUMN `chartPeriod` TEXT NOT NULL DEFAULT 'TWELVE_MONTHS'")
+        db.execSQL("ALTER TABLE settings ADD COLUMN `chartStep` TEXT NOT NULL DEFAULT 'MONTH'")
     }
 }
