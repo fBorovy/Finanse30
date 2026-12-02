@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -466,6 +467,29 @@ class TransactionAcceptanceTest {
 
         waitUntilExists(hasText(title) and hasText(string(R.string.amount_plain, amount("250,00"), PLN)))
         deleteTransaction(title)
+    }
+
+    @Test
+    fun anAccountsScreenOpensItsBalanceChart() {
+        val account = named("Konto")
+        addAccount(account)
+        composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account)) }.isSuccess
+        }
+        composeRule.onNode(hasText(account) and hasClickAction()).performClick()
+        waitUntilExists(hasText(string(R.string.entered_balances_empty)))
+
+        val showOnChart = hasText(string(R.string.balance_show_on_chart)) and hasClickAction()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(showOnChart)
+        composeRule.onNode(showOnChart).performClick()
+
+        // The Charts tab scrolls down to the balance, far below the first charts, and picks the account.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onAllNodesWithText(string(R.string.charts_balance)).onFirst().assertIsDisplayed() }.isSuccess
+        }
+        // The account's own screen is gone by now, so its name is the Konto chip's.
+        composeRule.onNode(hasText(account) and hasClickAction()).assertIsDisplayed()
     }
 
     @Test
