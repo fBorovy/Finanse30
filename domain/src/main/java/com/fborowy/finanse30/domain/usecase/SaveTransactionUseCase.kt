@@ -17,8 +17,8 @@ import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.flow.first
 
-enum class SaveTransactionResult {
-    SAVED,
+/** What stops a transaction from being saved. Saving reports every one at once. */
+enum class TransactionProblem {
     MISSING_TITLE,
     INVALID_AMOUNT,
     MISSING_CURRENCY,
@@ -49,6 +49,10 @@ class SaveTransactionUseCase @Inject constructor(
      *
      * An income's paybacks are replaced with [refunds]. A transaction saved as an expense keeps
      * what pays it back, and loses the paybacks it had as an income.
+     *
+     * Returns every problem found, so the form can mark each field at once; nothing is saved
+     * unless there are none. A check that needs a missing value is skipped, as that value is
+     * reported already.
      */
     suspend operator fun invoke(
         id: Long?,
@@ -60,49 +64,55 @@ class SaveTransactionUseCase @Inject constructor(
         date: LocalDate,
         groupId: Long?,
         refunds: List<RefundInput> = emptyList(),
-    ): SaveTransactionResult {
+    ): Set<TransactionProblem> {
+        val problems = mutableSetOf<TransactionProblem>()
         val trimmedTitle = title.trim()
-        if (trimmedTitle.isEmpty()) return SaveTransactionResult.MISSING_TITLE
-        val amountMinor = parseAmount(amountText) ?: return SaveTransactionResult.INVALID_AMOUNT
-        if (currencyCode == null) return SaveTransactionResult.MISSING_CURRENCY
-        if (account == null) return SaveTransactionResult.MISSING_ACCOUNT
-        if (category == null) return SaveTransactionResult.MISSING_CATEGORY
+        if (trimmedTitle.isEmpty()) problems += TransactionProblem.MISSING_TITLE
+        val amountMinor = parseAmount(amountText)
+        if (amountMinor == null) problems += TransactionProblem.INVALID_AMOUNT
+        if (currencyCode == null) problems += TransactionProblem.MISSING_CURRENCY
+        if (account == null) problems += TransactionProblem.MISSING_ACCOUNT
+        if (category == null) problems += TransactionProblem.MISSING_CATEGORY
 
         val allLinks = refundRepository.getAllLinks()
         val rates = Rates(exchangeRateRepository.observeRates().first())
-        val isIncome = category.type == TransactionType.INCOME
+        val isIncome = category?.type == TransactionType.INCOME
         if (id != null) {
             val previous = repository.getTransaction(id)
             val paidBack = Refunds(allLinks, rates).paidBackOf(id)
             // A payback still waiting for its rate counts too, as the expense's currency would change its meaning.
             val isPaidBack = allLinks.any { it.expenseId == id }
             if (previous != null && previous.type == TransactionType.EXPENSE && isPaidBack) {
-                if (isIncome || currencyCode != previous.currencyCode) return SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED
-                if (amountMinor < paidBack) return SaveTransactionResult.AMOUNT_BELOW_PAID_BACK
+                if (isIncome || (currencyCode != null && currencyCode != previous.currencyCode)) {
+                    problems += TransactionProblem.PAID_BACK_EXPENSE_CHANGED
+                }
+                if (amountMinor != null && amountMinor < paidBack) problems += TransactionProblem.AMOUNT_BELOW_PAID_BACK
             }
         }
 
-        val links = if (isIncome) {
-            val drafts = refunds.mapNotNull { refund ->
+        val drafts = if (isIncome) {
+            refunds.mapNotNull { refund ->
                 // An expense deleted meanwhile has nothing left to pay back.
                 repository.getTransaction(refund.expenseId)
                     ?.takeIf { it.type == TransactionType.EXPENSE }
                     ?.let { RefundDraft(it, parseAmount(refund.amountText)) }
             }
-            val problems = checkRefunds(amountMinor, currencyCode, date, drafts, allLinks.filter { it.incomeId != id }, rates)
-            if (!problems.isEmpty) return SaveTransactionResult.INVALID_REFUNDS
-            drafts.map { it.expense.id to it.amountMinor!! }
         } else {
             emptyList()
         }
+        if (isIncome && !checkRefunds(amountMinor, currencyCode, date, drafts, allLinks.filter { it.incomeId != id }, rates).isEmpty) {
+            problems += TransactionProblem.INVALID_REFUNDS
+        }
+        if (problems.isNotEmpty()) return problems
+        // With no problems, every value checked above is there.
 
         val input = TransactionInput(
             title = trimmedTitle,
-            amountMinor = amountMinor,
-            currencyCode = currencyCode,
+            amountMinor = amountMinor!!,
+            currencyCode = currencyCode!!,
             date = date,
-            accountId = account.id,
-            categoryId = category.id,
+            accountId = account!!.id,
+            categoryId = category!!.id,
             groupId = groupId,
         )
         val savedId = if (id == null) {
@@ -115,9 +125,9 @@ class SaveTransactionUseCase @Inject constructor(
         if (isIncome || id != null) {
             refundRepository.setLinksOfIncome(
                 savedId,
-                links.map { (expenseId, amount) -> RefundLink(savedId, expenseId, amount) },
+                drafts.map { RefundLink(savedId, it.expense.id, it.amountMinor!!) },
             )
         }
-        return SaveTransactionResult.SAVED
+        return emptySet()
     }
 }

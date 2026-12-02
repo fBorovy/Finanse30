@@ -158,7 +158,7 @@ class AddUseCasesTest {
         val result = SaveTransactionUseCase(repository, NoRefunds(), NoRates)(
             null, "  Kino ", "19,99", "EUR", account, category, date, null,
         )
-        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(emptySet<TransactionProblem>(), result)
         assertEquals(
             listOf(TransactionInput("Kino", 1999, "EUR", date, account.id, category.id, null)),
             repository.added,
@@ -172,7 +172,7 @@ class AddUseCasesTest {
         val result = SaveTransactionUseCase(repository, NoRefunds(), NoRates)(
             7, "Czynsz", "1 234,50", "PLN", account, category, date, 3,
         )
-        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(emptySet<TransactionProblem>(), result)
         assertEquals(
             listOf(7L to TransactionInput("Czynsz", 123450, "PLN", date, account.id, category.id, 3)),
             repository.updated,
@@ -185,26 +185,43 @@ class AddUseCasesTest {
         val repository = FakeTransactions()
         val useCase = SaveTransactionUseCase(repository, NoRefunds(), NoRates)
         assertEquals(
-            SaveTransactionResult.MISSING_TITLE,
+            setOf(TransactionProblem.MISSING_TITLE),
             useCase(null, "   ", "10", "PLN", account, category, date, null),
         )
         assertEquals(
-            SaveTransactionResult.INVALID_AMOUNT,
+            setOf(TransactionProblem.INVALID_AMOUNT),
             useCase(null, "Kino", "abc", "PLN", account, category, date, null),
         )
         assertEquals(
-            SaveTransactionResult.MISSING_CURRENCY,
+            setOf(TransactionProblem.MISSING_CURRENCY),
             useCase(null, "Kino", "10", null, account, category, date, null),
         )
         assertEquals(
-            SaveTransactionResult.MISSING_ACCOUNT,
+            setOf(TransactionProblem.MISSING_ACCOUNT),
             useCase(null, "Kino", "10", "PLN", null, category, date, null),
         )
         assertEquals(
-            SaveTransactionResult.MISSING_CATEGORY,
+            setOf(TransactionProblem.MISSING_CATEGORY),
             useCase(7, "Kino", "10", "PLN", account, null, date, null),
         )
         assertTrue(repository.added.isEmpty())
         assertTrue(repository.updated.isEmpty())
+    }
+
+    @Test
+    fun `every problem of a transaction is reported at once`() = runBlocking {
+        val repository = FakeTransactions()
+        val useCase = SaveTransactionUseCase(repository, NoRefunds(), NoRates)
+        assertEquals(
+            setOf(
+                TransactionProblem.MISSING_TITLE,
+                TransactionProblem.INVALID_AMOUNT,
+                TransactionProblem.MISSING_CURRENCY,
+                TransactionProblem.MISSING_ACCOUNT,
+                TransactionProblem.MISSING_CATEGORY,
+            ),
+            useCase(null, "", "", null, null, null, date, null),
+        )
+        assertTrue(repository.added.isEmpty())
     }
 }

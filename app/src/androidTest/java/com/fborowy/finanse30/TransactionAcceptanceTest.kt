@@ -146,6 +146,16 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun savingAnEmptyFormMarksEveryFieldThatNeedsFilling() {
+        openNewTransactionForm()
+        tapSaveExpectingError()
+
+        waitUntilExists(hasText(string(R.string.error_missing_title)))
+        composeRule.onNodeWithText(string(R.string.error_invalid_amount)).assertExists()
+        composeRule.onNodeWithText(string(R.string.error_missing_category)).assertExists()
+    }
+
+    @Test
     fun theListStartsOnTheCurrentMonthAndTheArrowsChangeIt() {
         val now = YearMonth.now()
         val previous = now.minusMonths(1)

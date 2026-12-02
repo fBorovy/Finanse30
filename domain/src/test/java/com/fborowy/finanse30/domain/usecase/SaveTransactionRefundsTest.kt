@@ -84,7 +84,7 @@ class SaveTransactionRefundsTest {
     fun `a new income is saved with its paybacks`() = runBlocking {
         val result = saveIncome(null, "250", RefundInput(present.id, "200"))
 
-        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(emptySet<TransactionProblem>(), result)
         assertEquals(listOf(RefundLink(100, present.id, 20000)), refunds.links)
     }
 
@@ -103,9 +103,9 @@ class SaveTransactionRefundsTest {
         refunds.links += RefundLink(incomeId = 50, expenseId = subscription.id, amountMinor = 5000)
 
         // Only 10 zł of the subscription is left after another friend's share.
-        assertEquals(SaveTransactionResult.INVALID_REFUNDS, saveIncome(null, "50", RefundInput(subscription.id, "20")))
+        assertEquals(setOf(TransactionProblem.INVALID_REFUNDS), saveIncome(null, "50", RefundInput(subscription.id, "20")))
         // More than the income.
-        assertEquals(SaveTransactionResult.INVALID_REFUNDS, saveIncome(null, "50", RefundInput(present.id, "60")))
+        assertEquals(setOf(TransactionProblem.INVALID_REFUNDS), saveIncome(null, "50", RefundInput(present.id, "60")))
         assertEquals(listOf(RefundLink(50, subscription.id, 5000)), refunds.links)
     }
 
@@ -116,7 +116,7 @@ class SaveTransactionRefundsTest {
 
         val result = saveIncome(7, "60", RefundInput(subscription.id, "60"))
 
-        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(emptySet<TransactionProblem>(), result)
         assertEquals(listOf(RefundLink(7, subscription.id, 6000)), refunds.links)
     }
 
@@ -125,18 +125,18 @@ class SaveTransactionRefundsTest {
         refunds.links += RefundLink(incomeId = 7, expenseId = present.id, amountMinor = 15000)
 
         assertEquals(
-            SaveTransactionResult.AMOUNT_BELOW_PAID_BACK,
+            setOf(TransactionProblem.AMOUNT_BELOW_PAID_BACK),
             save(present.id, "Prezent", "100", "PLN", account, shopping, date, null),
         )
         assertEquals(
-            SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED,
+            setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
             save(present.id, "Prezent", "200", "EUR", account, shopping, date, null),
         )
         assertEquals(
-            SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED,
+            setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
             save(present.id, "Prezent", "200", "PLN", account, salary, date, null),
         )
-        assertEquals(SaveTransactionResult.SAVED, save(present.id, "Prezent", "150", "PLN", account, shopping, date, null))
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "150", "PLN", account, shopping, date, null))
         assertEquals(listOf(RefundLink(7, present.id, 15000)), refunds.links)
     }
 
@@ -155,7 +155,7 @@ class SaveTransactionRefundsTest {
         // 100 zł at 4 zł a euro covers 25 € of the 50 € concert.
         val result = saveIncome(null, "100", RefundInput(concertInEuro.id, "100"))
 
-        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(emptySet<TransactionProblem>(), result)
         assertEquals(listOf(RefundLink(100, concertInEuro.id, 10000)), refunds.links)
     }
 
@@ -169,8 +169,8 @@ class SaveTransactionRefundsTest {
         )
 
         // 25 € is left, and 120 zł comes to 30 €.
-        assertEquals(SaveTransactionResult.INVALID_REFUNDS, saveIncome(null, "120", RefundInput(concertInEuro.id, "120")))
-        assertEquals(SaveTransactionResult.SAVED, saveIncome(null, "100", RefundInput(concertInEuro.id, "100")))
+        assertEquals(setOf(TransactionProblem.INVALID_REFUNDS), saveIncome(null, "120", RefundInput(concertInEuro.id, "120")))
+        assertEquals(emptySet<TransactionProblem>(), saveIncome(null, "100", RefundInput(concertInEuro.id, "100")))
     }
 
     @Test
@@ -183,7 +183,7 @@ class SaveTransactionRefundsTest {
         )
 
         assertEquals(
-            SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED,
+            setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
             save(present.id, "Prezent", "200", "EUR", account, shopping, date, null),
         )
     }

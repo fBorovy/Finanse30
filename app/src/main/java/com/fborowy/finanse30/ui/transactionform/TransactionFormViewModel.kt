@@ -35,7 +35,7 @@ import com.fborowy.finanse30.domain.usecase.AddGroupUseCase
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
 import com.fborowy.finanse30.domain.usecase.RefundInput
-import com.fborowy.finanse30.domain.usecase.SaveTransactionResult
+import com.fborowy.finanse30.domain.usecase.TransactionProblem
 import com.fborowy.finanse30.domain.statement.sharedWordCount
 import com.fborowy.finanse30.domain.usecase.SaveTransactionUseCase
 import com.fborowy.finanse30.domain.usecase.SaveTransferResult
@@ -95,7 +95,8 @@ data class TransactionFormUiState(
     /** The dropdown whose "new" item was picked, while its name is asked for. */
     val creating: NewItem? = null,
     val newItemError: AddNameResult? = null,
-    val error: SaveTransactionResult? = null,
+    /** Every problem the last save found, until the field it is about changes. */
+    val errors: Set<TransactionProblem> = emptySet(),
     val transferError: SaveTransferResult? = null,
     val isFinished: Boolean = false,
     /** The expenses an income pays back, in the order they were added. */
@@ -165,7 +166,7 @@ class TransactionFormViewModel @Inject constructor(
         val receivedCurrencyCode: String? = null,
         val creating: NewItem? = null,
         val newItemError: AddNameResult? = null,
-        val error: SaveTransactionResult? = null,
+        val errors: Set<TransactionProblem> = emptySet(),
         val transferError: SaveTransferResult? = null,
         val isBusy: Boolean = false,
         val isFinished: Boolean = false,
@@ -245,7 +246,7 @@ class TransactionFormViewModel @Inject constructor(
             selectedGroup = groups.firstOrNull { it.id == form.groupId },
             creating = form.creating,
             newItemError = form.newItemError,
-            error = form.error,
+            errors = form.errors,
             transferError = form.transferError,
             isFinished = form.isFinished,
             refundProblems = form.refundProblems,
@@ -328,34 +329,34 @@ class TransactionFormViewModel @Inject constructor(
 
     fun onTitleChange(value: String) {
         title = value
-        clearErrors()
+        form.update { it.fixing(TransactionProblem.MISSING_TITLE) }
     }
 
     fun onAmountChange(value: String) {
         amount = value
-        clearErrors()
+        form.update { it.fixing(*AMOUNT_PROBLEMS) }
     }
 
     fun onReceivedAmountChange(value: String) {
         receivedAmount = value
-        clearErrors()
+        form.update { it.copy(transferError = null) }
     }
 
     /** Clears the category because the lists are separate for each type. */
     fun onKindChange(kind: FormKind) {
         if (isEditing) return
         form.update {
-            if (it.kind == kind) it else it.copy(kind = kind, categoryId = null, error = null, transferError = null)
+            if (it.kind == kind) it else it.copy(kind = kind, categoryId = null, errors = emptySet(), transferError = null, refundProblems = RefundProblems.NONE)
         }
     }
 
     fun onDateChange(date: LocalDate) {
-        form.update { it.copy(date = date, error = null, transferError = null) }
+        form.update { it.copy(date = date, transferError = null).fixing(TransactionProblem.INVALID_REFUNDS) }
     }
 
     fun onCurrencyChange(currencyCode: String) {
         form.update {
-            it.copy(currencyCode = currencyCode, error = null, transferError = null, refundProblems = RefundProblems.NONE)
+            it.copy(currencyCode = currencyCode, transferError = null).fixing(*CURRENCY_PROBLEMS)
         }
     }
 
@@ -364,7 +365,7 @@ class TransactionFormViewModel @Inject constructor(
     }
 
     fun onAccountChange(account: Account) {
-        form.update { it.copy(accountId = account.id, error = null, transferError = null) }
+        form.update { it.copy(accountId = account.id, transferError = null).fixing(TransactionProblem.MISSING_ACCOUNT) }
     }
 
     fun onToAccountChange(account: Account) {
@@ -372,7 +373,7 @@ class TransactionFormViewModel @Inject constructor(
     }
 
     fun onCategoryChange(category: Category) {
-        form.update { it.copy(categoryId = category.id, error = null) }
+        form.update { it.copy(categoryId = category.id).fixing(*CATEGORY_PROBLEMS) }
     }
 
     /** [group] is null for no group. */
@@ -409,21 +410,19 @@ class TransactionFormViewModel @Inject constructor(
             it.copy(
                 refundExpenseIds = it.refundExpenseIds + target.expense.id,
                 isChoosingRefund = false,
-                error = null,
-                refundProblems = RefundProblems.NONE,
-            )
+            ).fixing(TransactionProblem.INVALID_REFUNDS)
         }
     }
 
     fun onRefundAmountChange(expenseId: Long, value: String) {
         refundAmounts[expenseId] = value
-        clearErrors()
+        form.update { it.fixing(TransactionProblem.INVALID_REFUNDS) }
     }
 
     fun removeRefund(expenseId: Long) {
         refundAmounts.remove(expenseId)
         form.update {
-            it.copy(refundExpenseIds = it.refundExpenseIds - expenseId, error = null, refundProblems = RefundProblems.NONE)
+            it.copy(refundExpenseIds = it.refundExpenseIds - expenseId).fixing(TransactionProblem.INVALID_REFUNDS)
         }
     }
 
@@ -467,8 +466,8 @@ class TransactionFormViewModel @Inject constructor(
             form.update {
                 val picked = when (item) {
                     NewItem.GROUP -> it.copy(groupId = id)
-                    NewItem.CATEGORY -> it.copy(categoryId = id, error = null)
-                    NewItem.ACCOUNT -> it.copy(accountId = id, error = null, transferError = null)
+                    NewItem.CATEGORY -> it.copy(categoryId = id).fixing(*CATEGORY_PROBLEMS)
+                    NewItem.ACCOUNT -> it.copy(accountId = id, transferError = null).fixing(TransactionProblem.MISSING_ACCOUNT)
                     NewItem.TO_ACCOUNT -> it.copy(toAccountId = id, transferError = null)
                 }
                 picked.copy(creating = null, newItemError = null)
@@ -512,7 +511,7 @@ class TransactionFormViewModel @Inject constructor(
                         emptyList()
                     },
                 )
-                val problems = if (result == SaveTransactionResult.INVALID_REFUNDS) {
+                val problems = if (TransactionProblem.INVALID_REFUNDS in result) {
                     checkRefunds(
                         incomeAmountMinor = parseAmount(amount),
                         incomeCurrencyCode = state.selectedCurrency,
@@ -524,8 +523,8 @@ class TransactionFormViewModel @Inject constructor(
                 } else {
                     RefundProblems.NONE
                 }
-                finishWork(saved = result == SaveTransactionResult.SAVED) {
-                    it.copy(error = result.takeUnless { r -> r == SaveTransactionResult.SAVED }, refundProblems = problems)
+                finishWork(saved = result.isEmpty()) {
+                    it.copy(errors = result, refundProblems = problems)
                 }
             }
         }
@@ -541,14 +540,30 @@ class TransactionFormViewModel @Inject constructor(
         }
     }
 
-    private fun clearErrors() =
-        form.update { it.copy(error = null, transferError = null, refundProblems = RefundProblems.NONE) }
+    // A paybacks problem may come from any of them, so each clears it along with its own.
+    private companion object {
+        val AMOUNT_PROBLEMS = arrayOf(
+            TransactionProblem.INVALID_AMOUNT, TransactionProblem.AMOUNT_BELOW_PAID_BACK, TransactionProblem.INVALID_REFUNDS,
+        )
+        val CURRENCY_PROBLEMS = arrayOf(
+            TransactionProblem.MISSING_CURRENCY, TransactionProblem.PAID_BACK_EXPENSE_CHANGED, TransactionProblem.INVALID_REFUNDS,
+        )
+        val CATEGORY_PROBLEMS = arrayOf(
+            TransactionProblem.MISSING_CATEGORY, TransactionProblem.PAID_BACK_EXPENSE_CHANGED, TransactionProblem.INVALID_REFUNDS,
+        )
+    }
+
+    /** Without [problems], as the field they are about has changed. The paybacks' own marks go with theirs. */
+    private fun Form.fixing(vararg problems: TransactionProblem): Form = copy(
+        errors = errors - problems.toSet(),
+        refundProblems = if (TransactionProblem.INVALID_REFUNDS in problems) RefundProblems.NONE else refundProblems,
+    )
 
     /** Returns false if the form can't accept work now, which stops a double tap saving twice. */
     private fun startWork(): Boolean {
         val current = form.value
         if (current.isLoading || current.isBusy || current.isFinished) return false
-        form.update { it.copy(isBusy = true, error = null, transferError = null) }
+        form.update { it.copy(isBusy = true, errors = emptySet(), transferError = null) }
         return true
     }
 
