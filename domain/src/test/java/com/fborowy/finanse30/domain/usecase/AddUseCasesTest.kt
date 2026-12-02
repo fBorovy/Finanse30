@@ -50,6 +50,7 @@ class AddUseCasesTest {
         override suspend fun renameCategory(id: Long, name: String) = Unit
         override suspend fun countCategoryUses(id: Long): Int = 0
         override suspend fun deleteCategory(id: Long, replacementId: Long?) = Unit
+        override suspend fun deleteCategoryWithTransactions(id: Long) = Unit
     }
 
     private class FakeGroups : GroupRepository {
