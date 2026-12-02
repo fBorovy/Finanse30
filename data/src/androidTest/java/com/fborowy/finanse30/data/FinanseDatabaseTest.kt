@@ -1239,6 +1239,7 @@ class FinanseDatabaseTest {
         val account = accounts.observeAccounts().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        currencies.addCurrency("EUR")
         val paidOn = LocalDate.of(2026, 12, 2)
         transactions.addTransaction(TransactionInput("Koncert", 5000, "EUR", LocalDate.of(2026, 11, 20), account.id, expense.id, null))
         transactions.addTransaction(TransactionInput("Od Ani", 10000, "PLN", paidOn, account.id, income.id, null))
