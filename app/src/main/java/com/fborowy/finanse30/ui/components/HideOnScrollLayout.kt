@@ -1,15 +1,18 @@
 package com.fborowy.finanse30.ui.components
 
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -18,14 +21,19 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 
 /**
  * Controls in [header] above a list in [content] that uses [listState]. Scrolling down slides the
  * header away before the list moves; any scroll up brings it back at once, wherever the list is.
  * It moves exactly as far as the list is scrolled and stays where the scroll leaves it, part way
  * too, so it never jumps on its own when the finger lifts.
- * The header only hides while the list has more to show, so on a short list it stays put. A
- * divider under the header shows while the list is scrolled, or always with [alwaysShowDivider].
+ * The header only hides while the list has more to show, so on a short list it stays put. When
+ * the list shows no rows, such as on another month's page with nothing matching, a hidden header
+ * slides back, as there's no list left to drag it back with. A short list can still be dragged, so
+ * it doesn't need this. A divider under the header shows while the list is scrolled, or always
+ * with [alwaysShowDivider].
  */
 @Composable
 fun HideOnScrollLayout(
@@ -36,6 +44,15 @@ fun HideOnScrollLayout(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = remember { HeaderState() }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.layoutInfo.totalItemsCount == 0 }.collectLatest { isEmpty ->
+            if (isEmpty && state.offset != 0f) {
+                // A page still loading has no rows for a moment, so wait for it to stay empty.
+                delay(EMPTY_LIST_WAIT_MILLIS)
+                animate(initialValue = state.offset, targetValue = 0f) { value, _ -> state.offset = value }
+            }
+        }
+    }
     val connection = remember(listState) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -73,3 +90,6 @@ private class HeaderState {
     /** The header's full height, written when it is measured. Only read while scrolling. */
     var height = 0
 }
+
+/** How long a list stays without rows before a hidden header comes back for it. */
+private const val EMPTY_LIST_WAIT_MILLIS = 300L
