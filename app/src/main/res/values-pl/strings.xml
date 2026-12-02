@@ -366,6 +366,7 @@
     <string name="error_account_number_taken">Ten numer ma już konto „%1$s”.</string>
     <string name="entered_balances">Wpisane stany konta</string>
     <string name="entered_balances_empty">Wpisz stan konta z banku, żeby sprawdzić, czy wpisy się zgadzają. Różnica pojawi się jako korekta. Wyciąg z saldem doda go sam. Historię salda w czasie pokazują Wykresy.</string>
+    <string name="balance_show_on_chart">Pokaż saldo na wykresie</string>
     <string name="balance_add">Dodaj stan konta</string>
     <string name="balance_edit">Edytuj stan konta</string>
     <string name="balance_entry_hint">Stan na koniec dnia. Wpisy z tego dnia są już w nim zawarte.</string>

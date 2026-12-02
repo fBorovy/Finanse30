@@ -62,6 +62,7 @@ import java.time.LocalDate
 @Composable
 fun AccountScreen(
     onBack: () -> Unit,
+    onOpenCharts: () -> Unit,
     viewModel: AccountViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -195,6 +196,17 @@ fun AccountScreen(
             }
             items(state.entries, key = { it.entry.id }) { correction ->
                 EntryRow(correction, onClick = { viewModel.editEntry(correction.entry) })
+            }
+            // The entered balances are only checkpoints; the chart shows the balance between them.
+            item(key = "show-on-chart") {
+                TextButton(
+                    onClick = {
+                        viewModel.showBalanceOnChart()
+                        onOpenCharts()
+                    },
+                ) {
+                    Text(stringResource(R.string.balance_show_on_chart))
+                }
             }
         }
     }

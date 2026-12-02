@@ -132,6 +132,13 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
         val labels = stepLabels(state.steps, state.settings.step)
         val currency = currencyLabel(state.chartCurrencyCode)
         val listState = rememberLazyListState()
+        val scrollsToBalance by viewModel.scrollsToBalance.collectAsStateWithLifecycle()
+        LaunchedEffect(scrollsToBalance) {
+            if (scrollsToBalance) {
+                listState.animateScrollToItem(balanceItemIndex(state))
+                viewModel.balanceShown()
+            }
+        }
         ProvideVicoTheme(rememberM3VicoTheme()) {
             HideOnScrollLayout(
                 listState = listState,
@@ -210,6 +217,14 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
         }
     }
 }
+
+/**
+ * Where the balance chart is in the list: after the five charts always shown first, the trend and
+ * the changes when they're shown, and the largest expenses and the groups. Keep it in step with
+ * the list's items.
+ */
+private fun balanceItemIndex(state: ChartsUiState): Int =
+    5 + (if (state.trendCategory != null) 1 else 0) + (if (state.expenseChanges != null) 1 else 0) + 2
 
 @Composable
 private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier: Modifier = Modifier) {

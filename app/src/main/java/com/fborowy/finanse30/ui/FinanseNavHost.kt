@@ -161,7 +161,7 @@ fun FinanseNavHost() {
                 route = Routes.ACCOUNT,
                 arguments = listOf(navArgument(ACCOUNT_ID_ARG) { type = NavType.LongType }),
             ) {
-                AccountScreen(onBack = goBack)
+                AccountScreen(onBack = goBack, onOpenCharts = { openTab(Tab.CHARTS) })
             }
             composable(Routes.ADD_TRANSACTION) {
                 TransactionFormScreen(onBack = goBack, onFinished = goBack)

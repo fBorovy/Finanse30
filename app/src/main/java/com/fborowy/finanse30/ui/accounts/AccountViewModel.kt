@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fborowy.finanse30.ui.charts.ChartRequests
 import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
 import com.fborowy.finanse30.domain.model.BalanceEntryInput
@@ -124,6 +125,7 @@ class AccountViewModel @Inject constructor(
     exchangeRateRepository: ExchangeRateRepository,
     private val observeBalances: ObserveAccountBalancesUseCase,
     private val renameAccount: RenameAccountUseCase,
+    private val chartRequests: ChartRequests,
 ) : ViewModel() {
 
     private val accountId: Long = checkNotNull(savedStateHandle[ACCOUNT_ID_ARG])
@@ -283,6 +285,9 @@ class AccountViewModel @Inject constructor(
         entryAmount = ""
         entryDialog.value = EntryDialog(entryId = null, date = LocalDate.now(), currencyCode = currency)
     }
+
+    /** Asks the Charts tab to show this Konto's balance; the screen then opens it. */
+    fun showBalanceOnChart() = chartRequests.showBalanceOf(accountId)
 
     fun editEntry(entry: BalanceEntry) {
         val magnitude = displayAmount(entry.amountMinor.absoluteValue)

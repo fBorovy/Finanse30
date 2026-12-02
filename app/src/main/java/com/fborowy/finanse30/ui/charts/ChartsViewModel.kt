@@ -50,10 +50,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 /** How far back the charts reach, or [CUSTOM] for the days in [ChartSettings.customRange]. */
 enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
@@ -121,9 +124,25 @@ class ChartsViewModel @Inject constructor(
     refundRepository: RefundRepository,
     categoryRepository: CategoryRepository,
     exchangeRateRepository: ExchangeRateRepository,
+    private val chartRequests: ChartRequests,
 ) : ViewModel() {
 
     private val settings = MutableStateFlow(ChartSettings())
+
+    private val balanceRequested = MutableStateFlow(false)
+
+    /** True after another screen asked for a Konto's balance, until the screen has scrolled to its chart. */
+    val scrollsToBalance: StateFlow<Boolean> = balanceRequested.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            chartRequests.pendingBalanceAccountId.filterNotNull().collect { accountId ->
+                chooseAccount(accountId)
+                balanceRequested.value = true
+                chartRequests.taken()
+            }
+        }
+    }
 
     private val data = combine(
         transactionRepository.observeAllTransactions(),
@@ -254,6 +273,10 @@ class ChartsViewModel @Inject constructor(
     fun chooseCategories(categoryIds: Set<Long>) = settings.update { it.copy(categoryIds = categoryIds) }
 
     fun chooseTrendCategory(categoryId: Long) = settings.update { it.copy(trendCategoryId = categoryId) }
+
+    fun balanceShown() {
+        balanceRequested.value = false
+    }
 
     private class ChartData(
         val transactions: List<Transaction>,
