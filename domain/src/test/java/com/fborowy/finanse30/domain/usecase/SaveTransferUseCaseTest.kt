@@ -40,7 +40,7 @@ class SaveTransferUseCaseTest {
     fun `a transfer in one currency receives the amount sent and a blank title is no title`() = runBlocking {
         val result = save(null, "  ", "1 000", "PLN", null, "", bank, broker, date)
 
-        assertEquals(SaveTransferResult.SAVED, result)
+        assertEquals(emptySet<TransferProblem>(), result)
         assertEquals(
             listOf(TransferInput(null, date, 1, 100000, "PLN", 2, 100000, "PLN")),
             repository.added,
@@ -59,7 +59,7 @@ class SaveTransferUseCaseTest {
     fun `a transfer into another currency keeps both amounts`() = runBlocking {
         val result = save(7, " Wpłata na XTB ", "4 000", "PLN", "EUR", "925,40", bank, broker, date)
 
-        assertEquals(SaveTransferResult.SAVED, result)
+        assertEquals(emptySet<TransferProblem>(), result)
         assertEquals(
             listOf(7L to TransferInput("Wpłata na XTB", date, 1, 400000, "PLN", 2, 92540, "EUR")),
             repository.updated,
@@ -71,7 +71,7 @@ class SaveTransferUseCaseTest {
     fun `a transfer to the same account in another currency is a currency exchange`() = runBlocking {
         val result = save(null, "", "100", "PLN", "EUR", "23,40", bank, bank, date)
 
-        assertEquals(SaveTransferResult.SAVED, result)
+        assertEquals(emptySet<TransferProblem>(), result)
         assertEquals(
             listOf(TransferInput(null, date, 1, 10000, "PLN", 1, 2340, "EUR")),
             repository.added,
@@ -80,22 +80,40 @@ class SaveTransferUseCaseTest {
 
     @Test
     fun `a transfer to the same account in the same currency is refused`() = runBlocking {
-        assertEquals(SaveTransferResult.SAME_ACCOUNT, save(null, "", "10", "PLN", "PLN", "", bank, bank, date))
+        assertEquals(setOf(TransferProblem.SAME_ACCOUNT), save(null, "", "10", "PLN", "PLN", "", bank, bank, date))
         assertTrue(repository.added.isEmpty())
     }
 
     @Test
     fun `an incomplete transfer is reported and not stored`() = runBlocking {
-        assertEquals(SaveTransferResult.INVALID_AMOUNT, save(null, "", "0", "PLN", null, "", bank, broker, date))
-        assertEquals(SaveTransferResult.MISSING_CURRENCY, save(null, "", "10", null, null, "", bank, broker, date))
-        assertEquals(SaveTransferResult.MISSING_FROM_ACCOUNT, save(null, "", "10", "PLN", null, "", null, broker, date))
-        assertEquals(SaveTransferResult.MISSING_TO_ACCOUNT, save(null, "", "10", "PLN", null, "", bank, null, date))
-        assertEquals(SaveTransferResult.SAME_ACCOUNT, save(null, "", "10", "PLN", null, "", bank, bank, date))
+        assertEquals(setOf(TransferProblem.INVALID_AMOUNT), save(null, "", "0", "PLN", null, "", bank, broker, date))
+        assertEquals(setOf(TransferProblem.MISSING_CURRENCY), save(null, "", "10", null, null, "", bank, broker, date))
+        assertEquals(setOf(TransferProblem.MISSING_FROM_ACCOUNT), save(null, "", "10", "PLN", null, "", null, broker, date))
+        assertEquals(setOf(TransferProblem.MISSING_TO_ACCOUNT), save(null, "", "10", "PLN", null, "", bank, null, date))
+        assertEquals(setOf(TransferProblem.SAME_ACCOUNT), save(null, "", "10", "PLN", null, "", bank, bank, date))
         assertEquals(
-            SaveTransferResult.INVALID_RECEIVED_AMOUNT,
+            setOf(TransferProblem.INVALID_RECEIVED_AMOUNT),
             save(null, "", "10", "PLN", "EUR", "", bank, broker, date),
         )
         assertTrue(repository.added.isEmpty())
         assertTrue(repository.updated.isEmpty())
+    }
+
+    @Test
+    fun `every problem of a transfer is reported at once`() = runBlocking {
+        assertEquals(
+            setOf(
+                TransferProblem.INVALID_AMOUNT,
+                TransferProblem.MISSING_CURRENCY,
+                TransferProblem.MISSING_FROM_ACCOUNT,
+                TransferProblem.MISSING_TO_ACCOUNT,
+            ),
+            save(null, "", "", null, null, "", null, null, date),
+        )
+        assertEquals(
+            setOf(TransferProblem.INVALID_AMOUNT, TransferProblem.INVALID_RECEIVED_AMOUNT),
+            save(null, "", "", "PLN", "EUR", "", bank, bank, date),
+        )
+        assertTrue(repository.added.isEmpty())
     }
 }

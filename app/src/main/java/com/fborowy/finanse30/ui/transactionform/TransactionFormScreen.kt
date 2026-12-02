@@ -50,7 +50,7 @@ import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.money.RefundProblem
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.usecase.TransactionProblem
-import com.fborowy.finanse30.domain.usecase.SaveTransferResult
+import com.fborowy.finanse30.domain.usecase.TransferProblem
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
 import com.fborowy.finanse30.ui.components.NewNameDialog
@@ -139,7 +139,7 @@ fun TransactionFormScreen(
         // Each error is shown under the field it is about, which is marked too. Those about the
         // paybacks as a whole go above the save button.
         val found = if (isTransfer) {
-            listOfNotNull(state.transferError?.let { e -> transferErrorMessage(e)?.let { transferErrorField(e) to it } })
+            state.transferErrors.sorted().map { transferErrorField(it) to transferErrorMessage(it) }
         } else {
             state.errors.sorted().map { errorField(it) to errorMessage(it) }
         }.map { (field, message) -> field to stringResource(message) }
@@ -556,14 +556,13 @@ private fun errorField(problem: TransactionProblem): ErrorField? = when (problem
     TransactionProblem.INVALID_REFUNDS, TransactionProblem.PAID_BACK_EXPENSE_CHANGED -> null
 }
 
-private fun transferErrorField(error: SaveTransferResult?): ErrorField? = when (error) {
-    SaveTransferResult.INVALID_AMOUNT -> ErrorField.AMOUNT
-    SaveTransferResult.MISSING_CURRENCY -> ErrorField.CURRENCY
-    SaveTransferResult.MISSING_FROM_ACCOUNT -> ErrorField.ACCOUNT
+private fun transferErrorField(problem: TransferProblem): ErrorField = when (problem) {
+    TransferProblem.INVALID_AMOUNT -> ErrorField.AMOUNT
+    TransferProblem.MISSING_CURRENCY -> ErrorField.CURRENCY
+    TransferProblem.MISSING_FROM_ACCOUNT -> ErrorField.ACCOUNT
     // The account it goes to is what usually changes, or else the currency next to it.
-    SaveTransferResult.MISSING_TO_ACCOUNT, SaveTransferResult.SAME_ACCOUNT -> ErrorField.TO_ACCOUNT
-    SaveTransferResult.INVALID_RECEIVED_AMOUNT -> ErrorField.RECEIVED_AMOUNT
-    SaveTransferResult.SAVED, null -> null
+    TransferProblem.MISSING_TO_ACCOUNT, TransferProblem.SAME_ACCOUNT -> ErrorField.TO_ACCOUNT
+    TransferProblem.INVALID_RECEIVED_AMOUNT -> ErrorField.RECEIVED_AMOUNT
 }
 
 /** The error's message as a text field's supporting text. */
@@ -580,12 +579,11 @@ private fun errorMessage(problem: TransactionProblem): Int = when (problem) {
     TransactionProblem.PAID_BACK_EXPENSE_CHANGED -> R.string.error_paid_back_expense_changed
 }
 
-private fun transferErrorMessage(error: SaveTransferResult?): Int? = when (error) {
-    SaveTransferResult.INVALID_AMOUNT -> R.string.error_invalid_amount
-    SaveTransferResult.MISSING_CURRENCY -> R.string.error_missing_currency
-    SaveTransferResult.MISSING_FROM_ACCOUNT -> R.string.error_missing_from_account
-    SaveTransferResult.MISSING_TO_ACCOUNT -> R.string.error_missing_to_account
-    SaveTransferResult.SAME_ACCOUNT -> R.string.error_same_account
-    SaveTransferResult.INVALID_RECEIVED_AMOUNT -> R.string.error_invalid_received_amount
-    SaveTransferResult.SAVED, null -> null
+private fun transferErrorMessage(problem: TransferProblem): Int = when (problem) {
+    TransferProblem.INVALID_AMOUNT -> R.string.error_invalid_amount
+    TransferProblem.MISSING_CURRENCY -> R.string.error_missing_currency
+    TransferProblem.MISSING_FROM_ACCOUNT -> R.string.error_missing_from_account
+    TransferProblem.MISSING_TO_ACCOUNT -> R.string.error_missing_to_account
+    TransferProblem.SAME_ACCOUNT -> R.string.error_same_account
+    TransferProblem.INVALID_RECEIVED_AMOUNT -> R.string.error_invalid_received_amount
 }

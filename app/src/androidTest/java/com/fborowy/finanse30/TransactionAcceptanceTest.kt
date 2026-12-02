@@ -156,6 +156,16 @@ class TransactionAcceptanceTest {
     }
 
     @Test
+    fun savingAnEmptyTransferMarksEveryFieldThatNeedsFilling() {
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
+        tapSaveExpectingError()
+
+        waitUntilExists(hasText(string(R.string.error_invalid_amount)))
+        composeRule.onNodeWithText(string(R.string.error_missing_to_account)).assertExists()
+    }
+
+    @Test
     fun theListStartsOnTheCurrentMonthAndTheArrowsChangeIt() {
         val now = YearMonth.now()
         val previous = now.minusMonths(1)
