@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -132,10 +133,11 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
         val labels = stepLabels(state.steps, state.settings.step)
         val currency = currencyLabel(state.chartCurrencyCode)
         val listState = rememberLazyListState()
+        val charts = shownCharts(state)
         val scrollsToBalance by viewModel.scrollsToBalance.collectAsStateWithLifecycle()
         LaunchedEffect(scrollsToBalance) {
             if (scrollsToBalance) {
-                listState.animateScrollToItem(balanceItemIndex(state))
+                listState.animateScrollToItem(charts.indexOf(ChartKind.BALANCE))
                 viewModel.balanceShown()
             }
         }
@@ -151,64 +153,54 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    item {
-                        ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
-                            IncomeAndExpensesChart(state, labels, currency)
-                        }
-                    }
-                    item {
-                        ChartCard(stringResource(R.string.charts_savings), savingsSummary(state)) {
-                            SavingsChart(state, labels, currency)
-                        }
-                    }
-                    item {
-                        ChartCard(stringResource(R.string.charts_pace), paceSummary(state.pace, currency)) {
-                            PaceChart(state, currency)
-                        }
-                    }
-                    item {
-                        ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state.expenseCategories)) {
-                            CategoryBars(state.expenseCategories, stringResource(R.string.charts_categories_empty), currency, MaterialTheme.moneyColors.moneyOut)
-                        }
-                    }
-                    item {
-                        ChartCard(stringResource(R.string.charts_income_categories), categoriesSummary(state.incomeCategories)) {
-                            CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency, MaterialTheme.moneyColors.moneyIn)
-                        }
-                    }
-                    state.trendCategory?.let { category ->
-                        item {
-                            ChartCard(stringResource(R.string.charts_trend), trendSummary(category, state.trendMinor, currency)) {
-                                TrendChart(state, category, labels, currency, viewModel::chooseTrendCategory)
+                    items(charts, key = { it.name }) { chart ->
+                        when (chart) {
+                            ChartKind.INCOME_AND_EXPENSES ->
+                                ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
+                                    IncomeAndExpensesChart(state, labels, currency)
+                                }
+                            ChartKind.SAVINGS ->
+                                ChartCard(stringResource(R.string.charts_savings), savingsSummary(state)) {
+                                    SavingsChart(state, labels, currency)
+                                }
+                            ChartKind.PACE ->
+                                ChartCard(stringResource(R.string.charts_pace), paceSummary(state.pace, currency)) {
+                                    PaceChart(state, currency)
+                                }
+                            ChartKind.EXPENSE_CATEGORIES ->
+                                ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state.expenseCategories)) {
+                                    CategoryBars(state.expenseCategories, stringResource(R.string.charts_categories_empty), currency, MaterialTheme.moneyColors.moneyOut)
+                                }
+                            ChartKind.INCOME_CATEGORIES ->
+                                ChartCard(stringResource(R.string.charts_income_categories), categoriesSummary(state.incomeCategories)) {
+                                    CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency, MaterialTheme.moneyColors.moneyIn)
+                                }
+                            ChartKind.TREND -> state.trendCategory?.let { category ->
+                                ChartCard(stringResource(R.string.charts_trend), trendSummary(category, state.trendMinor, currency)) {
+                                    TrendChart(state, category, labels, currency, viewModel::chooseTrendCategory)
+                                }
                             }
-                        }
-                    }
-                    state.expenseChanges?.let { changes ->
-                        item {
-                            ChartCard(stringResource(R.string.charts_changes), changesSummary(changes, state.chartCurrencyCode)) {
-                                CategoryChanges(changes, state.previousPeriod, state.chartCurrencyCode, currency)
+                            ChartKind.CHANGES -> state.expenseChanges?.let { changes ->
+                                ChartCard(stringResource(R.string.charts_changes), changesSummary(changes, state.chartCurrencyCode)) {
+                                    CategoryChanges(changes, state.previousPeriod, state.chartCurrencyCode, currency)
+                                }
                             }
-                        }
-                    }
-                    item {
-                        ChartCard(stringResource(R.string.charts_largest), largestSummary(state)) {
-                            LargestExpenses(state.largestExpenses, state.chartCurrencyCode, onOpenTransaction)
-                        }
-                    }
-                    item {
-                        ChartCard(stringResource(R.string.charts_groups), groupsSummary(state.groups, currency)) {
-                            GroupTotals(state, currency)
-                        }
-                    }
-                    item {
-                        ChartCard(stringResource(R.string.charts_balance), balanceSummary(state, currency)) {
-                            BalanceChart(state, labels, currency)
-                        }
-                    }
-                    state.investments?.let { investments ->
-                        item {
-                            ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.chartCurrencyCode)) {
-                                InvestmentsChart(state, labels, currency)
+                            ChartKind.LARGEST ->
+                                ChartCard(stringResource(R.string.charts_largest), largestSummary(state)) {
+                                    LargestExpenses(state.largestExpenses, state.chartCurrencyCode, onOpenTransaction)
+                                }
+                            ChartKind.GROUPS ->
+                                ChartCard(stringResource(R.string.charts_groups), groupsSummary(state.groups, currency)) {
+                                    GroupTotals(state, currency)
+                                }
+                            ChartKind.BALANCE ->
+                                ChartCard(stringResource(R.string.charts_balance), balanceSummary(state, currency)) {
+                                    BalanceChart(state, labels, currency)
+                                }
+                            ChartKind.INVESTMENTS -> state.investments?.let { investments ->
+                                ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.chartCurrencyCode)) {
+                                    InvestmentsChart(state, labels, currency)
+                                }
                             }
                         }
                     }
@@ -218,13 +210,33 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
     }
 }
 
+/** The charts on the screen, in the order they're listed. */
+private enum class ChartKind {
+    INCOME_AND_EXPENSES,
+    SAVINGS,
+    PACE,
+    EXPENSE_CATEGORIES,
+    INCOME_CATEGORIES,
+    TREND,
+    CHANGES,
+    LARGEST,
+    GROUPS,
+    BALANCE,
+    INVESTMENTS,
+}
+
 /**
- * Where the balance chart is in the list: after the five charts always shown first, the trend and
- * the changes when they're shown, and the largest expenses and the groups. Keep it in step with
- * the list's items.
+ * The charts [state] has something for, in order. The list shows these and nothing else, so a
+ * chart's place in it is where the list scrolls to for it.
  */
-private fun balanceItemIndex(state: ChartsUiState): Int =
-    5 + (if (state.trendCategory != null) 1 else 0) + (if (state.expenseChanges != null) 1 else 0) + 2
+private fun shownCharts(state: ChartsUiState): List<ChartKind> = ChartKind.entries.filter { chart ->
+    when (chart) {
+        ChartKind.TREND -> state.trendCategory != null
+        ChartKind.CHANGES -> state.expenseChanges != null
+        ChartKind.INVESTMENTS -> state.investments != null
+        else -> true
+    }
+}
 
 @Composable
 private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier: Modifier = Modifier) {
