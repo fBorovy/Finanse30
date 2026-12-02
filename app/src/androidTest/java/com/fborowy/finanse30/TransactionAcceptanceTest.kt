@@ -478,7 +478,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         waitUntilExists(hasText(account) and hasText(string(R.string.amount_plain, amount("0,00"), PLN)))
         composeRule.onNodeWithText(account).performClick()
-        waitUntilExists(hasText(string(R.string.balance_history_empty)))
+        waitUntilExists(hasText(string(R.string.entered_balances_empty)))
 
         composeRule.onNodeWithContentDescription(string(R.string.balance_add)).performClick()
         composeRule.onNodeWithText(string(R.string.field_balance)).performTextInput("500")
@@ -533,7 +533,7 @@ class TransactionAcceptanceTest {
 
         // The account is worth 300 zł after 250 zł went in: a gain of 50 zł, which is 20%.
         composeRule.onNode(paidAccount).performClick()
-        waitUntilExists(hasText(string(R.string.balance_history_empty)))
+        waitUntilExists(hasText(string(R.string.entered_balances_empty)))
         composeRule.onNodeWithContentDescription(string(R.string.balance_add)).performClick()
         composeRule.onNodeWithText(string(R.string.field_balance)).performTextInput("300")
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
@@ -571,7 +571,7 @@ class TransactionAcceptanceTest {
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(account))
         composeRule.onNodeWithText(account).performClick()
         waitUntilExists(hasText(string(R.string.balance_today)) and hasText(string(R.string.amount_plain, amount("250,00"), PLN)))
-        waitUntilExists(hasText(string(R.string.balance_history_empty)))
+        waitUntilExists(hasText(string(R.string.entered_balances_empty)))
 
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         composeRule.onNodeWithText(string(R.string.transactions_title)).performClick()

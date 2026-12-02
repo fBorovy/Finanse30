@@ -180,7 +180,7 @@ fun AccountScreen(
             }
             item(key = "history") {
                 Text(
-                    stringResource(R.string.balance_history),
+                    stringResource(R.string.entered_balances),
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.padding(top = 8.dp),
                 )
@@ -188,7 +188,7 @@ fun AccountScreen(
             if (state.entries.isEmpty()) {
                 item(key = "empty") {
                     Text(
-                        stringResource(R.string.balance_history_empty),
+                        stringResource(R.string.entered_balances_empty),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

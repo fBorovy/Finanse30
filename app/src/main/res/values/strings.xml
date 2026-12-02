@@ -338,8 +338,8 @@
     <string name="account_number_delete">Delete number %1$s</string>
     <string name="error_account_number">This isn’t an account number.</string>
     <string name="error_account_number_taken">The account “%1$s” already has this number.</string>
-    <string name="balance_history">Balance history</string>
-    <string name="balance_history_empty">No balances entered.</string>
+    <string name="entered_balances">Entered balances</string>
+    <string name="entered_balances_empty">Enter the balance from your bank to check that your entries add up. Any difference shows as a correction. A statement with balances adds them itself. Charts shows the balance over time.</string>
     <string name="balance_add">Add balance</string>
     <string name="balance_edit">Edit balance</string>
     <string name="balance_entry_hint">The balance at the end of the day. That day’s entries are already in it.</string>
