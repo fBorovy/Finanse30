@@ -383,6 +383,19 @@ private fun EntryList(
     onOpenTransfer: (Long) -> Unit,
     onOpenAccount: (Long) -> Unit,
 ) {
+    // New filters or a new sort make a new list, which starts at its top. The list keeps the row
+    // it had at the top in place, so without this, rows a cleared filter brings back above that row
+    // stay hidden above the screen. The rows drawn here already come from the options given with
+    // them, so the scroll can't be undone by rows still on their way.
+    val options = listOf(state.sort, state.kinds, state.accountId, state.categoryIds, state.currencyCode)
+    var shownOptions by remember { mutableStateOf(options) }
+    LaunchedEffect(options, state.isLoading) {
+        if (!state.isLoading && options != shownOptions) {
+            listState.scrollToItem(0)
+            shownOptions = options
+        }
+    }
+
     if (!state.isLoading && state.items.isEmpty()) {
         Box(
             contentAlignment = Alignment.Center,
