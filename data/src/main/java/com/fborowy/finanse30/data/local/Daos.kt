@@ -503,24 +503,39 @@ internal interface BalanceEntryDao {
     suspend fun insertAll(entries: List<BalanceEntryEntity>)
 }
 
+/** A refund link with the currencies of its income and expense, and the income's day, which convert it. */
+internal data class RefundLinkRow(
+    val incomeId: Long,
+    val expenseId: Long,
+    val amountMinor: Long,
+    val incomeCurrencyCode: String,
+    val incomeEpochDay: Long,
+    val expenseCurrencyCode: String,
+)
+
+private const val REFUND_LINK_ROWS = """
+    SELECT l.incomeId, l.expenseId, l.amountMinor,
+        i.currencyCode AS incomeCurrencyCode, i.epochDay AS incomeEpochDay, e.currencyCode AS expenseCurrencyCode
+    FROM refund_links l
+    JOIN transactions i ON i.id = l.incomeId
+    JOIN transactions e ON e.id = l.expenseId
+"""
+
 @Dao
 internal interface RefundLinkDao {
     @Query(
-        """
-        SELECT l.* FROM refund_links l
-        JOIN transactions i ON i.id = l.incomeId
-        JOIN transactions e ON e.id = l.expenseId
+        REFUND_LINK_ROWS + """
         WHERE i.epochDay BETWEEN :fromEpochDay AND :toEpochDay
             OR e.epochDay BETWEEN :fromEpochDay AND :toEpochDay
         """,
     )
-    fun observeTouchingDays(fromEpochDay: Long, toEpochDay: Long): Flow<List<RefundLinkEntity>>
+    fun observeTouchingDays(fromEpochDay: Long, toEpochDay: Long): Flow<List<RefundLinkRow>>
 
-    @Query("SELECT * FROM refund_links")
-    suspend fun getAll(): List<RefundLinkEntity>
+    @Query(REFUND_LINK_ROWS)
+    suspend fun getAll(): List<RefundLinkRow>
 
-    @Query("SELECT * FROM refund_links WHERE incomeId = :incomeId")
-    suspend fun getByIncome(incomeId: Long): List<RefundLinkEntity>
+    @Query("$REFUND_LINK_ROWS WHERE l.incomeId = :incomeId")
+    suspend fun getByIncome(incomeId: Long): List<RefundLinkRow>
 
     @Query("DELETE FROM refund_links WHERE incomeId = :incomeId")
     suspend fun deleteByIncome(incomeId: Long)

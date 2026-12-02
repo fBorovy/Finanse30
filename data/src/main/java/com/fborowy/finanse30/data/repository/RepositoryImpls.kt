@@ -24,6 +24,7 @@ import com.fborowy.finanse30.data.local.PayeeRuleDao
 import com.fborowy.finanse30.data.local.PayeeRuleEntity
 import com.fborowy.finanse30.data.local.RefundLinkDao
 import com.fborowy.finanse30.data.local.RefundLinkEntity
+import com.fborowy.finanse30.data.local.RefundLinkRow
 import com.fborowy.finanse30.data.local.DEFAULT_TRANSACTION_SORT
 import com.fborowy.finanse30.data.local.SettingsDao
 import com.fborowy.finanse30.data.local.AccountDao
@@ -52,6 +53,7 @@ import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.normalizedRuleKeyword
 import com.fborowy.finanse30.domain.model.normalizedRuleTitle
+import com.fborowy.finanse30.domain.model.RefundConversion
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.AccountEntries
@@ -697,12 +699,12 @@ internal class RefundRepositoryImpl @Inject constructor(
 
     override fun observeLinks(range: DateRange): Flow<List<RefundLink>> =
         dao.observeTouchingDays(range.from.toEpochDay(), range.to.toEpochDay())
-            .map { rows -> rows.map(RefundLinkEntity::toDomain) }
+            .map { rows -> rows.map(RefundLinkRow::toDomain) }
 
-    override suspend fun getAllLinks(): List<RefundLink> = dao.getAll().map(RefundLinkEntity::toDomain)
+    override suspend fun getAllLinks(): List<RefundLink> = dao.getAll().map(RefundLinkRow::toDomain)
 
     override suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink> =
-        dao.getByIncome(incomeId).map(RefundLinkEntity::toDomain)
+        dao.getByIncome(incomeId).map(RefundLinkRow::toDomain)
 
     override suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>) {
         require(links.all { it.incomeId == incomeId }) { "Links of another income: $links" }
@@ -713,7 +715,16 @@ internal class RefundRepositoryImpl @Inject constructor(
     }
 }
 
-private fun RefundLinkEntity.toDomain() = RefundLink(incomeId, expenseId, amountMinor)
+private fun RefundLinkRow.toDomain() = RefundLink(
+    incomeId = incomeId,
+    expenseId = expenseId,
+    amountMinor = amountMinor,
+    conversion = if (incomeCurrencyCode == expenseCurrencyCode) {
+        null
+    } else {
+        RefundConversion(incomeCurrencyCode, LocalDate.ofEpochDay(incomeEpochDay), expenseCurrencyCode)
+    },
+)
 
 internal class ExchangeRateRepositoryImpl @Inject constructor(
     private val database: FinanseDatabase,

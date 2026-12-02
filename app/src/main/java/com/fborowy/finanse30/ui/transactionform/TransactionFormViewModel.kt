@@ -13,14 +13,18 @@ import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.RefundDraft
 import com.fborowy.finanse30.domain.money.RefundProblems
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.checkRefunds
+import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.suggestedRefund
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.money.parseAmount
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
@@ -99,13 +103,26 @@ data class TransactionFormUiState(
     /** Set after a save failed because of the paybacks. */
     val refundProblems: RefundProblems = RefundProblems.NONE,
     val isChoosingRefund: Boolean = false,
-    /** Expenses in the income's currency with something left to pay back, newest first. */
+    /** Expenses in any currency with something left to pay back, newest first. */
     val refundCandidates: List<RefundTarget> = emptyList(),
+    /** NBP rates, which convert what pays back an expense in another currency. */
+    val rates: Rates = Rates(emptyList()),
 ) {
     /** An entry can't change between a transaction and a transfer once it exists. */
     val isKindLocked: Boolean get() = isEditing
 
     val showsReceivedAmount: Boolean get() = selectedReceivedCurrency != selectedCurrency
+
+    /**
+     * What [amountText] of this income pays back of [target]'s expense, in the expense's currency.
+     * Null when the expense is in the income's currency, or the amount or the rate is missing.
+     */
+    fun coveredInExpenseCurrency(target: RefundTarget, amountText: String): Long? {
+        val incomeCurrency = selectedCurrency ?: return null
+        if (incomeCurrency == target.expense.currencyCode) return null
+        val amount = parseAmount(amountText) ?: return null
+        return rates.convert(CurrencyAmount(incomeCurrency, amount), date, target.expense.currencyCode)
+    }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -118,6 +135,7 @@ class TransactionFormViewModel @Inject constructor(
     private val transactionRepository: TransactionRepository,
     private val transferRepository: TransferRepository,
     private val refundRepository: RefundRepository,
+    exchangeRateRepository: ExchangeRateRepository,
     groupRepository: GroupRepository,
     private val saveTransaction: SaveTransactionUseCase,
     private val saveTransfer: SaveTransferUseCase,
@@ -125,6 +143,13 @@ class TransactionFormViewModel @Inject constructor(
     private val addCategory: AddCategoryUseCase,
     private val addAccount: AddAccountUseCase,
 ) : ViewModel() {
+
+    private data class RefundData(
+        val form: Form,
+        val expenses: List<Transaction>,
+        val otherLinks: List<RefundLink>,
+        val rates: Rates,
+    )
 
     private data class Form(
         val isLoading: Boolean,
@@ -183,6 +208,8 @@ class TransactionFormViewModel @Inject constructor(
     private val expenses = transactionRepository.observeAllTransactions()
         .map { all -> all.filter { it.type == TransactionType.EXPENSE } }
 
+    private val rates = exchangeRateRepository.observeRates().map(::Rates)
+
     private val categories = form
         .map { it.kind.transactionType }
         .distinctUntilChanged()
@@ -224,18 +251,15 @@ class TransactionFormViewModel @Inject constructor(
             refundProblems = form.refundProblems,
             isChoosingRefund = form.isChoosingRefund,
         )
-    }.combine(combine(form, expenses, otherLinks, ::Triple)) { state, (form, expenses, links) ->
+    }.combine(combine(form, expenses, otherLinks, rates, ::RefundData)) { state, (form, expenses, links, rates) ->
         if (form.kind != FormKind.INCOME) return@combine state
-        val paidBack = Refunds(links)
+        val paidBack = Refunds(links, rates)
         val targets = expenses.associate { it.id to RefundTarget(it, it.amountMinor - paidBack.paidBackOf(it.id)) }
         state.copy(
+            rates = rates,
             refunds = form.refundExpenseIds.mapNotNull(targets::get),
             refundCandidates = targets.values
-                .filter {
-                    it.expense.currencyCode == state.selectedCurrency &&
-                        it.leftMinor > 0 &&
-                        it.expense.id !in form.refundExpenseIds
-                }
+                .filter { it.leftMinor > 0 && it.expense.id !in form.refundExpenseIds }
                 .sortedWith(compareByDescending<RefundTarget> { it.expense.date }.thenByDescending { it.expense.id })
                 // Those sharing words with the income's title first; newest first among equals.
                 .sortedByDescending { sharedWordCount(form.refundMatchTitle, it.expense.title) },
@@ -367,12 +391,20 @@ class TransactionFormViewModel @Inject constructor(
         refundSearch = value
     }
 
-    /** Adds [target] to what the income pays back, for as much as is left of both. */
+    /**
+     * Adds [target] to what the income pays back, for as much as is left of both. An expense in
+     * another currency gets what's left of it converted into the income's currency, or nothing to
+     * start with when there's no rate for it.
+     */
     fun addRefund(target: RefundTarget) {
+        val state = uiState.value
         val income = parseAmount(amount)
         val alreadyLinked = form.value.refundExpenseIds.sumOf { parseAmount(refundAmounts[it].orEmpty()) ?: 0 }
         val incomeLeft = income?.let { it - alreadyLinked }?.takeIf { it > 0 }
-        refundAmounts[target.expense.id] = displayAmount(minOf(target.leftMinor, incomeLeft ?: target.leftMinor))
+        val leftInIncomeCurrency = state.selectedCurrency?.let { currency ->
+            suggestedRefund(target.leftMinor, target.expense.currencyCode, currency, form.value.date, state.rates)
+        }
+        refundAmounts[target.expense.id] = leftInIncomeCurrency?.let { displayAmount(minOf(it, incomeLeft ?: it)) }.orEmpty()
         form.update {
             it.copy(
                 refundExpenseIds = it.refundExpenseIds + target.expense.id,
@@ -484,8 +516,10 @@ class TransactionFormViewModel @Inject constructor(
                     checkRefunds(
                         incomeAmountMinor = parseAmount(amount),
                         incomeCurrencyCode = state.selectedCurrency,
+                        incomeDate = form.value.date,
                         drafts = state.refunds.map { RefundDraft(it.expense, parseAmount(refundAmounts[it.expense.id].orEmpty())) },
                         otherLinks = otherLinks.value,
+                        rates = state.rates,
                     )
                 } else {
                     RefundProblems.NONE

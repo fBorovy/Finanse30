@@ -19,6 +19,7 @@ import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionSort
+import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.money.BalanceCorrection
@@ -147,7 +148,7 @@ private data class Loaded(
     val corrections: List<BalanceCorrection>,
     val accounts: List<Account>,
     /** Links touching the period, including paybacks from other months. */
-    val refunds: Refunds,
+    val refundLinks: List<RefundLink>,
 )
 
 /**
@@ -216,7 +217,7 @@ class TransactionsViewModel @Inject constructor(
                 transfers = transfers,
                 corrections = balances.corrections().filter { it.entry.date in period.range },
                 accounts = accounts,
-                refunds = Refunds(links),
+                refundLinks = links,
             )
         }
 
@@ -276,7 +277,8 @@ class TransactionsViewModel @Inject constructor(
         selection,
         lookups,
     ) { loaded, options, expanded, selection, lookups ->
-        val (period, transactions, transfers, corrections, accounts, refunds) = loaded
+        val (period, transactions, transfers, corrections, accounts, refundLinks) = loaded
+        val refunds = Refunds(refundLinks, lookups.rates)
         val (sort, kinds, accountId, categoryIds, currencyCode) = options
         val accountNames = accounts.associate { it.id to it.name }
         // The transactions the filters leave, which the totals count.

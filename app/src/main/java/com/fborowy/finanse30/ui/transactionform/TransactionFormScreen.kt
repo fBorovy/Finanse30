@@ -334,14 +334,31 @@ private fun RefundSection(state: TransactionFormUiState, viewModel: TransactionF
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    val amountText = viewModel.refundAmounts[expense.id].orEmpty()
+                    // The amount is in the income's currency, so for an expense in another one it's shown converted too.
+                    val covered = state.coveredInExpenseCurrency(target, amountText)
                     OutlinedTextField(
-                        value = viewModel.refundAmounts[expense.id].orEmpty(),
+                        value = amountText,
                         onValueChange = { viewModel.onRefundAmountChange(expense.id, it) },
                         singleLine = true,
                         label = { Text(stringResource(R.string.refund_amount)) },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         isError = problem != null,
-                        supportingText = problem?.let { { Text(refundProblemText(it, target)) } },
+                        supportingText = when {
+                            problem != null -> { { Text(refundProblemText(problem, target, state.selectedCurrency)) } }
+                            covered != null -> {
+                                {
+                                    Text(
+                                        stringResource(
+                                            R.string.refund_covers_converted,
+                                            displayAmount(covered),
+                                            currencyLabel(expense.currencyCode),
+                                        ),
+                                    )
+                                }
+                            }
+                            else -> null
+                        },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
@@ -364,9 +381,13 @@ private fun RefundSection(state: TransactionFormUiState, viewModel: TransactionF
 }
 
 @Composable
-private fun refundProblemText(problem: RefundProblem, target: RefundTarget): String = when (problem) {
+private fun refundProblemText(problem: RefundProblem, target: RefundTarget, incomeCurrencyCode: String?): String = when (problem) {
     RefundProblem.INVALID_AMOUNT -> stringResource(R.string.error_invalid_amount)
-    RefundProblem.OTHER_CURRENCY -> stringResource(R.string.error_refund_other_currency, target.expense.currencyCode)
+    RefundProblem.NO_RATE -> stringResource(
+        R.string.error_refund_no_rate,
+        incomeCurrencyCode.orEmpty(),
+        target.expense.currencyCode,
+    )
     RefundProblem.MORE_THAN_LEFT -> stringResource(
         R.string.error_refund_more_than_left,
         displayAmount(target.leftMinor),

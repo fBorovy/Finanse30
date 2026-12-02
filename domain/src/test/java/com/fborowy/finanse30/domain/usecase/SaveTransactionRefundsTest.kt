@@ -2,20 +2,27 @@ package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.ExchangeRate
+import com.fborowy.finanse30.domain.money.RateRequest
+import com.fborowy.finanse30.domain.model.RefundConversion
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.RefundDraft
 import com.fborowy.finanse30.domain.money.RefundProblem
 import com.fborowy.finanse30.domain.money.RefundProblems
 import com.fborowy.finanse30.domain.money.checkRefunds
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
+import java.math.BigDecimal
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -46,6 +53,12 @@ class SaveTransactionRefundsTest {
         }
     }
 
+    private class FakeRates(private val rates: List<ExchangeRate>) : ExchangeRateRepository {
+        override fun observeRates(): Flow<List<ExchangeRate>> = flowOf(rates)
+        override suspend fun getFetchedRanges(): Map<String, DateRange> = emptyMap()
+        override suspend fun fetchRates(request: RateRequest): Boolean = false
+    }
+
     private val account = Account(id = 1, name = "Gotówka", isInvestment = false)
     private val salary = Category(id = 2, name = "Wynagrodzenie", type = TransactionType.INCOME)
     private val shopping = Category(id = 3, name = "Prezenty", type = TransactionType.EXPENSE)
@@ -53,12 +66,16 @@ class SaveTransactionRefundsTest {
 
     private val present = expense(id = 1, amountMinor = 20000)
     private val subscription = expense(id = 2, amountMinor = 6000)
+    private val concertInEuro = expense(id = 3, amountMinor = 5000).copy(currencyCode = "EUR")
     private val transactions = FakeTransactions().apply {
         stored[present.id] = present
         stored[subscription.id] = subscription
+        stored[concertInEuro.id] = concertInEuro
     }
     private val refunds = FakeRefunds()
-    private val save = SaveTransactionUseCase(transactions, refunds)
+    // Rates for the income's date come from the table of the day before.
+    private val euroRate = ExchangeRate("EUR", date.minusDays(1), BigDecimal("4.00"))
+    private val save = SaveTransactionUseCase(transactions, refunds, FakeRates(listOf(euroRate)))
 
     private suspend fun saveIncome(id: Long?, amount: String, vararg paybacks: RefundInput, currency: String = "PLN") =
         save(id, "Od mamy", amount, currency, account, salary, date, null, paybacks.toList())
@@ -134,31 +151,87 @@ class SaveTransactionRefundsTest {
     }
 
     @Test
+    fun `an income pays back an expense in another currency in its own currency`() = runBlocking {
+        // 100 zł at 4 zł a euro covers 25 € of the 50 € concert.
+        val result = saveIncome(null, "100", RefundInput(concertInEuro.id, "100"))
+
+        assertEquals(SaveTransactionResult.SAVED, result)
+        assertEquals(listOf(RefundLink(100, concertInEuro.id, 10000)), refunds.links)
+    }
+
+    @Test
+    fun `a payback in another currency can't come to more than is left of the expense`() = runBlocking {
+        refunds.links += RefundLink(
+            incomeId = 50,
+            expenseId = concertInEuro.id,
+            amountMinor = 10000,
+            conversion = RefundConversion("PLN", date, "EUR"),
+        )
+
+        // 25 € is left, and 120 zł comes to 30 €.
+        assertEquals(SaveTransactionResult.INVALID_REFUNDS, saveIncome(null, "120", RefundInput(concertInEuro.id, "120")))
+        assertEquals(SaveTransactionResult.SAVED, saveIncome(null, "100", RefundInput(concertInEuro.id, "100")))
+    }
+
+    @Test
+    fun `a payback waiting for its rate still keeps the expense's currency`() = runBlocking {
+        refunds.links += RefundLink(
+            incomeId = 50,
+            expenseId = present.id,
+            amountMinor = 1000,
+            conversion = RefundConversion("USD", date, "PLN"),
+        )
+
+        assertEquals(
+            SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED,
+            save(present.id, "Prezent", "200", "EUR", account, shopping, date, null),
+        )
+    }
+
+    @Test
     fun `checking reports each expense's problem and whether the sum exceeds the income`() {
         val euroTrip = expense(id = 3, amountMinor = 10000).copy(currencyCode = "EUR")
         val problems = checkRefunds(
             incomeAmountMinor = 5000,
             incomeCurrencyCode = "PLN",
+            incomeDate = date,
             drafts = listOf(
                 RefundDraft(subscription, 7000),
                 RefundDraft(present, null),
                 RefundDraft(euroTrip, 1000),
             ),
             otherLinks = emptyList(),
+            rates = Rates(emptyList()),
         )
 
         assertEquals(
             mapOf(
                 subscription.id to RefundProblem.MORE_THAN_LEFT,
                 present.id to RefundProblem.INVALID_AMOUNT,
-                euroTrip.id to RefundProblem.OTHER_CURRENCY,
+                euroTrip.id to RefundProblem.NO_RATE,
             ),
             problems.byExpenseId,
         )
         assertEquals(true, problems.moreThanIncome)
         assertEquals(
             RefundProblems.NONE,
-            checkRefunds(5000, "PLN", listOf(RefundDraft(subscription, 5000)), emptyList()),
+            checkRefunds(5000, "PLN", date, listOf(RefundDraft(subscription, 5000)), emptyList(), Rates(emptyList())),
+        )
+    }
+
+    @Test
+    fun `checking converts a payback into the expense's currency at the rate before the income's day`() {
+        val euroTrip = expense(id = 3, amountMinor = 10000).copy(currencyCode = "EUR")
+        val rates = Rates(listOf(euroRate, ExchangeRate("EUR", date, BigDecimal("5.00"))))
+
+        // At the day before's 4 zł, 400 zł is all 100 € of the trip, and 404 zł is more.
+        assertEquals(
+            RefundProblems.NONE,
+            checkRefunds(50000, "PLN", date, listOf(RefundDraft(euroTrip, 40000)), emptyList(), rates),
+        )
+        assertEquals(
+            mapOf(euroTrip.id to RefundProblem.MORE_THAN_LEFT),
+            checkRefunds(50000, "PLN", date, listOf(RefundDraft(euroTrip, 40400)), emptyList(), rates).byExpenseId,
         )
     }
 

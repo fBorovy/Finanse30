@@ -130,12 +130,14 @@ class ChartsViewModel @Inject constructor(
         transferRepository.observeAllTransfers(),
         balanceRepository.observeBalanceEntries(),
         refundRepository.observeLinks(DateRange.EVERY_DAY),
-    ) { transactions, transfers, entries, links ->
+        exchangeRateRepository.observeRates(),
+    ) { transactions, transfers, entries, links, rates ->
         ChartData(
             transactions = transactions,
             transfers = transfers,
             balances = AccountBalances(entries, movementsOf(transactions, transfers)),
-            refunds = Refunds(links),
+            // Paybacks in another currency than their expense need the rates even with one currency chosen.
+            refunds = Refunds(links, Rates(rates)),
             firstDate = (transactions.map { it.date } + transfers.map { it.date } + entries.map { it.date }).minOrNull(),
         )
     }

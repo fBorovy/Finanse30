@@ -10,7 +10,8 @@ private const val RATE_CURRENCY_CODE = "PLN"
 
 /**
  * Converts amounts between currencies with NBP's [rates], going through złoty when neither side is
- * złoty. Results are rounded half up to hundredths, and are null when a rate is missing.
+ * złoty. Results are rounded to hundredths, half up unless asked otherwise, and are null when a
+ * rate is missing.
  */
 class Rates(rates: List<ExchangeRate>) {
 
@@ -19,22 +20,32 @@ class Rates(rates: List<ExchangeRate>) {
 
     /**
      * [amount] of an entry dated [date] in [toCurrencyCode], at the rates of the last table
-     * published before that day, as Polish rules count a day's transactions.
+     * published before that day, as Polish rules count a day's transactions. [rounding] rounds
+     * the result to hundredths.
      */
-    fun convert(amount: CurrencyAmount, date: LocalDate, toCurrencyCode: String): Long? =
-        convert(amount, toCurrencyCode) { code -> rateBefore(code, date) }
+    fun convert(
+        amount: CurrencyAmount,
+        date: LocalDate,
+        toCurrencyCode: String,
+        rounding: RoundingMode = RoundingMode.HALF_UP,
+    ): Long? = convert(amount, toCurrencyCode, rounding) { code -> rateBefore(code, date) }
 
     /** [amount] in [toCurrencyCode] at the newest rates, for what an account holds now. */
     fun convertAtLatest(amount: CurrencyAmount, toCurrencyCode: String): Long? =
-        convert(amount, toCurrencyCode) { code -> byCurrency[code]?.lastOrNull()?.plnPerUnit }
+        convert(amount, toCurrencyCode, RoundingMode.HALF_UP) { code -> byCurrency[code]?.lastOrNull()?.plnPerUnit }
 
-    private fun convert(amount: CurrencyAmount, toCurrencyCode: String, rateOf: (String) -> BigDecimal?): Long? {
+    private fun convert(
+        amount: CurrencyAmount,
+        toCurrencyCode: String,
+        rounding: RoundingMode,
+        rateOf: (String) -> BigDecimal?,
+    ): Long? {
         if (amount.currencyCode == toCurrencyCode) return amount.amountMinor
         val from = plnPerUnit(amount.currencyCode, rateOf) ?: return null
         val to = plnPerUnit(toCurrencyCode, rateOf) ?: return null
         return BigDecimal.valueOf(amount.amountMinor)
             .multiply(from)
-            .divide(to, 0, RoundingMode.HALF_UP)
+            .divide(to, 0, rounding)
             .longValueExact()
     }
 

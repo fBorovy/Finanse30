@@ -178,7 +178,7 @@ internal data class TransactionRow(
 
 /**
  * Part of an income that pays back an expense, such as a friend's share of a subscription.
- * Both are in the same currency. Deleting either transaction deletes the link.
+ * The amount is in the income's currency. Deleting either transaction deletes the link.
  */
 @Entity(
     tableName = "refund_links",

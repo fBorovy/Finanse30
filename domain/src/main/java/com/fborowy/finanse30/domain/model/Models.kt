@@ -104,10 +104,26 @@ data class BalanceEntry(
 )
 
 /**
- * [amountMinor] of the income with [incomeId] pays back the expense with [expenseId], such as a
- * friend's share of a subscription. Both are in the same currency.
+ * [amountMinor] of the income with [incomeId], in the income's currency, pays back the expense with
+ * [expenseId], such as a friend's share of a subscription. [conversion] is set when the expense is
+ * in another currency.
  */
-data class RefundLink(val incomeId: Long, val expenseId: Long, val amountMinor: Long)
+data class RefundLink(
+    val incomeId: Long,
+    val expenseId: Long,
+    val amountMinor: Long,
+    val conversion: RefundConversion? = null,
+)
+
+/**
+ * How a payback converts into the currency of an expense in another currency: at the NBP rates for
+ * the income's [incomeDate], as amounts on that day are converted.
+ */
+data class RefundConversion(
+    val incomeCurrencyCode: String,
+    val incomeDate: LocalDate,
+    val expenseCurrencyCode: String,
+)
 
 /** The values needed to create or update a balance entry. */
 data class BalanceEntryInput(

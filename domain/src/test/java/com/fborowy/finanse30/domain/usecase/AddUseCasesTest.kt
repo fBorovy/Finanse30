@@ -3,13 +3,16 @@ package com.fborowy.finanse30.domain.usecase
 import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.ExchangeRate
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.RateRequest
 import com.fborowy.finanse30.domain.repository.CategoryRepository
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.GroupRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.AccountRepository
@@ -18,6 +21,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -89,6 +93,12 @@ class AddUseCasesTest {
         override suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>) = Unit
     }
 
+    private object NoRates : ExchangeRateRepository {
+        override fun observeRates(): Flow<List<ExchangeRate>> = flowOf(emptyList())
+        override suspend fun getFetchedRanges(): Map<String, DateRange> = emptyMap()
+        override suspend fun fetchRates(request: RateRequest): Boolean = false
+    }
+
     private val account = Account(id = 1, name = "Gotówka", isInvestment = false)
     private val category = Category(id = 2, name = "Rozrywka", type = TransactionType.EXPENSE)
     private val date = LocalDate.of(2026, 11, 5)
@@ -145,7 +155,7 @@ class AddUseCasesTest {
     @Test
     fun `saving without an id adds a transaction with a trimmed title`() = runBlocking {
         val repository = FakeTransactions()
-        val result = SaveTransactionUseCase(repository, NoRefunds())(
+        val result = SaveTransactionUseCase(repository, NoRefunds(), NoRates)(
             null, "  Kino ", "19,99", "EUR", account, category, date, null,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
@@ -159,7 +169,7 @@ class AddUseCasesTest {
     @Test
     fun `saving with an id updates that transaction and keeps its group`() = runBlocking {
         val repository = FakeTransactions()
-        val result = SaveTransactionUseCase(repository, NoRefunds())(
+        val result = SaveTransactionUseCase(repository, NoRefunds(), NoRates)(
             7, "Czynsz", "1 234,50", "PLN", account, category, date, 3,
         )
         assertEquals(SaveTransactionResult.SAVED, result)
@@ -173,7 +183,7 @@ class AddUseCasesTest {
     @Test
     fun `an incomplete transaction is reported and not stored`() = runBlocking {
         val repository = FakeTransactions()
-        val useCase = SaveTransactionUseCase(repository, NoRefunds())
+        val useCase = SaveTransactionUseCase(repository, NoRefunds(), NoRates)
         assertEquals(
             SaveTransactionResult.MISSING_TITLE,
             useCase(null, "   ", "10", "PLN", account, category, date, null),

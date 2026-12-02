@@ -34,6 +34,7 @@ import com.fborowy.finanse30.domain.model.ImportedTransfer
 import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
+import com.fborowy.finanse30.domain.model.RefundConversion
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.AccountEntries
@@ -1231,6 +1232,24 @@ class FinanseDatabaseTest {
         assertEquals(1, refunds.getLinksOfIncome(fromMum.id).size)
         transactions.deleteTransaction(present.id)
         assertEquals(emptyList<RefundLink>(), refunds.getLinksOfIncome(fromMum.id))
+    }
+
+    @Test
+    fun aRefundLinkToAnExpenseInAnotherCurrencyComesWithWhatConvertsIt() = runBlocking {
+        val account = accounts.observeAccounts().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        val paidOn = LocalDate.of(2026, 12, 2)
+        transactions.addTransaction(TransactionInput("Koncert", 5000, "EUR", LocalDate.of(2026, 11, 20), account.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Od Ani", 10000, "PLN", paidOn, account.id, income.id, null))
+        val (fromAnia, concert) = allTransactions()
+
+        refunds.setLinksOfIncome(fromAnia.id, listOf(RefundLink(fromAnia.id, concert.id, 10000)))
+
+        val expected = RefundLink(fromAnia.id, concert.id, 10000, RefundConversion("PLN", paidOn, "EUR"))
+        assertEquals(listOf(expected), refunds.getAllLinks())
+        assertEquals(listOf(expected), refunds.getLinksOfIncome(fromAnia.id))
+        assertEquals(listOf(expected), refunds.observeLinks(DateRange.month(YearMonth.of(2026, 11))).first())
     }
 
     private suspend fun allTransactions() = transactions.observeTransactions(

@@ -1,8 +1,11 @@
 package com.fborowy.finanse30.domain.money
 
+import com.fborowy.finanse30.domain.model.ExchangeRate
+import com.fborowy.finanse30.domain.model.RefundConversion
 import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionType
+import java.math.BigDecimal
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -64,6 +67,52 @@ class RefundsTest {
 
         assertEquals(0L, refunds.countedAmount(present))
         assertEquals(0L, refunds.countedAmount(fromMum))
+    }
+
+    // A 50 € concert, and 100 zł from a friend on 2 December, when the last table had 4 zł a euro.
+    private val concert = transaction(id = 3, TransactionType.EXPENSE, 5000).copy(currencyCode = "EUR")
+    private val fromFriend = transaction(id = 4, TransactionType.INCOME, 10000, month = 12)
+    private val friendPaysBack = RefundLink(
+        incomeId = 4,
+        expenseId = 3,
+        amountMinor = 10000,
+        conversion = RefundConversion("PLN", LocalDate.of(2026, 12, 2), "EUR"),
+    )
+    private val rates = Rates(
+        listOf(
+            ExchangeRate("EUR", LocalDate.of(2026, 12, 1), BigDecimal("4.00")),
+            ExchangeRate("EUR", LocalDate.of(2026, 12, 2), BigDecimal("5.00")),
+        ),
+    )
+
+    @Test
+    fun `a payback in another currency lowers the expense by its amount at the rate before the income's day`() {
+        val refunds = Refunds(listOf(friendPaysBack), rates)
+
+        assertEquals(2500L, refunds.paidBackOf(concert.id))
+        assertEquals(2500L, refunds.countedAmount(concert))
+        assertEquals(0L, refunds.countedAmount(fromFriend))
+    }
+
+    @Test
+    fun `a payback in another currency lowers the expense only once its rate is there`() {
+        val refunds = Refunds(listOf(friendPaysBack))
+
+        assertEquals(5000L, refunds.countedAmount(concert))
+        assertEquals(0L, refunds.countedAmount(fromFriend))
+    }
+
+    @Test
+    fun `the suggested payback in another currency never comes to more than is left`() {
+        val rates = Rates(listOf(ExchangeRate("EUR", LocalDate.of(2026, 12, 1), BigDecimal("4.3217"))))
+        val date = LocalDate.of(2026, 12, 2)
+
+        // 12.34 € is 53.329778 zł, rounded down to 53.32 zł, which comes back to 12.34 €.
+        val suggested = suggestedRefund(1234, "EUR", "PLN", date, rates)
+
+        assertEquals(5332L, suggested)
+        assertEquals(1234L, rates.convert(CurrencyAmount("PLN", suggested!!), date, "EUR"))
+        assertEquals(null, suggestedRefund(1234, "EUR", "USD", date, rates))
     }
 
     @Test

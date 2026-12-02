@@ -32,11 +32,13 @@
     <string name="refund_add">Add expense</string>
     <string name="refund_choose_title">Choose an expense</string>
     <string name="refund_search">Search by title</string>
-    <string name="refund_none_to_choose">No expenses in this currency with anything left to cover</string>
+    <string name="refund_none_to_choose">No expenses with anything left to cover</string>
     <string name="refund_left">%3$s %1$s of %3$s %2$s left to cover · %4$s</string>
     <string name="refund_amount">Amount covered</string>
     <string name="refund_remove">Remove cover: %1$s</string>
-    <string name="error_refund_other_currency">This expense is in %1$s, and amounts aren’t converted</string>
+    <!-- Under the amount covered of an expense in another currency: what the amount comes to in it, such as "About EUR 11.83 of the expense". -->
+    <string name="refund_covers_converted">About %2$s %1$s of the expense</string>
+    <string name="error_refund_no_rate">No exchange rate from %1$s to %2$s yet. Try again once rates are downloaded.</string>
     <string name="error_refund_more_than_left">Only %2$s %1$s is left to cover</string>
     <string name="error_refunds_more_than_income">The amounts covered are more than the income</string>
     <string name="amount_plain">%2$s %1$s</string>

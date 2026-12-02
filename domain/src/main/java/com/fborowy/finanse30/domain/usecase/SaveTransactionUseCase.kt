@@ -5,14 +5,17 @@ import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.RefundDraft
 import com.fborowy.finanse30.domain.money.Refunds
 import com.fborowy.finanse30.domain.money.checkRefunds
 import com.fborowy.finanse30.domain.money.parseAmount
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.RefundRepository
 import com.fborowy.finanse30.domain.repository.TransactionRepository
 import java.time.LocalDate
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 
 enum class SaveTransactionResult {
     SAVED,
@@ -38,6 +41,7 @@ data class RefundInput(val expenseId: Long, val amountText: String)
 class SaveTransactionUseCase @Inject constructor(
     private val repository: TransactionRepository,
     private val refundRepository: RefundRepository,
+    private val exchangeRateRepository: ExchangeRateRepository,
 ) {
     /**
      * Updates the transaction with [id], or creates a new one if [id] is null.
@@ -65,11 +69,14 @@ class SaveTransactionUseCase @Inject constructor(
         if (category == null) return SaveTransactionResult.MISSING_CATEGORY
 
         val allLinks = refundRepository.getAllLinks()
+        val rates = Rates(exchangeRateRepository.observeRates().first())
         val isIncome = category.type == TransactionType.INCOME
         if (id != null) {
             val previous = repository.getTransaction(id)
-            val paidBack = Refunds(allLinks).paidBackOf(id)
-            if (previous != null && previous.type == TransactionType.EXPENSE && paidBack > 0) {
+            val paidBack = Refunds(allLinks, rates).paidBackOf(id)
+            // A payback still waiting for its rate counts too, as the expense's currency would change its meaning.
+            val isPaidBack = allLinks.any { it.expenseId == id }
+            if (previous != null && previous.type == TransactionType.EXPENSE && isPaidBack) {
                 if (isIncome || currencyCode != previous.currencyCode) return SaveTransactionResult.PAID_BACK_EXPENSE_CHANGED
                 if (amountMinor < paidBack) return SaveTransactionResult.AMOUNT_BELOW_PAID_BACK
             }
@@ -82,7 +89,7 @@ class SaveTransactionUseCase @Inject constructor(
                     ?.takeIf { it.type == TransactionType.EXPENSE }
                     ?.let { RefundDraft(it, parseAmount(refund.amountText)) }
             }
-            val problems = checkRefunds(amountMinor, currencyCode, drafts, allLinks.filter { it.incomeId != id })
+            val problems = checkRefunds(amountMinor, currencyCode, date, drafts, allLinks.filter { it.incomeId != id }, rates)
             if (!problems.isEmpty) return SaveTransactionResult.INVALID_REFUNDS
             drafts.map { it.expense.id to it.amountMinor!! }
         } else {
