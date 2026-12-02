@@ -2,6 +2,7 @@ package com.fborowy.finanse30.ui.accounts
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -21,6 +23,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.money.Conversion
+import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
@@ -31,7 +34,7 @@ import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
 import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
 import com.fborowy.finanse30.ui.components.NameListContent
 import com.fborowy.finanse30.ui.components.NamedItem
-import com.fborowy.finanse30.ui.components.ConvertedAmounts
+import com.fborowy.finanse30.ui.components.amountsText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.LocalDate
 import javax.inject.Inject
@@ -119,11 +122,24 @@ fun AccountsScreen(
             onAdd = viewModel::add,
             onItemClick = { onOpenAccount(it.id) },
             trailing = { item ->
-                ConvertedAmounts(
-                    amounts = state.balances[item.id].orEmpty(),
-                    converted = state.convertedBalances[item.id],
-                    style = MaterialTheme.typography.titleMedium,
-                )
+                balanceOf(state, item.id).total?.let {
+                    Text(amountsText(listOf(it)), style = MaterialTheme.typography.titleMedium)
+                }
+            },
+            // Under the total, so that many currencies don't squeeze the name.
+            below = { item ->
+                val details = balanceOf(state, item.id).details
+                if (details.isNotEmpty()) {
+                    Text(
+                        amountsText(details),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                    )
+                }
             },
             modifier = Modifier
                 .fillMaxSize()
@@ -132,4 +148,26 @@ fun AccountsScreen(
                 .padding(16.dp),
         )
     }
+}
+
+/**
+ * An account's balance as the list shows it: [total] on the right of its name, and [details], its
+ * currencies, in a line under it. Null [total] means the currencies can't be added up yet.
+ */
+private data class AccountBalance(val total: CurrencyAmount?, val details: List<CurrencyAmount>)
+
+/**
+ * The total is the balance converted into the preferred currency, or the balance itself in a single
+ * currency. Currencies at zero are left out of the details, which show only when they say more than
+ * the total.
+ */
+private fun balanceOf(state: AccountsUiState, accountId: Long): AccountBalance {
+    val amounts = state.balances[accountId].orEmpty()
+    val nonZero = amounts.filter { it.amountMinor != 0L }
+    val total = state.convertedBalances[accountId]
+        ?: amounts.singleOrNull()
+        ?: nonZero.singleOrNull()
+        // Every currency at zero: the total is zero whatever the rates.
+        ?: CurrencyAmount(amounts.firstOrNull()?.currencyCode ?: DEFAULT_CURRENCY_CODE, 0).takeIf { nonZero.isEmpty() }
+    return AccountBalance(total, nonZero.takeUnless { it.isEmpty() || it == listOfNotNull(total) }.orEmpty())
 }

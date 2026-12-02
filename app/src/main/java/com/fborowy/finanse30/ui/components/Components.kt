@@ -267,7 +267,7 @@ fun DateField(
 /**
  * A list of names with a form for adding a new one. Used for accounts, categories and groups.
  * [hint] shows under the name field while there's no error. [trailing] shows on the right of
- * each item, a pencil unless given.
+ * each item, a pencil unless given. [below] adds a line under an item that takes its full width.
  */
 @Composable
 fun NameListContent(
@@ -283,6 +283,7 @@ fun NameListContent(
     trailing: @Composable (NamedItem) -> Unit = {
         Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(R.string.action_edit))
     },
+    below: (@Composable (NamedItem) -> Unit)? = null,
 ) {
     val errorText = when (error) {
         AddNameResult.BLANK_NAME -> stringResource(R.string.error_name_blank)
@@ -328,11 +329,13 @@ fun NameListContent(
     ) {
         LazyColumn(state = listState, modifier = Modifier.weight(1f)) {
             items(items, key = { it.id }) { item ->
-                ListItem(
-                    headlineContent = { Text(item.name) },
-                    trailingContent = { trailing(item) },
-                    modifier = Modifier.clickable { onItemClick(item) },
-                )
+                Column(modifier = Modifier.clickable { onItemClick(item) }) {
+                    ListItem(
+                        headlineContent = { Text(item.name) },
+                        trailingContent = { trailing(item) },
+                    )
+                    below?.invoke(item)
+                }
             }
         }
     }
