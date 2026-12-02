@@ -390,7 +390,7 @@ private fun EntryList(
         ) {
             Text(
                 stringResource(
-                    if (state.kinds.isEmpty() && state.accountId == null && state.categoryIds.isEmpty()) {
+                    if (state.isUnfiltered) {
                         R.string.transactions_empty
                     } else {
                         R.string.transactions_empty_filtered

@@ -137,7 +137,11 @@ data class TransactionsUiState(
     val groups: List<TransactionGroup> = emptyList(),
     /** What was paid back of each expense, and what each income paid back. */
     val refunds: Refunds = Refunds.NONE,
-)
+) {
+    /** Whether no filter narrows the list: no kind, account, category or currency is picked. */
+    val isUnfiltered: Boolean
+        get() = kinds.isEmpty() && accountId == null && categoryIds.isEmpty() && currencyCode == null
+}
 
 /** What the repositories returned for [period]. */
 private data class Loaded(
