@@ -148,11 +148,7 @@ class NameEditingAcceptanceTest {
         waitUntilGone(hasText(title))
     }
 
-    private fun waitUntilExists(matcher: SemanticsMatcher) {
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
-        }
-    }
+    private fun waitUntilExists(matcher: SemanticsMatcher) = composeRule.waitUntilNodes(matcher, timeoutMillis = TIMEOUT_MILLIS)
 
     private fun waitUntilGone(matcher: SemanticsMatcher) {
         composeRule.waitUntil(TIMEOUT_MILLIS) {

@@ -650,11 +650,8 @@ class ImportAcceptanceTest {
 
     private fun waitUntilExists(matcher: SemanticsMatcher) = waitUntilCount(matcher, atLeast = 1)
 
-    private fun waitUntilCount(matcher: SemanticsMatcher, atLeast: Int) {
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(matcher).fetchSemanticsNodes().size >= atLeast
-        }
-    }
+    private fun waitUntilCount(matcher: SemanticsMatcher, atLeast: Int) =
+        composeRule.waitUntilNodes(matcher, atLeast, TIMEOUT_MILLIS)
 
     private fun string(@StringRes id: Int, vararg args: Any): String =
         composeRule.activity.getString(id, *args)

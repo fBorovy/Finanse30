@@ -892,11 +892,7 @@ class TransactionAcceptanceTest {
     }
 
     /** Database work runs off the main thread, so the test rule can't wait for it by itself. */
-    private fun waitUntilExists(matcher: SemanticsMatcher) {
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty()
-        }
-    }
+    private fun waitUntilExists(matcher: SemanticsMatcher) = composeRule.waitUntilNodes(matcher, timeoutMillis = TIMEOUT_MILLIS)
 
     private fun string(@StringRes id: Int, vararg args: Any): String =
         composeRule.activity.getString(id, *args)
