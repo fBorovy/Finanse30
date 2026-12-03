@@ -304,6 +304,7 @@ fun DateField(
  * A list of names with a form for adding a new one. Used for accounts, categories and groups.
  * [hint] shows under the name field while there's no error. [trailing] shows on the right of
  * each item, a pencil unless given. [below] adds a line under an item that takes its full width.
+ * In a wide window the form sits in a narrow pane beside the list.
  */
 @Composable
 fun NameListContent(
@@ -326,39 +327,59 @@ fun NameListContent(
         AddNameResult.ALREADY_EXISTS -> stringResource(R.string.error_name_exists)
         AddNameResult.ADDED, null -> null
     }
+    val isWide = LocalIsWide.current
     val listState = rememberLazyListState()
     HideOnScrollLayout(
         listState = listState,
         modifier = modifier,
+        sidePaneWidth = FilterPaneWidth,
         header = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(bottom = 8.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedTextField(
-                        value = newName,
-                        onValueChange = onNewNameChange,
-                        singleLine = true,
-                        label = { Text(newNameLabel) },
-                        isError = errorText != null,
-                        supportingText = errorText?.let { { Text(it) } },
-                        modifier = Modifier.weight(1f),
-                    )
-                    Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
-                        Text(stringResource(R.string.action_add))
+                @Composable
+                fun nameField(modifier: Modifier) = OutlinedTextField(
+                    value = newName,
+                    onValueChange = onNewNameChange,
+                    singleLine = true,
+                    label = { Text(newNameLabel) },
+                    isError = errorText != null,
+                    supportingText = errorText?.let { { Text(it) } },
+                    modifier = modifier,
+                )
+
+                @Composable
+                fun addButton(modifier: Modifier) = Button(onClick = onAdd, modifier = modifier) {
+                    Text(stringResource(R.string.action_add))
+                }
+
+                @Composable
+                fun hintText() {
+                    if (hint != null) {
+                        Text(
+                            hint,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
-                if (hint != null) {
-                    Text(
-                        hint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+
+                if (isWide) {
+                    // In the narrow side pane the field takes its full width, with the button under it.
+                    nameField(Modifier.fillMaxWidth())
+                    hintText()
+                    addButton(Modifier.align(Alignment.End))
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        nameField(Modifier.weight(1f))
+                        addButton(Modifier.padding(top = 8.dp))
+                    }
+                    hintText()
                 }
             }
         },
