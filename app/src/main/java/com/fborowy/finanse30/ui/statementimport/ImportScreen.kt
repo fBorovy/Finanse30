@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.text.KeyboardOptions
@@ -80,6 +81,7 @@ fun ImportScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     var hasOpenedPicker by rememberSaveable { mutableStateOf(false) }
 
     // Bank files have no single type (MT940 is often "application/octet-stream"), so any file can be picked.
@@ -101,9 +103,9 @@ fun ImportScreen(
         if (importedCount != null) {
             // A statement with nothing new can still bring a newer balance.
             val message = if (importedCount == 0) {
-                context.getString(R.string.import_balance_saved)
+                resources.getString(R.string.import_balance_saved)
             } else {
-                context.resources.getQuantityString(R.plurals.import_done, importedCount, importedCount)
+                resources.getQuantityString(R.plurals.import_done, importedCount, importedCount)
             }
             Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             onFinished()
