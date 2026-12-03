@@ -477,9 +477,16 @@
 
     <!-- Kopia zapasowa -->
     <string name="backup_title">Kopia zapasowa</string>
-    <string name="backup_explanation">Kopia zapasowa to jeden plik ze wszystkimi danymi: wpisami, kontami, kategoriami, regułami importu i ustawieniami. Zapisz go w bezpiecznym miejscu, np. na Dysku Google.</string>
+    <string name="backup_explanation">Kopia zapasowa to jeden plik ze wszystkimi danymi: wpisami, kontami, kategoriami, regułami importu i ustawieniami. Zapisz go w bezpiecznym miejscu, np. na Dysku Google, i przywróć tu lub na innym telefonie, by odzyskać dane.</string>
     <string name="backup_save">Zapisz kopię</string>
     <string name="backup_saved">Kopia zapisana.</string>
     <string name="backup_save_failed">Nie udało się zapisać kopii. Spróbuj w innym miejscu.</string>
     <string name="backup_private_note">Plik nie jest zaszyfrowany, więc trzymaj go tam, gdzie tylko Ty możesz go otworzyć.</string>
+    <string name="backup_restore">Przywróć z kopii</string>
+    <string name="backup_restore_confirm_title">Zastąpić wszystkie dane?</string>
+    <string name="backup_restore_confirm_message">Wszystkie dane na tym telefonie zostaną zastąpione danymi z kopii. Potem aplikacja uruchomi się ponownie.</string>
+    <string name="backup_restore_confirm">Zastąp</string>
+    <string name="backup_not_a_backup">Ten plik nie jest kopią Finanse30.</string>
+    <string name="backup_from_newer_version">Ta kopia pochodzi z nowszej wersji aplikacji. Najpierw zaktualizuj aplikację.</string>
+    <string name="backup_restore_failed">Nie udało się odczytać pliku.</string>
 </resources>

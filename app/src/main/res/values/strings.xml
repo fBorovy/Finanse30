@@ -447,9 +447,16 @@
 
     <!-- Backup -->
     <string name="backup_title">Backup</string>
-    <string name="backup_explanation">A backup is one file with all your data: entries, accounts, categories, import rules and settings. Save it somewhere safe, such as Google Drive.</string>
+    <string name="backup_explanation">A backup is one file with all your data: entries, accounts, categories, import rules and settings. Save it somewhere safe, such as Google Drive, and restore it here or on another phone to bring your data back.</string>
     <string name="backup_save">Save backup</string>
     <string name="backup_saved">Backup saved.</string>
     <string name="backup_save_failed">Couldn\'t save the backup. Try another place.</string>
     <string name="backup_private_note">The file isn\'t encrypted, so keep it where only you can open it.</string>
+    <string name="backup_restore">Restore from backup</string>
+    <string name="backup_restore_confirm_title">Replace all data?</string>
+    <string name="backup_restore_confirm_message">All the data on this phone will be replaced with the data in the backup. The app will then start again.</string>
+    <string name="backup_restore_confirm">Replace</string>
+    <string name="backup_not_a_backup">This file isn\'t a Finanse30 backup.</string>
+    <string name="backup_from_newer_version">This backup comes from a newer version of the app. Update the app first.</string>
+    <string name="backup_restore_failed">Couldn\'t read the file.</string>
 </resources>

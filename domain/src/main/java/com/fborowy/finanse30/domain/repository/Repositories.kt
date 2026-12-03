@@ -15,6 +15,7 @@ import com.fborowy.finanse30.domain.model.OwnerName
 import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.RefundLink
+import com.fborowy.finanse30.domain.model.RestoreResult
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.AccountEntries
 import com.fborowy.finanse30.domain.model.transfersKeptOnOtherAccounts
@@ -27,6 +28,7 @@ import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.money.RateRequest
 import com.fborowy.finanse30.domain.statement.TableProfile
+import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -314,4 +316,11 @@ interface ImportRepository {
 interface BackupRepository {
     /** Writes a copy of all the data to [output], without closing it. */
     suspend fun save(output: OutputStream)
+
+    /**
+     * Replaces all the data with the backup in [input], after checking it: a file that isn't a
+     * backup, or one from a newer version, changes nothing. The data being replaced is closed, so
+     * after [RestoreResult.RESTORED] the app has to start again.
+     */
+    suspend fun restore(input: InputStream): RestoreResult
 }
