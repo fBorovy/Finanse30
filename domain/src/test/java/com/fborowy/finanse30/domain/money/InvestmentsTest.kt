@@ -143,7 +143,7 @@ class InvestmentsTest {
         val account = summary.accounts.single { it.account == xtbPln }
         assertEquals(listOf(CurrencyAmount("PLN", 92000)), account.value)
         assertEquals(LocalDate.of(2026, 11, 25), account.valueDate)
-        // 920 zł against 800 zł put in: 120 zł, which is 15% of it.
+        // PLN 920 against PLN 800 put in: PLN 120, which is 15% of it.
         assertEquals(listOf(CurrencyGain("PLN", 12000, 1500)), account.gain)
     }
 
@@ -179,7 +179,7 @@ class InvestmentsTest {
             ),
         )
 
-        // 50 zł left after taking out 200 zł more than was put in: still a gain of 250 zł.
+        // PLN 50 left after taking out PLN 200 more than was put in: still a gain of PLN 250.
         assertEquals(listOf(CurrencyGain("PLN", 25000, null)), summary.accounts.single { it.account == xtbPln }.gain)
         assertEquals(listOf(CurrencyGain("EUR", 0, null)), summary.accounts.single { it.account == xtbEur }.gain)
     }
@@ -198,7 +198,7 @@ class InvestmentsTest {
         )
 
         assertEquals(listOf(CurrencyAmount("PLN", 60000), CurrencyAmount("EUR", 11000)), summary.totalValue)
-        // PLN: 600 zł against 570 zł left in the account; EUR: 110 € against 100 € moved there.
+        // In PLN: 600 against 570 left in the account; EUR: 110 € against 100 € moved there.
         assertEquals(
             listOf(CurrencyGain("PLN", 3000, 526), CurrencyGain("EUR", 1000, 1000)),
             summary.totalGain,
@@ -213,11 +213,11 @@ class InvestmentsTest {
             entries = listOf(entry(xtbPln, LocalDate.of(2026, 11, 25), 30001, "PLN")),
         )
 
-        // 0,01 zł on 300 zł is 0,0033%, which rounds to 0.
+        // PLN 0.01 on PLN 300 is 0.0033%, which rounds to 0.
         assertEquals(listOf(CurrencyGain("PLN", 1, 0)), summary.accounts.single { it.account == xtbPln }.gain)
     }
 
-    // The euro was 4,00 zł before the transfers of 21 November and 4,50 zł in the newest table.
+    // The euro was PLN 4.00 before the transfers of 21 November and PLN 4.50 in the newest table.
     private val rates = Rates(
         listOf(
             ExchangeRate("EUR", LocalDate.of(2026, 11, 20), BigDecimal("4.00")),
@@ -241,7 +241,7 @@ class InvestmentsTest {
             ),
         )
 
-        // 1 000 EUR went in as 4 000 zł and is worth 4 500 zł now.
+        // 1,000 EUR went in as PLN 4,000 and is worth PLN 4,500 now.
         assertEquals(
             ConvertedInvestment(
                 paidIn = CurrencyAmount("PLN", 400000),

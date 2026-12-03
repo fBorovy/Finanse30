@@ -75,7 +75,7 @@ class TotalsTest {
             "PLN",
         )
 
-        // 20 EUR at 4,25 is 85 zł, plus 10 zł.
+        // 20 EUR at 4.25 is PLN 85, plus PLN 10.
         assertEquals(ConvertedTotal(CurrencyAmount("PLN", 9500), missingRateCount = 0), totals.expenses)
         assertEquals(ConvertedTotal(CurrencyAmount("PLN", 500000), missingRateCount = 0), totals.incomes)
     }

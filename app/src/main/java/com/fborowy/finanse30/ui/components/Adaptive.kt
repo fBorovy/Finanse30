@@ -28,7 +28,7 @@ fun Modifier.readableWidth(): Modifier =
 val ReadableMaxWidth = 600.dp
 
 /**
- * The side pane of filters or forms in a wide window, such as on Transakcje, Wykresy and Konta:
+ * The side pane of filters or forms in a wide window, such as on the Transactions, Charts and Accounts tabs:
  * narrower than other side panes, as its controls stack one per row, so the content gets the rest.
  */
 val FilterPaneWidth = 240.dp

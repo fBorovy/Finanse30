@@ -60,8 +60,8 @@ internal data class CurrencyEntity(
 /**
  * The app's settings, in one row with [id] 1. The preferred currency, which amounts are converted
  * into, must be on the user's list. [transactionSort] is the name of the order last chosen on
- * Transakcje. [appLockEnabled] says whether opening the app asks for the phone's lock.
- * [chartPeriod] and [chartStep] are the names of the period and step last chosen on Wykresy.
+ * the Transactions tab. [appLockEnabled] says whether opening the app asks for the phone's lock.
+ * [chartPeriod] and [chartStep] are the names of the period and step last chosen on the Charts tab.
  */
 @Entity(
     tableName = "settings",
@@ -86,10 +86,10 @@ internal data class SettingsEntity(
 
 internal const val SETTINGS_ID = 1L
 
-/** The order Transakcje starts in until the user picks another. */
+/** The order the Transactions tab starts in until the user picks another. */
 internal const val DEFAULT_TRANSACTION_SORT = "OLDEST"
 
-/** The period and step Wykresy starts with until the user picks others. */
+/** The period and step the Charts tab starts with until the user picks others. */
 internal const val DEFAULT_CHART_PERIOD = "TWELVE_MONTHS"
 internal const val DEFAULT_CHART_STEP = "MONTH"
 

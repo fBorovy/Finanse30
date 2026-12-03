@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.first
 /**
  * Prepares statement rows of one account for the user to check before importing. [ownerNames] are
  * the names the statement gives for its account's owner, used along with those already stored. The
- * stored account numbers tell which rows are transfers to the user's other Konta.
+ * stored account numbers tell which rows are transfers to the user's other accounts.
  */
 class PrepareImportUseCase @Inject constructor(
     private val importRepository: ImportRepository,

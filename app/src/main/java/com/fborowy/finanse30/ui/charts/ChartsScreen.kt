@@ -410,7 +410,7 @@ private fun ChartCard(title: String, summary: String?, content: @Composable () -
     }
 }
 
-/** "+19 600,00 zł · −1 655,00 zł" for the whole period, or null when there is neither. */
+/** "+PLN 19,600.00 · −PLN 1,655.00" for the whole period, or null when there is neither. */
 @Composable
 private fun incomeAndExpensesSummary(state: ChartsUiState): String? {
     val income = state.incomeAndExpenses.sumOf { it.incomeMinor }
@@ -420,7 +420,7 @@ private fun incomeAndExpensesSummary(state: ChartsUiState): String? {
     return differenceText(income, code) + stringResource(R.string.amounts_separator) + differenceText(-expenses, code)
 }
 
-/** What was saved over the period with its share of the income, such as "+730,00 zł · 18% przychodów". */
+/** What was saved over the period with its share of the income, such as "+PLN 730.00 · 18% of incomes". */
 @Composable
 private fun savingsSummary(state: ChartsUiState): String? {
     if (state.incomeAndExpenses.all { it.incomeMinor == 0L && it.expenseMinor == 0L }) return null
@@ -430,7 +430,7 @@ private fun savingsSummary(state: ChartsUiState): String? {
     return stringResource(R.string.charts_savings_summary, text, rate)
 }
 
-/** Spent so far this month, and what an average month had spent by today, such as "812,00 zł so far · usually 1 040,00 zł". */
+/** Spent so far this month, and what an average month had spent by today, such as "PLN 812.00 so far · usually PLN 1,040.00 by now". */
 @Composable
 private fun paceSummary(pace: SpendingPace, currency: String): String? {
     val spent = pace.thisMonthMinor.lastOrNull() ?: return null
@@ -440,7 +440,7 @@ private fun paceSummary(pace: SpendingPace, currency: String): String? {
     return stringResource(R.string.charts_pace_summary, resources.amountText(spent, currency), resources.amountText(usual, currency))
 }
 
-/** The category with its average per step, such as "Zakupy spożywcze · średnio 820,00 zł". */
+/** The category with its average per step, such as "Groceries · PLN 820.00 on average". */
 @Composable
 private fun trendSummary(category: Category, amountsMinor: List<Long>, currency: String): String {
     if (amountsMinor.isEmpty()) return category.name
@@ -449,7 +449,7 @@ private fun trendSummary(category: Category, amountsMinor: List<Long>, currency:
     return stringResource(R.string.charts_trend_summary, category.name, LocalContext.current.resources.amountText(average, currency))
 }
 
-/** How much more or less was spent than in the period before, such as "Wydatki +240,00 zł względem okresu przed". */
+/** How much more or less was spent than in the period before, such as "Expenses +PLN 240.00 on the period before". */
 @Composable
 private fun changesSummary(changes: List<CategoryChange>, currencyCode: String): String {
     if (changes.isEmpty()) return stringResource(R.string.charts_changes_none)
@@ -467,14 +467,14 @@ private fun largestSummary(state: ChartsUiState): String? {
     return stringResource(R.string.charts_largest_summary, share)
 }
 
-/** The group that cost most, such as "Wyjazd w góry 2 340,00 zł". */
+/** The group that cost most, such as "Mountain trip · PLN 2,340.00". */
 @Composable
 private fun groupsSummary(groups: List<GroupTotal>, currency: String): String? {
     val top = groups.firstOrNull() ?: return null
     return stringResource(R.string.charts_groups_summary, top.name, LocalContext.current.resources.amountText(top.spentMinor, currency))
 }
 
-/** The largest category with its share, such as "Zakupy spożywcze 76%". */
+/** The largest category with its share, such as "Groceries 76%". */
 @Composable
 private fun categoriesSummary(categories: List<CategoryTotal>): String? {
     val top = categories.firstOrNull() ?: return null
@@ -526,7 +526,7 @@ private fun stepLabels(steps: List<DateRange>, step: ChartStep): StepLabels {
     }
 }
 
-/** "1 200,00 zł", or with a minus sign when negative. */
+/** "PLN 1,200.00", or with a minus sign when negative. */
 private fun Resources.amountText(amountMinor: Long, currency: String): String =
     getString(
         if (amountMinor < 0) R.string.amount_negative else R.string.amount_plain,

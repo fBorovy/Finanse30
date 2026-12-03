@@ -388,7 +388,7 @@ internal val MIGRATION_14_15 = object : Migration(14, 15) {
     }
 }
 
-/** Remembers the order chosen on Transakcje, which starts with the oldest entry first. */
+/** Remembers the order chosen on the Transactions tab, which starts with the oldest entry first. */
 internal val MIGRATION_15_16 = object : Migration(15, 16) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE settings ADD COLUMN `transactionSort` TEXT NOT NULL DEFAULT 'OLDEST'")
@@ -402,7 +402,7 @@ internal val MIGRATION_16_17 = object : Migration(16, 17) {
     }
 }
 
-/** Remembers the period and step chosen on Wykresy, which start at 12 months by month. */
+/** Remembers the period and step chosen on the Charts tab, which start at 12 months by month. */
 internal val MIGRATION_17_18 = object : Migration(17, 18) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE settings ADD COLUMN `chartPeriod` TEXT NOT NULL DEFAULT 'TWELVE_MONTHS'")

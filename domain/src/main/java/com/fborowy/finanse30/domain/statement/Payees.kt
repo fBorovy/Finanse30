@@ -115,8 +115,8 @@ fun containsName(text: String, name: String): Boolean {
 
 /**
  * How many words [a] and [b] have in common, each counted once, ignoring case and Polish letters,
- * so "Zwrot za bilet Kraków" and "BILET KRAKOW" share 2. Words under 3 letters, such as "za" or
- * "do", don't count, as nearly any two titles share them.
+ * so "Refund for a ticket to Kraków" and "TICKET KRAKOW" share 2. Words under 3 letters, such as "a" or
+ * "to", don't count, as nearly any two titles share them.
  */
 fun sharedWordCount(a: String, b: String): Int {
     fun words(text: String) = nameWords(text).filter { it.length >= 3 }.toSet()

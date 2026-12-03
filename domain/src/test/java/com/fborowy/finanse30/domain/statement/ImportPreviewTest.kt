@@ -107,7 +107,7 @@ class ImportPreviewTest {
     }
 
     @Test
-    fun `an account number of another Konto makes a row a transfer to it, before any rule`() {
+    fun `an account number of another account makes a row a transfer to it, before any rule`() {
         val revolutNumber = "22222222222222222222222222"
         val bankNumber = "11111111111111111111111111"
         val rules = listOf(PayeeRule(1, "PIOTR", PayeeRuleTarget.Category(grocery.id), null))
@@ -115,7 +115,7 @@ class ImportPreviewTest {
             row("a", -50000, payee = "Piotr Zawada", counterpartyAccountNumber = revolutNumber),
             row("b", 20000, payee = "Piotr Zawada", counterpartyAccountNumber = revolutNumber),
             row("c", -100, payee = "Piotr", counterpartyAccountNumber = revolutNumber, suggestion = RowSuggestion.SKIP),
-            // The statement's own account on a row isn't a transfer to another Konto.
+            // The statement's own account on a row isn't a transfer to another account.
             row("d", -300, payee = "Lokata", counterpartyAccountNumber = bankNumber),
             row("e", -400, payee = "Jan Kowalski", counterpartyAccountNumber = "33333333333333333333333333"),
         )

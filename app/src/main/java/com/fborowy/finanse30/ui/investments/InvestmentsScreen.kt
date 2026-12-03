@@ -265,7 +265,7 @@ private fun AmountLine(
     }
 }
 
-/** Each currency's gain, such as "+120,00 zł (+15,00%)", green when all gained and red when all lost. */
+/** Each currency's gain, such as "+PLN 120.00 (+15.00%)", green when all gained and red when all lost. */
 @Composable
 private fun GainLine(label: String, gains: List<CurrencyGain>) {
     val color = when {

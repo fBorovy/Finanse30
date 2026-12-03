@@ -21,7 +21,7 @@ enum class ChartStep { DAY, WEEK, MONTH }
 enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
 
 /**
- * The period and step last chosen on Wykresy, which it opens with. A custom range is picked for
+ * The period and step last chosen on the Charts tab, which it opens with. A custom range is picked for
  * one look, so [period] is never [ChartPeriod.CUSTOM].
  */
 data class ChartView(val period: ChartPeriod, val step: ChartStep)

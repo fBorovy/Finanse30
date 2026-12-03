@@ -26,9 +26,9 @@ class SpendingChartsTest {
 
     @Test
     fun `the savings rate is the share of all income not spent, rounded half up`() {
-        // 4 000 zł came in and 3 270 zł went out over two months: 730 zł is 18,25%.
+        // PLN 4,000 came in and PLN 3,270 went out over two months: PLN 730 is 18.25%.
         assertEquals(18, savingsRate(listOf(totals(250000, 200000), totals(150000, 127000))))
-        // 1 zł of 8 zł is 12,5%, which rounds up.
+        // PLN 1 of PLN 8 is 12.5%, which rounds up.
         assertEquals(13, savingsRate(listOf(totals(800, 700))))
     }
 
@@ -75,8 +75,8 @@ class SpendingChartsTest {
             comparedFrom = YearMonth.of(2026, 9),
         )
 
-        // September has 1 000 from the 1st; October 0 on the 1st and 2 001 from the 2nd. The average
-        // on the 2nd is 1 500,5 groszy, rounded half up.
+        // September has 1,000 from the 1st; October 0 on the 1st and 2,001 from the 2nd. The average
+        // on the 2nd is 1,500.5 grosz, rounded half up.
         assertEquals(listOf(400L, 400L), pace.thisMonthMinor)
         assertEquals(2, pace.monthsCompared)
         assertEquals(30, pace.usualMinor.size)
@@ -182,7 +182,7 @@ class SpendingChartsTest {
     fun `a group with a transaction in the range counts whole, expenses less incomes, most spent first`() {
         val result = groupTotals(
             listOf(
-                // A trip from 30 October to 2 November, with 100 zł back on the way.
+                // A trip from 30 October to 2 November, with PLN 100 back on the way.
                 expense(1, 30000, day(10, 30), group = 1),
                 expense(2, 20000, day(11, 2), group = 1),
                 transaction(3, TransactionType.INCOME, 10000, day(11, 2), group = 1),

@@ -14,7 +14,7 @@ fun transferRoute(transfer: Transfer): String =
         stringResource(R.string.transfer_route, transfer.fromAccountName, transfer.toAccountName)
     }
 
-/** What kind of entry the transfer is: "Przelew", or "Wymiana walut" for an exchange. */
+/** What kind of entry the transfer is: "Transfer", or "Currency exchange" for an exchange. */
 @Composable
 fun transferLabel(transfer: Transfer): String =
     stringResource(if (transfer.isExchange) R.string.exchange_label else R.string.transfer_label)

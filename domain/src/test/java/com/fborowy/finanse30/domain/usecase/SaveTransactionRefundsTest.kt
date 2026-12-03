@@ -111,7 +111,7 @@ class SaveTransactionRefundsTest {
     fun `paybacks that don't add up are reported and nothing is saved`() = runBlocking {
         refunds.links += RefundLink(incomeId = 50, expenseId = subscription.id, amountMinor = 5000)
 
-        // Only 10 zł of the subscription is left after another friend's share.
+        // Only PLN 10 of the subscription is left after another friend's share.
         assertEquals(setOf(TransactionProblem.INVALID_REFUNDS), saveIncome(null, "50", RefundInput(subscription.id, "20")))
         // More than the income.
         assertEquals(setOf(TransactionProblem.INVALID_REFUNDS), saveIncome(null, "50", RefundInput(present.id, "60")))
@@ -161,7 +161,7 @@ class SaveTransactionRefundsTest {
 
     @Test
     fun `an income pays back an expense in another currency in its own currency`() = runBlocking {
-        // 100 zł at 4 zł a euro covers 25 € of the 50 € concert.
+        // PLN 100 at PLN 4 a euro covers 25 € of the 50 € concert.
         val result = saveIncome(null, "100", RefundInput(concertInEuro.id, "100"))
 
         assertEquals(emptySet<TransactionProblem>(), result)
@@ -177,7 +177,7 @@ class SaveTransactionRefundsTest {
             conversion = RefundConversion("PLN", date, "EUR"),
         )
 
-        // 25 € is left, and 120 zł comes to 30 €.
+        // 25 € is left, and PLN 120 comes to 30 €.
         assertEquals(setOf(TransactionProblem.INVALID_REFUNDS), saveIncome(null, "120", RefundInput(concertInEuro.id, "120")))
         assertEquals(emptySet<TransactionProblem>(), saveIncome(null, "100", RefundInput(concertInEuro.id, "100")))
     }
@@ -233,7 +233,7 @@ class SaveTransactionRefundsTest {
         val euroTrip = expense(id = 3, amountMinor = 10000).copy(currencyCode = "EUR")
         val rates = Rates(listOf(euroRate, ExchangeRate("EUR", date, BigDecimal("5.00"))))
 
-        // At the day before's 4 zł, 400 zł is all 100 € of the trip, and 404 zł is more.
+        // At the day before's PLN 4, PLN 400 is all 100 € of the trip, and PLN 404 is more.
         assertEquals(
             RefundProblems.NONE,
             checkRefunds(50000, "PLN", date, listOf(RefundDraft(euroTrip, 40000)), emptyList(), rates),
@@ -264,7 +264,7 @@ class SaveTransactionRefundsTest {
         refunds.links += RefundLink(incomeId = 7, expenseId = present.id, amountMinor = 2000)
         refunds.links += RefundLink(incomeId = 7, expenseId = subscription.id, amountMinor = 1000)
 
-        // Its own 20 zł doesn't count against the income, the subscription's 10 zł does.
+        // Its own PLN 20 doesn't count against the income, the subscription's PLN 10 does.
         assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "50"))))
         assertEquals(listOf(RefundLink(7, subscription.id, 1000), RefundLink(7, present.id, 5000)), refunds.links)
     }
@@ -274,7 +274,7 @@ class SaveTransactionRefundsTest {
         transactions.stored[7] = income(id = 7, amountMinor = 5000)
         refunds.links += RefundLink(incomeId = 7, expenseId = subscription.id, amountMinor = 4000)
 
-        // Only 10 zł of the income is left after the subscription.
+        // Only PLN 10 of the income is left after the subscription.
         assertEquals(setOf(TransactionProblem.INVALID_COVERS), saveExpense(null, "100", CoverInput(7, "20")))
         // More than the expense.
         transactions.stored[8] = income(id = 8, amountMinor = 9000)
@@ -303,12 +303,12 @@ class SaveTransactionRefundsTest {
 
     @Test
     fun `an income in another currency covers what it comes to on its own date`() = runBlocking {
-        // 25 € at the 4 zł of the day before the income is 100 zł of the 200 zł present.
+        // 25 € at the PLN 4 of the day before the income is PLN 100 of the PLN 200 present.
         transactions.stored[7] = income(id = 7, amountMinor = 2500).copy(currencyCode = "EUR", date = date)
 
         assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))))
         assertEquals(listOf(RefundLink(7, present.id, 2500)), refunds.links)
-        // 25 € can't cover more than 90 zł.
+        // 25 € can't cover more than PLN 90.
         assertEquals(
             setOf(TransactionProblem.INVALID_COVERS),
             save(present.id, "Prezent", "90", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))),

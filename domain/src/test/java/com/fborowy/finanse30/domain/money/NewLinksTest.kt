@@ -36,7 +36,7 @@ class NewLinksTest {
 
     @Test
     fun `two new transactions can't both use up the same saved one`() {
-        // 50 zł of the income: 30 zł covers one new expense, so 20 zł is left for the other.
+        // PLN 50 of the income: PLN 30 covers one new expense, so PLN 20 is left for the other.
         val problems = checkNewLinks(
             listOf(
                 newExpense("a", 6000, LinkToSaved(fromAnia.id, 3000)),
@@ -86,7 +86,7 @@ class NewLinksTest {
         val inEuro = NewLinkedTransaction("a", isIncome = true, 5000, "EUR", date, listOf(LinkToSaved(concert.id, 5000)))
         val more = inEuro.copy(key = "b", links = listOf(LinkToSaved(concert.id, 1000)))
 
-        // 50 € is all 200 zł of the concert, so another 10 € is too much.
+        // 50 € is all PLN 200 of the concert, so another 10 € is too much.
         assertEquals(emptyMap<String, NewLinksProblems>(), checkNewLinks(listOf(inEuro), saved, emptyList(), rates))
         assertEquals(setOf("a", "b"), checkNewLinks(listOf(inEuro, more), saved, emptyList(), rates).keys)
     }

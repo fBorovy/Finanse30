@@ -94,9 +94,9 @@ class BalancesTest {
             ),
         )
 
-        // The 400 zł net spent in November was still in the account at the end of October.
+        // The PLN 400 net spent in November was still in the account at the end of October.
         assertEquals(540000L, balances.balance(ING, "PLN", LocalDate.of(2026, 10, 31)))
-        // The 5 Nov expense is in that day's balance; only the 800 zł received later is still to come.
+        // The 5 Nov expense is in that day's balance; only the PLN 800 received later is still to come.
         assertEquals(420000L, balances.balance(ING, "PLN", LocalDate.of(2026, 11, 5)))
     }
 
@@ -166,9 +166,9 @@ class BalancesTest {
 
         assertEquals(
             listOf(
-                // 950 zł was recorded up to 1 Nov, so 3 050 zł was there before.
+                // PLN 950 was recorded up to 1 Nov, so PLN 3,050 was there before.
                 BalanceCorrection(first, isFirst = true, differenceMinor = 305000),
-                // 4 000 zł + 1 000 zł received makes 5 000 zł, and the bank showed 200 zł more.
+                // PLN 4,000 + PLN 1,000 received makes PLN 5,000, and the bank showed PLN 200 more.
                 BalanceCorrection(second, isFirst = false, differenceMinor = 20000),
             ),
             balances.corrections(),
@@ -193,7 +193,7 @@ class BalancesTest {
 
         val combined = combinedBalanceEntries(keptAccountId = cash, removedAccountId = jar, entries, movements)
 
-        // 1 Nov: 300 zł in cash and 150 zł in the jar. 10 Nov: 280 zł and 200 zł.
+        // 1 Nov: PLN 300 in cash and PLN 150 in the jar. 10 Nov: PLN 280 and PLN 200.
         assertEquals(
             listOf(
                 BalanceEntryInput(cash, LocalDate.of(2026, 11, 1), 45000, "PLN"),
@@ -295,7 +295,7 @@ class BalancesTest {
     }
 
     @Test
-    fun `without an entry a Konto with no account number, such as cash, isn't flagged`() {
+    fun `without an entry an account with no account number, such as cash, isn't flagged`() {
         val imported = transfer(from = XTB, sent = 1000, to = ING, received = 1000, receivedCurrency = "PLN")
             .copy(id = 1, fromImportKey = "xtb-1")
         val balances = AccountBalances(emptyList(), emptyList())

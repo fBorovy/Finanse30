@@ -31,11 +31,11 @@ import kotlinx.coroutines.launch
 
 /**
  * A rule with the name of what it fills in. [type] is the category's type, or null for a
- * transfer to [targetName], one of the user's Konta.
+ * transfer to [targetName], one of the user's accounts.
  */
 data class RuleItem(val rule: PayeeRule, val type: TransactionType?, val targetName: String)
 
-/** What a rule fills in: an expense or an income in a category, or a transfer to a Konto. */
+/** What a rule fills in: an expense or an income in a category, or a transfer to an account. */
 enum class RuleKind(val type: TransactionType?) {
     EXPENSE(TransactionType.EXPENSE),
     INCOME(TransactionType.INCOME),
@@ -53,7 +53,7 @@ data class RuleEditor(
     val accountId: Long? = null,
     val keywordError: SaveRuleResult? = null,
     val isTargetMissing: Boolean = false,
-    /** True while the name of a new category or Konto for this rule is asked for. */
+    /** True while the name of a new category or account for this rule is asked for. */
     val isCreatingTarget: Boolean = false,
     val newTargetError: AddNameResult? = null,
 )
@@ -102,7 +102,7 @@ class RulesViewModel @Inject constructor(
     var title by mutableStateOf("")
         private set
 
-    /** The name of a new category or Konto typed from the rule dialog. */
+    /** The name of a new category or account typed from the rule dialog. */
     var newTargetName by mutableStateOf("")
         private set
 
@@ -131,7 +131,7 @@ class RulesViewModel @Inject constructor(
             accounts = accounts,
             editor = editor,
             deletion = deletion,
-            // A rule that's gone, such as with its deleted Konto, is no longer selected.
+            // A rule that's gone, such as with its deleted account, is no longer selected.
             selected = selected.filterTo(mutableSetOf()) { id -> rules.any { it.id == id } },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RulesUiState())
@@ -165,7 +165,7 @@ class RulesViewModel @Inject constructor(
         title = value
     }
 
-    /** A category of the other type doesn't fit, so it's cleared; a chosen Konto is kept. */
+    /** A category of the other type doesn't fit, so it's cleared; a chosen account is kept. */
     fun setKind(kind: RuleKind) = editor.update { current ->
         current ?: return@update null
         val categoryFits = current.categoryId != null &&
@@ -181,7 +181,7 @@ class RulesViewModel @Inject constructor(
 
     fun selectAccount(id: Long) = editor.update { it?.copy(accountId = id, isTargetMissing = false) }
 
-    /** Asks for the name of a new category of the rule's type, or of a new Konto for a transfer. */
+    /** Asks for the name of a new category of the rule's type, or of a new account for a transfer. */
     fun startNewTarget() {
         newTargetName = ""
         editor.update { it?.copy(isCreatingTarget = true, newTargetError = null) }
@@ -194,7 +194,7 @@ class RulesViewModel @Inject constructor(
 
     fun cancelNewTarget() = editor.update { it?.copy(isCreatingTarget = false, newTargetError = null) }
 
-    /** Adds the category or Konto and picks it for the rule. */
+    /** Adds the category or account and picks it for the rule. */
     fun createNewTarget() {
         val kind = editor.value?.kind ?: return
         val name = newTargetName.trim()

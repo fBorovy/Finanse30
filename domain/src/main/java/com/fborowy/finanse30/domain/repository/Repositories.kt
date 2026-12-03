@@ -119,15 +119,15 @@ interface CurrencyRepository {
 
 /** Choices the app remembers between launches. */
 interface SettingsRepository {
-    /** The order last chosen on Transakcje; oldest first until the user picks another. */
+    /** The order last chosen on the Transactions tab; oldest first until the user picks another. */
     fun observeTransactionSort(): Flow<TransactionSort>
 
     suspend fun setTransactionSort(sort: TransactionSort)
 
-    /** The period and step last chosen on Wykresy; 12 months by month until the user picks others. */
+    /** The period and step last chosen on the Charts tab; 12 months by month until the user picks others. */
     fun observeChartView(): Flow<ChartView>
 
-    /** Keeps [period] for Wykresy. A custom range isn't kept, so [period] mustn't be [ChartPeriod.CUSTOM]. */
+    /** Keeps [period] for the Charts tab. A custom range isn't kept, so [period] mustn't be [ChartPeriod.CUSTOM]. */
     suspend fun setChartPeriod(period: ChartPeriod)
 
     suspend fun setChartStep(step: ChartStep)
@@ -153,11 +153,11 @@ interface ExchangeRateRepository {
     suspend fun fetchRates(request: RateRequest): Boolean
 }
 
-/** The bank account numbers of the user's Konta. Each number belongs to one Konto. */
+/** The bank account numbers of the user's accounts. Each number belongs to one account. */
 interface AccountNumberRepository {
     fun observeAccountNumbers(): Flow<List<AccountNumber>>
 
-    /** [number] must be normalized. Returns false if some Konto already has it. */
+    /** [number] must be normalized. Returns false if some account already has it. */
     suspend fun addAccountNumber(accountId: Long, number: String): Boolean
 
     suspend fun deleteAccountNumber(number: String)

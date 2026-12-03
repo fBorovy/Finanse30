@@ -72,7 +72,7 @@ class ChartsTest {
 
     @Test
     fun `refunds lower the expense's step and leave only the rest of the income`() {
-        // 200 zł spent in October, 250 zł back in November: October counts 0, November +50.
+        // PLN 200 spent in October, PLN 250 back in November: October counts 0, November +50.
         val steps = stepsOf(range(day(10, 1), day(11, 30)), ChartStep.MONTH)
         val result = incomeAndExpenses(
             listOf(
@@ -140,7 +140,7 @@ class ChartsTest {
             range(day(11, 1), day(11, 30)),
         )
 
-        // 50 zł came in under category 3, but 10 zł of it paid back the expense.
+        // PLN 50 came in under category 3, but PLN 10 of it paid back the expense.
         assertEquals(listOf(CategoryTotal(3, "Kategoria 3", 4000), CategoryTotal(4, "Kategoria 4", 3500)), result)
     }
 
@@ -189,7 +189,7 @@ class ChartsTest {
 
         val result = balanceSeries(balances, listOf(bank.id, cash.id, xtb.id, ike.id), "PLN", steps)
 
-        // XTB has no entry, so its 5 zł expense counts from 0.
+        // XTB has no entry, so its PLN 5 expense counts from 0.
         assertEquals(BalanceSeries(listOf(12500, 10500, 10500)), result)
     }
 
@@ -253,7 +253,7 @@ class ChartsTest {
         )
     }
 
-    // Converted: the euro is 4,00 zł up to 2 November's table and 5,00 zł from it.
+    // Converted: the euro is PLN 4.00 up to 2 November's table and PLN 5.00 from it.
 
     private val rates = Rates(
         listOf(
@@ -310,7 +310,7 @@ class ChartsTest {
             emptyList(),
         )
 
-        // 1 EUR is 4 zł at the end of 1 November and 5 zł at the end of the 2nd.
+        // 1 EUR is PLN 4 at the end of 1 November and PLN 5 at the end of the 2nd.
         assertEquals(BalanceSeries(listOf(10400, 10500)), balanceSeries(balances, listOf(bank.id), "PLN", steps, rates))
         assertEquals(BalanceSeries(listOf(10000, 10000)), balanceSeries(balances, listOf(bank.id), "PLN", steps))
     }
@@ -323,7 +323,7 @@ class ChartsTest {
 
         val result = investmentSeries(listOf(bank, xtb), transfers, balances, "PLN", steps, rates = rates)
 
-        // 100 EUR went in as 400 zł and is worth 500 zł once the euro is 5 zł.
+        // 100 EUR went in as PLN 400 and is worth PLN 500 once the euro is PLN 5.
         assertEquals(InvestmentSeries(listOf(40000, 50000), listOf(40000, 40000), accountsWithoutValue = 0), result)
     }
 

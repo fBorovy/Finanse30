@@ -106,7 +106,7 @@ data class AccountUiState(
 sealed interface NumberError {
     data object NotANumber : NumberError
 
-    /** The Konto named [accountName] has it already. */
+    /** The account named [accountName] has it already. */
     data class Taken(val accountName: String) : NumberError
 }
 
@@ -235,7 +235,7 @@ class AccountViewModel @Inject constructor(
         numberDialog.update { it?.copy(error = null) }
     }
 
-    /** Adds the typed number, unless it isn't one or another Konto has it. */
+    /** Adds the typed number, unless it isn't one or another account has it. */
     fun addNumber() {
         val number = normalizeAccountNumber(newNumber)
         if (number == null) {
@@ -286,7 +286,7 @@ class AccountViewModel @Inject constructor(
         entryDialog.value = EntryDialog(entryId = null, date = LocalDate.now(), currencyCode = currency)
     }
 
-    /** Asks the Charts tab to show this Konto's balance; the screen then opens it. */
+    /** Asks the Charts tab to show this account's balance; the screen then opens it. */
     fun showBalanceOnChart() = chartRequests.showBalanceOf(accountId)
 
     fun editEntry(entry: BalanceEntry) {

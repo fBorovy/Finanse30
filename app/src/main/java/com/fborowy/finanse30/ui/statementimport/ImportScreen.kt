@@ -157,7 +157,7 @@ fun ImportScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val problemRows = state.rows.indices.filter { state.rows[it].problem != null }
-    // The row "Pokaż" showed last, so each tap goes on to the next; it starts over when the problems change.
+    // The row "Show" showed last, so each tap goes on to the next; it starts over when the problems change.
     var lastShown by remember(problemRows) { mutableIntStateOf(-1) }
 
     Scaffold(

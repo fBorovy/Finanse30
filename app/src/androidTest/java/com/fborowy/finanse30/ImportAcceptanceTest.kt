@@ -57,7 +57,7 @@ class ImportAcceptanceTest {
     @After
     fun tearDown() = Intents.release()
 
-    // The Konto with a statement's number is chosen for it, so each test's statement has its own,
+    // The account with a statement's number is chosen for it, so each test's statement has its own,
     // as the database is shared between tests and runs.
     private val statementAccount = "611050" + (1..20).joinToString("") { Random.nextInt(10).toString() }
 
@@ -85,7 +85,7 @@ class ImportAcceptanceTest {
         answerFilePickerWith(statementFile(uniquePayee()))
         openImport()
 
-        // The Konto isn't named like the bank, but it has the statement's number.
+        // The account isn't named like the bank, but it has the statement's number.
         waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
         waitUntilExists(hasText(account))
     }
@@ -494,7 +494,7 @@ class ImportAcceptanceTest {
         composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
         chooseFromMenu(GROCERY)
 
-        // The first row, 12,50 zł, is covered by the whole income, as much as is left of both.
+        // The first row, PLN 12.50, is covered by the whole income, as much as is left of both.
         val coverLabel = string(R.string.cover_section_title)
         composeRule.onAllNodesWithText(coverLabel).onFirst().performScrollTo().performClick()
         val inDialog = hasAnyAncestor(isDialog())
@@ -529,7 +529,7 @@ class ImportAcceptanceTest {
         deleteTransaction(fromAnia)
     }
 
-    /** Adds [code] on the Waluty screen unless it is on the list already, as tests share the database. */
+    /** Adds [code] on the Currencies screen unless it is on the list already, as tests share the database. */
     private fun addCurrencyIfMissing(code: String) {
         composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
         composeRule.onNodeWithText(string(R.string.currencies_title)).performClick()

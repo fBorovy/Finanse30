@@ -49,7 +49,7 @@ class RatesTest {
 
     @Test
     fun `two foreign currencies convert through zloty`() {
-        // 100 EUR is 425 zł, which is 108,97 USD at 3,90.
+        // 100 EUR is PLN 425, which is 108.97 USD at 3.90.
         assertEquals(10897L, rates.convert(CurrencyAmount("EUR", 10000), monday, "USD"))
         // Without a rate for the target currency there's no result.
         assertNull(rates.convert(CurrencyAmount("EUR", 10000), monday, "GBP"))
@@ -57,7 +57,7 @@ class RatesTest {
 
     @Test
     fun `results round half up to hundredths, away from zero for debts`() {
-        // 0,02 EUR at 4,25 is 8,5 grosz.
+        // 0.02 EUR at 4.25 is 8.5 grosz.
         assertEquals(9L, rates.convert(CurrencyAmount("EUR", 2), monday, "PLN"))
         assertEquals(-9L, rates.convert(CurrencyAmount("EUR", -2), monday, "PLN"))
         assertEquals(4L, rates.convert(CurrencyAmount("EUR", 1), monday, "PLN"))
@@ -83,7 +83,7 @@ class RatesTest {
     fun `balances in several currencies add up at the newest rates`() {
         val inZloty = Conversion(rates, "PLN")
 
-        // 23,40 EUR at Monday's 4,30 is 100,62 zł.
+        // 23.40 EUR at Monday's 4.30 is PLN 100.62.
         assertEquals(
             CurrencyAmount("PLN", 15062),
             inZloty.totalAtLatest(listOf(CurrencyAmount("PLN", 5000), CurrencyAmount("EUR", 2340))),

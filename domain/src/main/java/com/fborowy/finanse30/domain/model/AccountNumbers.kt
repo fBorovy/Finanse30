@@ -1,6 +1,6 @@
 package com.fborowy.finanse30.domain.model
 
-/** A bank account number the user's Konto has, as [normalizeAccountNumber] writes it. */
+/** A bank account number the user's account has, as [normalizeAccountNumber] writes it. */
 data class AccountNumber(val number: String, val accountId: Long)
 
 private val POLISH = Regex("""\d{26}""")

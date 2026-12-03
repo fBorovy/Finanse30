@@ -23,12 +23,12 @@ fun amountStyle(locale: Locale = Locale.getDefault()): AmountStyle =
 /** Non-negative hundredths as the phone's language writes them, without the currency: "1 234,50" or "1,234.50". */
 fun displayAmount(amountMinor: Long): String = formatAmount(amountMinor, amountStyle())
 
-/** "zł" for the default currency, the ISO code for any other. */
+/** The default currency's symbol in the phone's language ("PLN" in English), the ISO code for any other. */
 @Composable
 fun currencyLabel(currencyCode: String): String =
     if (currencyCode == DEFAULT_CURRENCY_CODE) stringResource(R.string.currency_pln_symbol) else currencyCode
 
-/** A change such as "+312,40 zł" or "−50,00 EUR"; zero has no sign. */
+/** A change such as "+PLN 312.40" or "−EUR 50.00"; zero has no sign. */
 @Composable
 fun differenceText(amountMinor: Long, currencyCode: String): String =
     stringResource(
@@ -42,7 +42,7 @@ fun differenceText(amountMinor: Long, currencyCode: String): String =
     )
 
 /**
- * The amounts joined into one line, such as "1 200,00 zł · 50,00 EUR", with a minus sign before
+ * The amounts joined into one line, such as "PLN 1,200.00 · EUR 50.00", with a minus sign before
  * negative ones. An empty list shows as zero in the default currency.
  */
 @Composable

@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 
-/** What the user picked above the charts. [accountId] null means every Konto. */
+/** What the user picked above the charts. [accountId] null means every account. */
 data class ChartSettings(
     /** The one currency shown as it is, or null for every currency converted into the preferred one. */
     val currencyCode: String? = null,
@@ -93,7 +93,7 @@ data class ChartsUiState(
     val expenseCategories: List<CategoryTotal> = emptyList(),
     val incomeCategories: List<CategoryTotal> = emptyList(),
     val balance: BalanceSeries = BalanceSeries(emptyList()),
-    /** Null when there's no investment account, or the chosen Konto isn't one, so the chart isn't shown. */
+    /** Null when there's no investment account, or the chosen account isn't one, so the chart isn't shown. */
     val investments: InvestmentSeries? = null,
     /** The day the charts were made for, whose month the spending pace shows. */
     val today: LocalDate = LocalDate.now(),
@@ -140,7 +140,7 @@ class ChartsViewModel @Inject constructor(
 
     private val balanceRequested = MutableStateFlow(false)
 
-    /** True after another screen asked for a Konto's balance, until the screen has scrolled to its chart. */
+    /** True after another screen asked for an account's balance, until the screen has scrolled to its chart. */
     val scrollsToBalance: StateFlow<Boolean> = balanceRequested.asStateFlow()
 
     init {
@@ -191,7 +191,7 @@ class ChartsViewModel @Inject constructor(
         chosen,
         categories,
     ) { accounts, (allRates, preferred, currencyCodes), data, chosen, (expenseCategories, incomeCategories) ->
-        // A Konto, currency or category removed elsewhere stops being picked.
+        // An account, currency or category removed elsewhere stops being picked.
         val existingCategoryIds = (expenseCategories + incomeCategories).map { it.id }.toSet()
         val current = chosen.copy(
             currencyCode = chosen.currencyCode?.takeIf { it in currencyCodes },

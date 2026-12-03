@@ -502,7 +502,7 @@ class TransactionAcceptanceTest {
         composeRule.waitUntil(TIMEOUT_MILLIS) {
             runCatching { composeRule.onAllNodesWithText(string(R.string.charts_balance)).onFirst().assertIsDisplayed() }.isSuccess
         }
-        // The account's own screen is gone by now, so its name is the Konto chip's.
+        // The account's own screen is gone by now, so its name is the account chip's.
         composeRule.onNode(hasText(account) and hasClickAction()).assertIsDisplayed()
     }
 
@@ -569,7 +569,7 @@ class TransactionAcceptanceTest {
         waitUntilExists(paidAccount)
         composeRule.onNode(paidAccount).performScrollTo().assertIsDisplayed()
 
-        // The account is worth 300 zł after 250 zł went in: a gain of 50 zł, which is 20%.
+        // The account is worth PLN 300 after PLN 250 went in: a gain of PLN 50, which is 20%.
         composeRule.onNode(paidAccount).performClick()
         waitUntilExists(hasText(string(R.string.entered_balances_empty)))
         composeRule.onNodeWithContentDescription(string(R.string.balance_add)).performClick()
@@ -728,7 +728,7 @@ class TransactionAcceptanceTest {
         val inPicker = hasText(present) and hasAnyAncestor(isDialog())
         waitUntilExists(inPicker)
         composeRule.onNode(inPicker).performClick()
-        // The amount starts at what's left of both: all 200 zł of the present.
+        // The amount starts at what's left of both: all PLN 200 of the present.
         waitUntilExists(hasSetTextAction() and hasText(amount("200,00")))
         tapSave()
 
@@ -778,7 +778,7 @@ class TransactionAcceptanceTest {
         val inPicker = hasText(fromAnia) and hasAnyAncestor(isDialog())
         waitUntilExists(inPicker)
         composeRule.onNode(inPicker).performClick()
-        // The amount starts at what's left of both: all 100 zł of the income.
+        // The amount starts at what's left of both: all PLN 100 of the income.
         waitUntilExists(hasSetTextAction() and hasText(amount("100,00")))
         tapSave()
 

@@ -17,7 +17,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Adding, editing and deleting payee rules on Reguły importu, through the real app and database. */
+/** Adding, editing and deleting payee rules on the import rules screen, through the real app and database. */
 @RunWith(AndroidJUnit4::class)
 class RulesAcceptanceTest {
 

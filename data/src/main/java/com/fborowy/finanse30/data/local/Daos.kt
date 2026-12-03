@@ -127,7 +127,7 @@ internal interface SettingsDao {
     suspend fun setChartStep(step: String)
 }
 
-/** The names of the period and step kept for Wykresy. */
+/** The names of the period and step kept for the Charts tab. */
 internal data class ChartViewRow(val chartPeriod: String, val chartStep: String)
 
 internal data class CurrencyFirstUse(val currencyCode: String, val firstEpochDay: Long)

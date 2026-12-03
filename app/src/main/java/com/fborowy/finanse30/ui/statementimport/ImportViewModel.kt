@@ -832,7 +832,7 @@ class ImportViewModel @Inject constructor(
 
     /**
      * For a side of an exchange split up because the other currency isn't on the list, a title
-     * naming both sides, such as "Wymiana 100,00 USD → PLN". The bank's own text may name only the
+     * naming both sides, such as "Exchange 100.00 USD → PLN". The bank's own text may name only the
      * currency that came in, so several exchanges on one day can't be told apart without it.
      */
     private fun PreviewRow.splitExchangeTitle(): String? {

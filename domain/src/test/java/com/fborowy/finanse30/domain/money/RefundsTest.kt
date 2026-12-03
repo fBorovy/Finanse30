@@ -12,7 +12,7 @@ import org.junit.Test
 
 class RefundsTest {
 
-    // Mum: a 200 zł present in November, and 250 zł from her in December.
+    // Mum: a PLN 200 present in November, and PLN 250 from her in December.
     private val present = transaction(id = 1, TransactionType.EXPENSE, 20000, month = 11)
     private val fromMum = transaction(id = 2, TransactionType.INCOME, 25000, month = 12)
     private val mumPaysBack = Refunds(listOf(RefundLink(incomeId = 2, expenseId = 1, amountMinor = 20000)))
@@ -69,7 +69,7 @@ class RefundsTest {
         assertEquals(0L, refunds.countedAmount(fromMum))
     }
 
-    // A 50 € concert, and 100 zł from a friend on 2 December, when the last table had 4 zł a euro.
+    // A 50 € concert, and PLN 100 from a friend on 2 December, when the last table had PLN 4 a euro.
     private val concert = transaction(id = 3, TransactionType.EXPENSE, 5000).copy(currencyCode = "EUR")
     private val fromFriend = transaction(id = 4, TransactionType.INCOME, 10000, month = 12)
     private val friendPaysBack = RefundLink(
@@ -107,7 +107,7 @@ class RefundsTest {
         val rates = Rates(listOf(ExchangeRate("EUR", LocalDate.of(2026, 12, 1), BigDecimal("4.3217"))))
         val date = LocalDate.of(2026, 12, 2)
 
-        // 12.34 € is 53.329778 zł, rounded down to 53.32 zł, which comes back to 12.34 €.
+        // 12.34 € is PLN 53.329778, rounded down to PLN 53.32, which comes back to 12.34 €.
         val suggested = suggestedRefund(1234, "EUR", "PLN", date, rates)
 
         assertEquals(5332L, suggested)
