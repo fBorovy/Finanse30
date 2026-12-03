@@ -51,10 +51,10 @@ class RulesAcceptanceTest {
         openRule(keyword)
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
         chooseFrom(R.string.field_account, CASH)
-        composeRule.onNodeWithText(string(R.string.field_title_optional)).performTextInput("Kawa")
+        composeRule.onNodeWithText(string(R.string.field_title_optional)).performTextInput("Coffee")
         composeRule.onNodeWithText(string(R.string.action_save)).performClick()
         waitUntilExists(hasText(target(R.string.type_transfer, CASH)))
-        waitUntilExists(hasText(string(R.string.rule_title_value, "Kawa")))
+        waitUntilExists(hasText(string(R.string.rule_title_value, "Coffee")))
 
         openRule(keyword)
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()

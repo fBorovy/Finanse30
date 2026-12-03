@@ -86,9 +86,9 @@ class TransactionAcceptanceTest {
 
     @Test
     fun aCategoryAndAnAccountAddedFromTheFormAreChosenForTheExpense() {
-        val title = named("Lody")
-        val category = named("Słodycze")
-        val account = named("Portfel")
+        val title = named("Ice cream")
+        val category = named("Sweets")
+        val account = named("Wallet")
 
         openNewTransactionForm()
         enterText(R.string.field_title, title)
@@ -111,7 +111,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun addedIncomeUsesTheIncomeCategoriesAndAppearsInTheList() {
-        val title = named("Wypłata")
+        val title = named("Withdrawal")
 
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_income)).performClick()
@@ -181,7 +181,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun anExpenseAddedTodayIsCountedInTheCurrentMonthOnly() {
-        val title = named("Kawa")
+        val title = named("Coffee")
 
         openNewTransactionForm()
         enterText(R.string.field_title, title)
@@ -200,7 +200,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun theWholeHistoryListsEverythingWithoutMonthArrows() {
-        val title = named("Kawa")
+        val title = named("Coffee")
         addExpense(title, "1")
         waitUntilExists(hasText(title))
 
@@ -216,7 +216,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun aChosenYearIsShownWholeAndTheArrowsMoveByAYear() {
-        val title = named("Kawa")
+        val title = named("Coffee")
         val year = YearMonth.now().year
         addExpense(title, "1")
         waitUntilExists(hasText(title))
@@ -238,9 +238,9 @@ class TransactionAcceptanceTest {
 
     @Test
     fun expensesInANewGroupShowAsOneRowThatExpandsToShowThem() {
-        val group = named("Wyjazd")
+        val group = named("Trip")
         val first = named("Hotel")
-        val second = named("Kolacja")
+        val second = named("Dinner")
 
         openNewTransactionForm()
         enterText(R.string.field_title, first)
@@ -281,9 +281,9 @@ class TransactionAcceptanceTest {
 
     @Test
     fun selectedTransactionsCanBeMovedIntoANewGroupAndOutAgain() {
-        val group = named("Remont")
+        val group = named("Renovation")
         val first = named("Farba")
-        val second = named("Pędzle")
+        val second = named("Brushes")
         addExpense(first, "10")
         addExpense(second, "20")
         waitUntilExists(hasText(first))
@@ -319,10 +319,10 @@ class TransactionAcceptanceTest {
 
     @Test
     fun selectedTransactionsAndAGroupTheyEmptyCanBeDeletedTogether() {
-        val group = named("Wyjazd")
+        val group = named("Trip")
         val first = named("Hotel")
-        val second = named("Pociąg")
-        val kept = named("Chleb")
+        val second = named("Train")
+        val kept = named("Bread")
         addExpense(first, "10")
         addExpense(second, "20")
         addExpense(kept, "5")
@@ -353,8 +353,8 @@ class TransactionAcceptanceTest {
 
     @Test
     fun anAccountDeletedWithItsEntriesLeavesItsTransferOnCashAsAnExpense() {
-        val account = named("Konto")
-        val title = named("Zasilenie")
+        val account = named("Main account")
+        val title = named("Top-up")
         addAccount(account)
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
@@ -398,8 +398,8 @@ class TransactionAcceptanceTest {
 
     @Test
     fun aTransferAndABalanceCorrectionAreSelectedAndDeletedTogetherButCantBeGrouped() {
-        val account = named("Konto")
-        val title = named("Zasilenie")
+        val account = named("Main account")
+        val title = named("Top-up")
         addAccount(account)
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
@@ -455,7 +455,7 @@ class TransactionAcceptanceTest {
     @Test
     fun aTransferAppearsInTheListWithoutChangingTotalsAndCanBeEditedAndDeleted() {
         val broker = named("XTB")
-        val title = named("Wpłata na XTB")
+        val title = named("Deposit to XTB")
         addAccount(broker)
         val totalsBefore = totalsText()
         assertTrue(totalsBefore.contains(string(R.string.totals_expenses)))
@@ -485,7 +485,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun anAccountsScreenOpensItsBalanceChart() {
-        val account = named("Konto")
+        val account = named("Main account")
         addAccount(account)
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
@@ -508,7 +508,7 @@ class TransactionAcceptanceTest {
 
     @Test
     fun aBalanceEnteredOnAnAccountShowsOnItsScreenAndOnTheKontaTab() {
-        val account = named("Konto")
+        val account = named("Main account")
         val balance = string(R.string.amount_plain, amount("500,00"), PLN)
         addAccount(account)
         val totalsBefore = totalsText()
@@ -542,7 +542,7 @@ class TransactionAcceptanceTest {
     @Test
     fun aTransferToAnInvestmentAccountShowsAsPaidInAndItsValueGivesTheGain() {
         val broker = named("XTB")
-        val title = named("Wpłata na XTB")
+        val title = named("Deposit to XTB")
         addAccount(broker)
 
         composeRule.onNodeWithText(string(R.string.investments_title)).performClick()
@@ -594,7 +594,7 @@ class TransactionAcceptanceTest {
     @Test
     fun anAccountWithoutABalanceCountsItsBalanceFromZero() {
         val account = named("ING inwestycje")
-        val title = named("Wpłata")
+        val title = named("Deposit")
         addAccount(account)
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_transfer)).performClick()
@@ -619,8 +619,8 @@ class TransactionAcceptanceTest {
 
     @Test
     fun kindChipsNarrowTheListAndTheTotals() {
-        val expense = named("Kino")
-        val income = named("Premia")
+        val expense = named("Cinema")
+        val income = named("Bonus")
         addExpense(expense, "30")
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_income)).performClick()
@@ -650,9 +650,9 @@ class TransactionAcceptanceTest {
 
     @Test
     fun theAccountChipNarrowsTheListAndTheTotalsToOneAccount() {
-        val account = named("Konto testowe")
-        val onAccount = named("Książka")
-        val inCash = named("Bilet")
+        val account = named("Test account")
+        val onAccount = named("Book")
+        val inCash = named("Ticket")
         addAccount(account)
         openNewTransactionForm()
         enterText(R.string.field_title, onAccount)
@@ -683,8 +683,8 @@ class TransactionAcceptanceTest {
 
     @Test
     fun theCategoryChipNarrowsTheListAndTheTotalsToTheTickedCategories() {
-        val groceries = named("Chleb")
-        val fun_ = named("Kino")
+        val groceries = named("Bread")
+        val fun_ = named("Cinema")
         addExpense(groceries, "12")
         waitUntilExists(hasText(groceries))
         openNewTransactionForm()
@@ -714,8 +714,8 @@ class TransactionAcceptanceTest {
 
     @Test
     fun anIncomePayingBackAnExpenseCountsOnlyItsRestAsIncome() {
-        val present = named("Prezent dla mamy")
-        val fromMum = named("Od mamy")
+        val present = named("Present for Mum")
+        val fromMum = named("From Mum")
         addExpense(present, "200")
         waitUntilExists(hasText(present))
 
@@ -759,8 +759,8 @@ class TransactionAcceptanceTest {
 
     @Test
     fun anExpenseCanBeCoveredByAnIncomeFromItsOwnForm() {
-        val fromAnia = named("Od Ani za bilet")
-        val concert = named("Bilety na koncert")
+        val fromAnia = named("From Ania for the ticket")
+        val concert = named("Concert tickets")
         openNewTransactionForm()
         composeRule.onNodeWithText(string(R.string.type_income)).performClick()
         enterText(R.string.field_title, fromAnia)

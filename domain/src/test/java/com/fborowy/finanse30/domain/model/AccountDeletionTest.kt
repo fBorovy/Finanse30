@@ -33,7 +33,7 @@ class AccountDeletionTest {
             accountId = revolut,
             accountName = "Revolut",
             transfers = listOf(
-                transfer(1, from = bank, to = revolut, title = "Zasilenie", sent = 50000),
+                transfer(1, from = bank, to = revolut, title = "Top-up", sent = 50000),
                 transfer(2, from = revolut, to = broker, title = null, sent = 10000, received = 2300),
                 transfer(3, from = bank, to = broker, title = "Nie dotyczy", sent = 100),
             ),
@@ -43,7 +43,7 @@ class AccountDeletionTest {
 
         assertEquals(
             listOf(
-                KeptTransfer(TransactionInput("Zasilenie", 50000, "PLN", date, bank, 10, null), "from-1"),
+                KeptTransfer(TransactionInput("Top-up", 50000, "PLN", date, bank, 10, null), "from-1"),
                 // The receiving side's amount and currency, and the deleted account's name as the title.
                 KeptTransfer(TransactionInput("Revolut", 2300, "EUR", date, broker, 20, null), "to-2"),
             ),
@@ -57,7 +57,7 @@ class AccountDeletionTest {
         val kept = transfersKeptOnOtherAccounts(
             accountId = bank,
             accountName = "BNP",
-            transfers = listOf(transfer(1, from = bank, to = bank, title = "Z Revolut", sent = 50000)),
+            transfers = listOf(transfer(1, from = bank, to = bank, title = "From Revolut", sent = 50000)),
             expenseCategoryId = null,
             incomeCategoryId = null,
         )

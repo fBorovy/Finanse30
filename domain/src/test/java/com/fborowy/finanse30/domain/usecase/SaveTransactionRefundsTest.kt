@@ -70,7 +70,7 @@ class SaveTransactionRefundsTest {
 
     private val account = Account(id = 1, name = "Gotówka", isInvestment = false)
     private val salary = Category(id = 2, name = "Wynagrodzenie", type = TransactionType.INCOME)
-    private val shopping = Category(id = 3, name = "Prezenty", type = TransactionType.EXPENSE)
+    private val shopping = Category(id = 3, name = "Presents", type = TransactionType.EXPENSE)
     private val date = LocalDate.of(2026, 12, 2)
 
     private val present = expense(id = 1, amountMinor = 20000)
@@ -87,7 +87,7 @@ class SaveTransactionRefundsTest {
     private val save = SaveTransactionUseCase(transactions, refunds, FakeRates(listOf(euroRate)))
 
     private suspend fun saveIncome(id: Long?, amount: String, vararg paybacks: RefundInput, currency: String = "PLN") =
-        save(id, "Od mamy", amount, currency, account, salary, date, null, paybacks.toList())
+        save(id, "From Mum", amount, currency, account, salary, date, null, paybacks.toList())
 
     @Test
     fun `a new income is saved with its paybacks`() = runBlocking {
@@ -135,17 +135,17 @@ class SaveTransactionRefundsTest {
 
         assertEquals(
             setOf(TransactionProblem.AMOUNT_BELOW_PAID_BACK),
-            save(present.id, "Prezent", "100", "PLN", account, shopping, date, null),
+            save(present.id, "Present", "100", "PLN", account, shopping, date, null),
         )
         assertEquals(
             setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
-            save(present.id, "Prezent", "200", "EUR", account, shopping, date, null),
+            save(present.id, "Present", "200", "EUR", account, shopping, date, null),
         )
         assertEquals(
             setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
-            save(present.id, "Prezent", "200", "PLN", account, salary, date, null),
+            save(present.id, "Present", "200", "PLN", account, salary, date, null),
         )
-        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "150", "PLN", account, shopping, date, null))
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Present", "150", "PLN", account, shopping, date, null))
         assertEquals(listOf(RefundLink(7, present.id, 15000)), refunds.links)
     }
 
@@ -154,7 +154,7 @@ class SaveTransactionRefundsTest {
         refunds.links += RefundLink(incomeId = 7, expenseId = present.id, amountMinor = 15000)
         transactions.stored[7] = income(id = 7, amountMinor = 15000)
 
-        save(7, "Zwrot", "150", "PLN", account, shopping, date, null)
+        save(7, "Refund", "150", "PLN", account, shopping, date, null)
 
         assertEquals(emptyList<RefundLink>(), refunds.links)
     }
@@ -193,7 +193,7 @@ class SaveTransactionRefundsTest {
 
         assertEquals(
             setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
-            save(present.id, "Prezent", "200", "EUR", account, shopping, date, null),
+            save(present.id, "Present", "200", "EUR", account, shopping, date, null),
         )
     }
 
@@ -245,7 +245,7 @@ class SaveTransactionRefundsTest {
     }
 
     private suspend fun saveExpense(id: Long?, amount: String, vararg covers: CoverInput, currency: String = "PLN") =
-        save(id, "Koncert", amount, currency, account, shopping, date, null, covers = covers.toList())
+        save(id, "Concert", amount, currency, account, shopping, date, null, covers = covers.toList())
 
     @Test
     fun `a new expense is saved with the incomes covering it`() = runBlocking {
@@ -265,7 +265,7 @@ class SaveTransactionRefundsTest {
         refunds.links += RefundLink(incomeId = 7, expenseId = subscription.id, amountMinor = 1000)
 
         // Its own PLN 20 doesn't count against the income, the subscription's PLN 10 does.
-        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "50"))))
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Present", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "50"))))
         assertEquals(listOf(RefundLink(7, subscription.id, 1000), RefundLink(7, present.id, 5000)), refunds.links)
     }
 
@@ -283,7 +283,7 @@ class SaveTransactionRefundsTest {
         refunds.links += RefundLink(incomeId = 8, expenseId = present.id, amountMinor = 9000)
         assertEquals(
             setOf(TransactionProblem.INVALID_COVERS),
-            save(present.id, "Prezent", "80", "PLN", account, shopping, date, null, covers = listOf(CoverInput(8, "90"))),
+            save(present.id, "Present", "80", "PLN", account, shopping, date, null, covers = listOf(CoverInput(8, "90"))),
         )
         assertEquals(2, refunds.links.size)
     }
@@ -295,9 +295,9 @@ class SaveTransactionRefundsTest {
 
         assertEquals(
             setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
-            save(present.id, "Prezent", "200", "PLN", account, salary, date, null, covers = listOf(CoverInput(7, "50"))),
+            save(present.id, "Present", "200", "PLN", account, salary, date, null, covers = listOf(CoverInput(7, "50"))),
         )
-        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, salary, date, null, covers = emptyList()))
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Present", "200", "PLN", account, salary, date, null, covers = emptyList()))
         assertEquals(emptyList<RefundLink>(), refunds.links)
     }
 
@@ -306,12 +306,12 @@ class SaveTransactionRefundsTest {
         // 25 € at the PLN 4 of the day before the income is PLN 100 of the PLN 200 present.
         transactions.stored[7] = income(id = 7, amountMinor = 2500).copy(currencyCode = "EUR", date = date)
 
-        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))))
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Present", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))))
         assertEquals(listOf(RefundLink(7, present.id, 2500)), refunds.links)
         // 25 € can't cover more than PLN 90.
         assertEquals(
             setOf(TransactionProblem.INVALID_COVERS),
-            save(present.id, "Prezent", "90", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))),
+            save(present.id, "Present", "90", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))),
         )
     }
 

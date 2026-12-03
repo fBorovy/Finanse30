@@ -63,7 +63,7 @@ class ImportAcceptanceTest {
 
     @Test
     fun anAccountNumberTypedOnAKontoMakesItTheOneAStatementWithThatNumberIsImportedInto() {
-        val account = "Osobiste ${Random.nextInt(1000, 10000)}"
+        val account = "Personal ${Random.nextInt(1000, 10000)}"
         addAccount(account)
         composeRule.onNodeWithText(string(R.string.accounts_title)).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) {
@@ -132,11 +132,11 @@ class ImportAcceptanceTest {
     @Test
     fun missingAccountsAndCategoriesAreAddedMidImportAndRowsGetTypedTitles() {
         // Not named like the bank, so the other test's "ING" account recognition isn't affected.
-        val account = "Rachunek ${Random.nextInt(1000, 10000)}"
-        val savings = "Oszczędności ${Random.nextInt(1000, 10000)}"
-        val category = "Kawa ${Random.nextInt(1000, 10000)}"
-        val coffee = "Kawa na mieście ${Random.nextInt(1000, 10000)}"
-        val saving = "Na wakacje ${Random.nextInt(1000, 10000)}"
+        val account = "Main ${Random.nextInt(1000, 10000)}"
+        val savings = "Savings ${Random.nextInt(1000, 10000)}"
+        val category = "Coffee ${Random.nextInt(1000, 10000)}"
+        val coffee = "Coffee out ${Random.nextInt(1000, 10000)}"
+        val saving = "For the holiday ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
         answerFilePickerWith(statementFile(shop))
 
@@ -179,8 +179,8 @@ class ImportAcceptanceTest {
 
     @Test
     fun aTitleTypedOnARememberedRowIsUsedForTheSamePayeeNowAndInLaterImports() {
-        val account = "Rachunek ${Random.nextInt(1000, 10000)}"
-        val title = "Kawiarnia na rogu ${Random.nextInt(1000, 10000)}"
+        val account = "Main ${Random.nextInt(1000, 10000)}"
+        val title = "Corner cafe ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
         answerFilePickerWith(statementFile(shop))
 
@@ -215,9 +215,9 @@ class ImportAcceptanceTest {
 
     @Test
     fun aTitleTypedOnARowARuleFilledInUpdatesTheRule() {
-        val account = "Rachunek ${Random.nextInt(1000, 10000)}"
-        val oldTitle = "Kawiarnia na rogu ${Random.nextInt(1000, 10000)}"
-        val newTitle = "Kawiarnia przy parku ${Random.nextInt(1000, 10000)}"
+        val account = "Main ${Random.nextInt(1000, 10000)}"
+        val oldTitle = "Corner cafe ${Random.nextInt(1000, 10000)}"
+        val newTitle = "Park cafe ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
         val keyword = shop.uppercase()
         val ruleHint = hasText(string(R.string.import_rule, keyword))
@@ -273,8 +273,8 @@ class ImportAcceptanceTest {
 
     @Test
     fun switchingTheAccountAfterChangingRowsAsksFirstBecauseTheChangesAreLost() {
-        val first = "Rachunek ${Random.nextInt(1000, 10000)}"
-        val second = "Rachunek ${Random.nextInt(1000, 10000)}"
+        val first = "Main ${Random.nextInt(1000, 10000)}"
+        val second = "Personal ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
         answerFilePickerWith(statementFile(shop))
 
@@ -311,7 +311,7 @@ class ImportAcceptanceTest {
 
     @Test
     fun anUnknownBanksColumnsAreMatchedOnceAndRecognisedNextTime() {
-        val bank = "Testowy ${Random.nextInt(1000, 10000)}"
+        val bank = "Test ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
         answerFilePickerWith(unknownBankFile(shop))
 
@@ -359,7 +359,7 @@ class ImportAcceptanceTest {
     fun aRevolutExchangeIsImportedAsOneExchangeOnceItsCurrencyIsAddedAndSpentCurrencyBecomesAnExpense() {
         // Named like the bank, so the statement, which has no account number, is imported into it.
         val account = "Revolut ${Random.nextInt(1000, 10000)}"
-        val trip = "Jeny na wycieczkę ${Random.nextInt(1000, 10000)}"
+        val trip = "Yen for the trip ${Random.nextInt(1000, 10000)}"
         addAccount(account)
         answerFilePickerWith(revolutExchangeFile())
 
@@ -416,7 +416,7 @@ class ImportAcceptanceTest {
     @Test
     fun anExchangeTypedByHandIsTheOneImportedLaterAndOneCurrencyIsntAnExchange() {
         // Not named like the bank, so the Revolut statement isn't imported into it by itself.
-        val account = "Walutowe ${Random.nextInt(1000, 10000)}"
+        val account = "Multi-currency ${Random.nextInt(1000, 10000)}"
         addAccount(account)
         addCurrencyIfMissing("EUR")
 
@@ -469,8 +469,8 @@ class ImportAcceptanceTest {
 
     @Test
     fun anImportedExpenseIsCoveredByASavedIncomeWhichTheOtherRowsThenCantUseAgain() {
-        val account = "Konto ${Random.nextInt(1000, 10000)}"
-        val fromAnia = "Zwrot od Ani ${Random.nextInt(1000, 10000)}"
+        val account = "Spare ${Random.nextInt(1000, 10000)}"
+        val fromAnia = "Refund from Ania ${Random.nextInt(1000, 10000)}"
         val shop = uniquePayee()
         addAccount(account)
         composeRule.onNodeWithContentDescription(string(R.string.add_transaction_title)).performClick()

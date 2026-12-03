@@ -51,9 +51,9 @@ class SavePayeeRuleUseCaseTest {
 
     @Test
     fun aTitleIsTrimmed() = runBlocking {
-        save(id = null, keyword = "KINO", target = grocery, title = " Kino ")
+        save(id = null, keyword = "CINEMA", target = grocery, title = " Cinema ")
 
-        assertEquals("Kino", imports.rules.values.single().title)
+        assertEquals("Cinema", imports.rules.values.single().title)
     }
 
     @Test
@@ -79,9 +79,9 @@ class SavePayeeRuleUseCaseTest {
         save(id = null, keyword = "ŻABKA", target = grocery, title = null)
         val id = imports.rules.keys.single()
 
-        val result = save(id = id, keyword = "Żabka", target = grocery, title = "Przekąski")
+        val result = save(id = id, keyword = "Żabka", target = grocery, title = "Snacks")
 
         assertEquals(SaveRuleResult.SAVED, result)
-        assertEquals(NewPayeeRule("ŻABKA", grocery, "Przekąski"), imports.rules.getValue(id))
+        assertEquals(NewPayeeRule("ŻABKA", grocery, "Snacks"), imports.rules.getValue(id))
     }
 }

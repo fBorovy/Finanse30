@@ -63,8 +63,8 @@ class RenameUseCasesTest {
     @Test
     fun `renaming an account trims the name`() = runBlocking {
         val repository = FakeAccounts(1L to "Gotówka")
-        assertEquals(RenameResult.Renamed, RenameAccountUseCase(repository)(1, "  Portfel "))
-        assertEquals("Portfel", repository.names[1])
+        assertEquals(RenameResult.Renamed, RenameAccountUseCase(repository)(1, "  Wallet "))
+        assertEquals("Wallet", repository.names[1])
     }
 
     @Test
@@ -94,9 +94,9 @@ class RenameUseCasesTest {
     @Test
     fun `a category name only clashes with categories of the same type`() = runBlocking {
         val repository = FakeCategories(
-            Category(1, "Jedzenie", TransactionType.EXPENSE),
+            Category(1, "Food", TransactionType.EXPENSE),
             Category(2, "Zakupy spożywcze", TransactionType.EXPENSE),
-            Category(3, "Premia", TransactionType.INCOME),
+            Category(3, "Bonus", TransactionType.INCOME),
         )
         val rename = RenameCategoryUseCase(repository)
 
@@ -110,11 +110,11 @@ class RenameUseCasesTest {
 
     @Test
     fun `a group name taken by another group offers that group`() = runBlocking {
-        val repository = FakeGroups(1L to "Wakacje", 2L to "Remont")
+        val repository = FakeGroups(1L to "Holiday", 2L to "Renovation")
         val rename = RenameGroupUseCase(repository)
 
-        assertEquals(RenameResult.NameTaken(existingId = 2, existingName = "Remont"), rename(1, "remont"))
-        assertEquals(RenameResult.Renamed, rename(1, "Wakacje 2026"))
-        assertEquals("Wakacje 2026", repository.names[1])
+        assertEquals(RenameResult.NameTaken(existingId = 2, existingName = "Renovation"), rename(1, "renovation"))
+        assertEquals(RenameResult.Renamed, rename(1, "Holiday 2026"))
+        assertEquals("Holiday 2026", repository.names[1])
     }
 }

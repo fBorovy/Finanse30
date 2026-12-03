@@ -82,7 +82,7 @@ class MigrationTest {
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, epochDay, sourceId, categoryId)
-                VALUES (10, 'Kino', 1999, 20000, 1, 1), (11, 'Pensja', 500000, 20001, 1, 2)
+                VALUES (10, 'Cinema', 1999, 20000, 1, 1), (11, 'Pay', 500000, 20001, 1, 2)
                 """.trimIndent(),
             )
         }
@@ -102,7 +102,7 @@ class MigrationTest {
 
                 cursor.moveToNext()
                 assertEquals(10L, cursor.getLong(0))
-                assertEquals("Kino", cursor.getString(1))
+                assertEquals("Cinema", cursor.getString(1))
                 assertEquals(1999L, cursor.getLong(2))
                 assertEquals("PLN", cursor.getString(3))
                 assertEquals(20000L, cursor.getLong(4))
@@ -111,7 +111,7 @@ class MigrationTest {
 
                 cursor.moveToNext()
                 assertEquals(11L, cursor.getLong(0))
-                assertEquals("Pensja", cursor.getString(1))
+                assertEquals("Pay", cursor.getString(1))
                 assertEquals(500000L, cursor.getLong(2))
                 assertEquals("PLN", cursor.getString(3))
                 assertEquals(20001L, cursor.getLong(4))
@@ -152,7 +152,7 @@ class MigrationTest {
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId)
-                VALUES (10, 'Kino', 1999, 'EUR', 20000, 1, 1), (11, 'Pensja', 500000, 'PLN', 20001, 1, 2)
+                VALUES (10, 'Cinema', 1999, 'EUR', 20000, 1, 1), (11, 'Pay', 500000, 'PLN', 20001, 1, 2)
                 """.trimIndent(),
             )
         }
@@ -171,7 +171,7 @@ class MigrationTest {
 
                 cursor.moveToNext()
                 assertEquals(10L, cursor.getLong(0))
-                assertEquals("Kino", cursor.getString(1))
+                assertEquals("Cinema", cursor.getString(1))
                 assertEquals(1999L, cursor.getLong(2))
                 assertEquals("EUR", cursor.getString(3))
                 assertEquals(20000L, cursor.getLong(4))
@@ -181,7 +181,7 @@ class MigrationTest {
 
                 cursor.moveToNext()
                 assertEquals(11L, cursor.getLong(0))
-                assertEquals("Pensja", cursor.getString(1))
+                assertEquals("Pay", cursor.getString(1))
                 assertEquals(500000L, cursor.getLong(2))
                 assertEquals("PLN", cursor.getString(3))
                 assertEquals(20001L, cursor.getLong(4))
@@ -222,11 +222,11 @@ class MigrationTest {
         helper.createDatabase(DB_NAME, 4).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
-            db.execSQL("INSERT INTO transaction_groups (id, name) VALUES (3, 'Wyjazd')")
+            db.execSQL("INSERT INTO transaction_groups (id, name) VALUES (3, 'Trip')")
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId)
-                VALUES (10, 'Hotel', 80000, 'PLN', 20000, 1, 1, 3), (11, 'Pensja', 500000, 'PLN', 20001, 1, 2, NULL)
+                VALUES (10, 'Hotel', 80000, 'PLN', 20000, 1, 1, 3), (11, 'Pay', 500000, 'PLN', 20001, 1, 2, NULL)
                 """.trimIndent(),
             )
         }
@@ -250,7 +250,7 @@ class MigrationTest {
             }
             db.query("SELECT name FROM transaction_groups").use { cursor ->
                 cursor.moveToNext()
-                assertEquals("Wyjazd", cursor.getString(0))
+                assertEquals("Trip", cursor.getString(0))
             }
         }
     }
@@ -264,7 +264,7 @@ class MigrationTest {
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId)
-                VALUES (10, 'Kino', 1999, 'PLN', 20000, 1, 1, NULL)
+                VALUES (10, 'Cinema', 1999, 'PLN', 20000, 1, 1, NULL)
                 """.trimIndent(),
             )
             db.execSQL(
@@ -281,7 +281,7 @@ class MigrationTest {
             db.query("SELECT title, amountMinor, importKey FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)
                 cursor.moveToNext()
-                assertEquals("Kino", cursor.getString(0))
+                assertEquals("Cinema", cursor.getString(0))
                 assertEquals(1999L, cursor.getLong(1))
                 assertTrue(cursor.isNull(2))
             }
@@ -306,10 +306,10 @@ class MigrationTest {
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId, importKey)
-                VALUES (10, 'Kino', 1999, 'PLN', 20000, 1, 1, NULL, 'ing:1')
+                VALUES (10, 'Cinema', 1999, 'PLN', 20000, 1, 1, NULL, 'ing:1')
                 """.trimIndent(),
             )
-            db.execSQL("INSERT INTO payee_rules (keyword, categoryId, transferSourceId) VALUES ('KINO', 1, NULL)")
+            db.execSQL("INSERT INTO payee_rules (keyword, categoryId, transferSourceId) VALUES ('CINEMA', 1, NULL)")
         }
 
         // Also checks that the migrated structure matches the version 7 entities.
@@ -317,12 +317,12 @@ class MigrationTest {
             db.query("SELECT title, importKey FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)
                 cursor.moveToNext()
-                assertEquals("Kino", cursor.getString(0))
+                assertEquals("Cinema", cursor.getString(0))
                 assertEquals("ing:1", cursor.getString(1))
             }
             db.query("SELECT keyword FROM payee_rules").use { cursor ->
                 cursor.moveToNext()
-                assertEquals("KINO", cursor.getString(0))
+                assertEquals("CINEMA", cursor.getString(0))
             }
             db.query("SELECT COUNT(*) FROM import_profiles").use { cursor ->
                 cursor.moveToNext()
@@ -375,7 +375,7 @@ class MigrationTest {
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId, groupId, importKey)
-                VALUES (10, 'Kino', 1999, 'PLN', 20000, 1, 1, NULL, NULL)
+                VALUES (10, 'Cinema', 1999, 'PLN', 20000, 1, 1, NULL, NULL)
                 """.trimIndent(),
             )
         }
@@ -390,7 +390,7 @@ class MigrationTest {
             db.query("SELECT title, amountMinor FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)
                 cursor.moveToNext()
-                assertEquals("Kino", cursor.getString(0))
+                assertEquals("Cinema", cursor.getString(0))
                 assertEquals(1999L, cursor.getLong(1))
             }
             db.query("SELECT COUNT(*) FROM balance_entries").use { cursor ->
@@ -427,7 +427,7 @@ class MigrationTest {
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId)
-                VALUES (10, 'Prezent dla mamy', 20000, 'PLN', 20000, 1, 1), (11, 'Od mamy', 25000, 'PLN', 20030, 1, 2)
+                VALUES (10, 'Present for Mum', 20000, 'PLN', 20000, 1, 1), (11, 'From Mum', 25000, 'PLN', 20030, 1, 2)
                 """.trimIndent(),
             )
         }
@@ -518,7 +518,7 @@ class MigrationTest {
                 VALUES (10, 'Żabka', 699, 'PLN', 20000, 2, 1, 'mt940:PL11105000000000000000000001:ref1:-6.99'),
                        (11, 'Lidl', 1200, 'PLN', 20001, 2, 1, 'mt940:PL11105000000000000000000001:ref2:-12.00'),
                        (12, 'Biedronka', 500, 'PLN', 20002, 3, 1, 'bnp:46338:-5.00:PLN:x:y'),
-                       (13, 'Kawa', 900, 'PLN', 20003, 1, 1, NULL)
+                       (13, 'Coffee', 900, 'PLN', 20003, 1, 1, NULL)
                 """.trimIndent(),
             )
             db.execSQL(
@@ -550,7 +550,7 @@ class MigrationTest {
             db.execSQL(
                 """
                 INSERT INTO transactions (id, title, amountMinor, currencyCode, epochDay, sourceId, categoryId)
-                VALUES (10, 'Kawa', 450, 'EUR', 20000, 1, 1)
+                VALUES (10, 'Coffee', 450, 'EUR', 20000, 1, 1)
                 """.trimIndent(),
             )
         }
@@ -570,7 +570,7 @@ class MigrationTest {
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)
                 cursor.moveToNext()
-                assertEquals("Kawa", cursor.getString(0))
+                assertEquals("Coffee", cursor.getString(0))
                 assertEquals(450L, cursor.getLong(1))
                 assertEquals("EUR", cursor.getString(2))
             }

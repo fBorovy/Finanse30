@@ -106,7 +106,7 @@ class ChartsTest {
             range(day(11, 1), day(11, 30)),
         )
 
-        assertEquals(listOf(CategoryTotal(2, "Kategoria 2", 3000), CategoryTotal(1, "Kategoria 1", 1500)), result)
+        assertEquals(listOf(CategoryTotal(2, "Category 2", 3000), CategoryTotal(1, "Category 1", 1500)), result)
     }
 
     @Test
@@ -141,7 +141,7 @@ class ChartsTest {
         )
 
         // PLN 50 came in under category 3, but PLN 10 of it paid back the expense.
-        assertEquals(listOf(CategoryTotal(3, "Kategoria 3", 4000), CategoryTotal(4, "Kategoria 4", 3500)), result)
+        assertEquals(listOf(CategoryTotal(3, "Category 3", 4000), CategoryTotal(4, "Category 4", 3500)), result)
     }
 
     @Test
@@ -162,7 +162,7 @@ class ChartsTest {
 
         val result = totalsByCategory(transactions, TransactionType.EXPENSE, Refunds.NONE, "PLN", range(day(11, 1), day(11, 30)))
 
-        assertEquals(listOf("Kategoria 1", "Kategoria 2"), result.map { it.name })
+        assertEquals(listOf("Category 1", "Category 2"), result.map { it.name })
     }
 
     // balanceSeries
@@ -299,7 +299,7 @@ class ChartsTest {
             rates,
         )
 
-        assertEquals(listOf(CategoryTotal(1, "Kategoria 1", 800), CategoryTotal(2, "Kategoria 2", 500)), result)
+        assertEquals(listOf(CategoryTotal(1, "Category 1", 800), CategoryTotal(2, "Category 2", 500)), result)
     }
 
     @Test
@@ -337,15 +337,15 @@ class ChartsTest {
         account: Long = 1,
     ) = Transaction(
         id = id,
-        title = "Transakcja $id",
+        title = "Transaction $id",
         type = type,
         amountMinor = amount,
         currencyCode = currency,
         date = date,
         accountId = account,
-        accountName = "Konto $account",
+        accountName = "Account $account",
         categoryId = category,
-        categoryName = "Kategoria $category",
+        categoryName = "Category $category",
         groupId = null,
         groupName = null,
     )

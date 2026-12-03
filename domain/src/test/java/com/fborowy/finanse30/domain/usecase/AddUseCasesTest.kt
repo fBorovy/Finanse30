@@ -139,9 +139,9 @@ class AddUseCasesTest {
     @Test
     fun `the same category name can exist for both types`() = runBlocking {
         val useCase = AddCategoryUseCase(FakeCategories())
-        assertEquals(AddNameResult.ADDED, useCase("Inne", TransactionType.EXPENSE))
-        assertEquals(AddNameResult.ADDED, useCase("Inne", TransactionType.INCOME))
-        assertEquals(AddNameResult.ALREADY_EXISTS, useCase("Inne", TransactionType.INCOME))
+        assertEquals(AddNameResult.ADDED, useCase("Other", TransactionType.EXPENSE))
+        assertEquals(AddNameResult.ADDED, useCase("Other", TransactionType.INCOME))
+        assertEquals(AddNameResult.ALREADY_EXISTS, useCase("Other", TransactionType.INCOME))
     }
 
     @Test
@@ -158,11 +158,11 @@ class AddUseCasesTest {
     fun `saving without an id adds a transaction with a trimmed title`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository, NoRefunds(), NoRates)(
-            null, "  Kino ", "19,99", "EUR", account, category, date, null,
+            null, "  Cinema ", "19,99", "EUR", account, category, date, null,
         )
         assertEquals(emptySet<TransactionProblem>(), result)
         assertEquals(
-            listOf(TransactionInput("Kino", 1999, "EUR", date, account.id, category.id, null)),
+            listOf(TransactionInput("Cinema", 1999, "EUR", date, account.id, category.id, null)),
             repository.added,
         )
         assertTrue(repository.updated.isEmpty())
@@ -172,11 +172,11 @@ class AddUseCasesTest {
     fun `saving with an id updates that transaction and keeps its group`() = runBlocking {
         val repository = FakeTransactions()
         val result = SaveTransactionUseCase(repository, NoRefunds(), NoRates)(
-            7, "Czynsz", "1 234,50", "PLN", account, category, date, 3,
+            7, "Rent", "1 234,50", "PLN", account, category, date, 3,
         )
         assertEquals(emptySet<TransactionProblem>(), result)
         assertEquals(
-            listOf(7L to TransactionInput("Czynsz", 123450, "PLN", date, account.id, category.id, 3)),
+            listOf(7L to TransactionInput("Rent", 123450, "PLN", date, account.id, category.id, 3)),
             repository.updated,
         )
         assertTrue(repository.added.isEmpty())
@@ -192,19 +192,19 @@ class AddUseCasesTest {
         )
         assertEquals(
             setOf(TransactionProblem.INVALID_AMOUNT),
-            useCase(null, "Kino", "abc", "PLN", account, category, date, null),
+            useCase(null, "Cinema", "abc", "PLN", account, category, date, null),
         )
         assertEquals(
             setOf(TransactionProblem.MISSING_CURRENCY),
-            useCase(null, "Kino", "10", null, account, category, date, null),
+            useCase(null, "Cinema", "10", null, account, category, date, null),
         )
         assertEquals(
             setOf(TransactionProblem.MISSING_ACCOUNT),
-            useCase(null, "Kino", "10", "PLN", null, category, date, null),
+            useCase(null, "Cinema", "10", "PLN", null, category, date, null),
         )
         assertEquals(
             setOf(TransactionProblem.MISSING_CATEGORY),
-            useCase(7, "Kino", "10", "PLN", account, null, date, null),
+            useCase(7, "Cinema", "10", "PLN", account, null, date, null),
         )
         assertTrue(repository.added.isEmpty())
         assertTrue(repository.updated.isEmpty())

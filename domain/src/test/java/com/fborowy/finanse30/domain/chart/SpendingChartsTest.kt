@@ -145,8 +145,8 @@ class SpendingChartsTest {
 
         assertEquals(
             listOf(
-                CategoryChange(1, "Kategoria 1", nowMinor = 1000, beforeMinor = 4000),
-                CategoryChange(2, "Kategoria 2", nowMinor = 500, beforeMinor = 0),
+                CategoryChange(1, "Category 1", nowMinor = 1000, beforeMinor = 4000),
+                CategoryChange(2, "Category 2", nowMinor = 500, beforeMinor = 0),
             ),
             changes,
         )
@@ -219,15 +219,15 @@ class SpendingChartsTest {
         group: Long? = null,
     ) = Transaction(
         id = id,
-        title = "Transakcja $id",
+        title = "Transaction $id",
         type = type,
         amountMinor = amount,
         currencyCode = currency,
         date = date,
         accountId = 1,
-        accountName = "Konto",
+        accountName = "Account",
         categoryId = category,
-        categoryName = "Kategoria $category",
+        categoryName = "Category $category",
         groupId = group,
         groupName = group?.let { "Grupa $it" },
     )

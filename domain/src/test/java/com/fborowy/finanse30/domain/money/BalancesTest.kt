@@ -317,7 +317,7 @@ class BalancesTest {
 
     private fun transaction(type: TransactionType, amount: Long) = Transaction(
         id = 0,
-        title = "Wpis",
+        title = "Entry",
         type = type,
         amountMinor = amount,
         currencyCode = "PLN",
@@ -325,7 +325,7 @@ class BalancesTest {
         accountId = ING,
         accountName = "ING",
         categoryId = 1,
-        categoryName = "Kategoria",
+        categoryName = "Category",
         groupId = null,
         groupName = null,
     )

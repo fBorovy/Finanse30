@@ -14,7 +14,11 @@ import com.fborowy.finanse30.data.R as DataR
 private fun appString(@StringRes id: Int): String =
     InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
-/** The names the app starts with, created in the phone's language on first launch. */
+/**
+ * The names the app starts with, created in the phone's language on first launch. The form starts on
+ * the first account by name, so accounts the tests add are named to come after [CASH] in both
+ * languages, after "Cash" and "Gotówka": the tests share one database.
+ */
 val CASH: String get() = appString(DataR.string.seed_account_cash)
 val GROCERY: String get() = appString(DataR.string.seed_category_grocery)
 val ENTERTAINMENT: String get() = appString(DataR.string.seed_category_entertainment)

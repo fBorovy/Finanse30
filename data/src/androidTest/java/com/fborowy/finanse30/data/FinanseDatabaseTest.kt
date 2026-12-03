@@ -199,7 +199,7 @@ class FinanseDatabaseTest {
         currencies.addCurrency("EUR")
 
         transactions.addTransaction(
-            TransactionInput("Kino", 1999, "EUR", LocalDate.of(2026, 11, 5), account.id, expense.id, null),
+            TransactionInput("Cinema", 1999, "EUR", LocalDate.of(2026, 11, 5), account.id, expense.id, null),
         )
 
         assertEquals("EUR", allTransactions().single().currencyCode)
@@ -212,7 +212,7 @@ class FinanseDatabaseTest {
 
         val result = runCatching {
             transactions.addTransaction(
-                TransactionInput("Kino", 1999, "EUR", LocalDate.of(2026, 11, 5), account.id, expense.id, null),
+                TransactionInput("Cinema", 1999, "EUR", LocalDate.of(2026, 11, 5), account.id, expense.id, null),
             )
         }
 
@@ -228,11 +228,11 @@ class FinanseDatabaseTest {
         val older = LocalDate.of(2026, 11, 1)
         val newer = LocalDate.of(2026, 11, 5)
 
-        transactions.addTransaction(TransactionInput("Kino", 1999, "PLN", newer, account.id, expense.id, null))
-        transactions.addTransaction(TransactionInput("Pensja", 500000, "PLN", older, account.id, income.id, null))
+        transactions.addTransaction(TransactionInput("Cinema", 1999, "PLN", newer, account.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Pay", 500000, "PLN", older, account.id, income.id, null))
 
         val result = allTransactions()
-        assertEquals(listOf("Kino", "Pensja"), result.map { it.title })
+        assertEquals(listOf("Cinema", "Pay"), result.map { it.title })
         assertEquals(listOf(newer, older), result.map { it.date })
         assertEquals(listOf(TransactionType.EXPENSE, TransactionType.INCOME), result.map { it.type })
         assertEquals(listOf(1999L, 500000L), result.map { it.amountMinor })
@@ -321,17 +321,17 @@ class FinanseDatabaseTest {
 
     @Test
     fun groupsAreSortedByNameAndDuplicatesAreRejectedIgnoringCase() = runBlocking {
-        assertTrue(groups.addGroup("Wyjazd"))
-        assertTrue(groups.addGroup("Remont"))
-        assertFalse(groups.addGroup("WYJAZD"))
+        assertTrue(groups.addGroup("Trip"))
+        assertTrue(groups.addGroup("Renovation"))
+        assertFalse(groups.addGroup("TRIP"))
 
-        assertEquals(listOf("Remont", "Wyjazd"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Renovation", "Trip"), groups.observeGroups().first().map { it.name })
     }
 
     @Test
     fun transactionsCanBeMovedIntoAndOutOfAGroup() = runBlocking {
         addThree()
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val trip = groups.observeGroups().first().single()
         val (a, b, c) = allTransactions().sortedBy { it.title }
 
@@ -339,7 +339,7 @@ class FinanseDatabaseTest {
 
         val grouped = allTransactions().associateBy { it.title }
         assertEquals(trip.id, grouped.getValue("A").groupId)
-        assertEquals("Wyjazd", grouped.getValue("A").groupName)
+        assertEquals("Trip", grouped.getValue("A").groupName)
         assertEquals(trip.id, grouped.getValue("B").groupId)
         assertNull(grouped.getValue("C").groupId)
         assertNull(grouped.getValue("C").groupName)
@@ -356,7 +356,7 @@ class FinanseDatabaseTest {
     fun aTransactionCanBeSavedInAGroupAndKeepsItWhenUpdated() = runBlocking {
         val account = accounts.observeAccounts().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val trip = groups.observeGroups().first().single()
         val date = LocalDate.of(2026, 11, 5)
 
@@ -381,22 +381,22 @@ class FinanseDatabaseTest {
         )
         addThree()
         val (cash, broker) = twoAccounts()
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val trip = groups.observeGroups().first().single()
         val (a, b, c) = allTransactions().sortedBy { it.title }
         groups.assignToGroup(listOf(a.id, b.id), trip.id)
         val date = LocalDate.of(2026, 11, 5)
-        transfers.addTransfer(TransferInput("Wpłata", date, cash.id, 100, "PLN", broker.id, 100, "PLN"))
-        transfers.addTransfer(TransferInput("Wypłata", date, broker.id, 50, "PLN", cash.id, 50, "PLN"))
+        transfers.addTransfer(TransferInput("Deposit", date, cash.id, 100, "PLN", broker.id, 100, "PLN"))
+        transfers.addTransfer(TransferInput("Withdrawal", date, broker.id, 50, "PLN", cash.id, 50, "PLN"))
         balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, date, 1000, "PLN"))
         balances.saveBalanceEntry(null, BalanceEntryInput(broker.id, date, 500, "PLN"))
-        val deposit = allTransfers().single { it.title == "Wpłata" }
+        val deposit = allTransfers().single { it.title == "Deposit" }
         val cashEntry = balances.observeBalanceEntries().first().single { it.accountId == cash.id }
 
         entries.deleteEntries(EntryIds(setOf(a.id, b.id), setOf(deposit.id), setOf(cashEntry.id)))
 
         assertEquals(listOf(c.id), allTransactions().map { it.id })
-        assertEquals(listOf("Wypłata"), allTransfers().map { it.title })
+        assertEquals(listOf("Withdrawal"), allTransfers().map { it.title })
         assertEquals(listOf(broker.id), balances.observeBalanceEntries().first().map { it.accountId })
         assertTrue(groups.observeGroups().first().isEmpty())
     }
@@ -404,15 +404,15 @@ class FinanseDatabaseTest {
     @Test
     fun aGroupIsDeletedWhenItsLastTransactionIsMovedOut() = runBlocking {
         addThree()
-        groups.addGroup("Wyjazd")
-        groups.addGroup("Wakacje")
+        groups.addGroup("Trip")
+        groups.addGroup("Holiday")
         val (trip, holiday) = groups.observeGroups().first().sortedBy { it.id }
         val (a, b, c) = allTransactions().sortedBy { it.title }
         groups.assignToGroup(listOf(a.id, b.id), trip.id)
         groups.assignToGroup(listOf(c.id), holiday.id)
 
         groups.assignToGroup(listOf(a.id), null)
-        assertEquals(listOf("Wakacje", "Wyjazd"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Holiday", "Trip"), groups.observeGroups().first().map { it.name })
 
         groups.assignToGroup(listOf(b.id, c.id), null)
         assertTrue(groups.observeGroups().first().isEmpty())
@@ -422,32 +422,32 @@ class FinanseDatabaseTest {
     fun aGroupIsDeletedWhenItsLastTransactionMovesToAnotherGroupInTheForm() = runBlocking {
         val account = accounts.observeAccounts().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
-        groups.addGroup("Wyjazd")
-        groups.addGroup("Wakacje")
+        groups.addGroup("Trip")
+        groups.addGroup("Holiday")
         val (trip, holiday) = groups.observeGroups().first().sortedBy { it.id }
         val date = LocalDate.of(2026, 11, 5)
         val id = transactions.addTransaction(TransactionInput("Hotel", 800, "PLN", date, account.id, expense.id, trip.id))
 
         transactions.updateTransaction(id, TransactionInput("Hotel", 800, "PLN", date, account.id, expense.id, holiday.id))
 
-        assertEquals(listOf("Wakacje"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Holiday"), groups.observeGroups().first().map { it.name })
     }
 
     @Test
     fun deletingTheLastTransactionOfAGroupDeletesItButNotWhileOneIsLeftInAnotherMonth() = runBlocking {
         val account = accounts.observeAccounts().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val trip = groups.observeGroups().first().single()
         val november = transactions.addTransaction(
             TransactionInput("Hotel", 800, "PLN", LocalDate.of(2026, 11, 5), account.id, expense.id, trip.id),
         )
         val december = transactions.addTransaction(
-            TransactionInput("Pociąg", 100, "PLN", LocalDate.of(2026, 12, 1), account.id, expense.id, trip.id),
+            TransactionInput("Train", 100, "PLN", LocalDate.of(2026, 12, 1), account.id, expense.id, trip.id),
         )
 
         transactions.deleteTransaction(november)
-        assertEquals(listOf("Wyjazd"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Trip"), groups.observeGroups().first().map { it.name })
 
         transactions.deleteTransaction(december)
         assertTrue(groups.observeGroups().first().isEmpty())
@@ -456,19 +456,19 @@ class FinanseDatabaseTest {
     @Test
     fun anEmptyGroupIsKeptWhenTransactionsOutsideItChange() = runBlocking {
         addThree()
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val (a, b, _) = allTransactions().sortedBy { it.title }
 
         transactions.deleteTransaction(a.id)
         groups.assignToGroup(listOf(b.id), null)
 
-        assertEquals(listOf("Wyjazd"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Trip"), groups.observeGroups().first().map { it.name })
     }
 
     @Test
     fun deletingAGroupKeepsItsTransactions() = runBlocking {
         addThree()
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val trip = groups.observeGroups().first().single()
         groups.assignToGroup(allTransactions().map { it.id }, trip.id)
         assertEquals(3, groups.countGroupUses(trip.id))
@@ -484,8 +484,8 @@ class FinanseDatabaseTest {
     @Test
     fun deletingAGroupIntoAnotherMovesItsTransactionsThere() = runBlocking {
         addThree()
-        groups.addGroup("Wyjazd")
-        groups.addGroup("Wakacje")
+        groups.addGroup("Trip")
+        groups.addGroup("Holiday")
         val (trip, holiday) = groups.observeGroups().first().sortedBy { it.id }
         val (a, b, _) = allTransactions().sortedBy { it.title }
         groups.assignToGroup(listOf(a.id), trip.id)
@@ -494,26 +494,26 @@ class FinanseDatabaseTest {
         groups.deleteGroup(trip.id, replacementId = holiday.id)
 
         assertEquals(
-            mapOf("A" to "Wakacje", "B" to "Wakacje", "C" to null),
+            mapOf("A" to "Holiday", "B" to "Holiday", "C" to null),
             allTransactions().associate { it.title to it.groupName },
         )
-        assertEquals(listOf("Wakacje"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Holiday"), groups.observeGroups().first().map { it.name })
     }
 
     @Test
     fun renamedAccountsCategoriesAndGroupsShowTheirNewNamesOnTransactions() = runBlocking {
         addThree()
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val group = groups.observeGroups().first().single()
         val first = allTransactions().first()
         groups.assignToGroup(listOf(first.id), group.id)
 
-        accounts.renameAccount(first.accountId, "Portfel")
-        categories.renameCategory(first.categoryId, "Jedzenie")
-        groups.renameGroup(group.id, "Wakacje")
+        accounts.renameAccount(first.accountId, "Wallet")
+        categories.renameCategory(first.categoryId, "Food")
+        groups.renameGroup(group.id, "Holiday")
 
         val renamed = transactions.getTransaction(first.id)!!
-        assertEquals(listOf("Portfel", "Jedzenie", "Wakacje"), listOf(renamed.accountName, renamed.categoryName, renamed.groupName))
+        assertEquals(listOf("Wallet", "Food", "Holiday"), listOf(renamed.accountName, renamed.categoryName, renamed.groupName))
     }
 
     @Test
@@ -521,7 +521,7 @@ class FinanseDatabaseTest {
         val (cash, broker) = twoAccounts()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 15)
-        transactions.addTransaction(TransactionInput("Kawa", 1500, "PLN", date, cash.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Coffee", 1500, "PLN", date, cash.id, expense.id, null))
         transfers.addTransfer(TransferInput(null, date, cash.id, 100, "PLN", broker.id, 100, "PLN"))
         transfers.addTransfer(TransferInput(null, date, broker.id, 50, "PLN", cash.id, 50, "PLN"))
 
@@ -536,11 +536,11 @@ class FinanseDatabaseTest {
         val revolut = accounts.observeAccounts().first().single { it.name == "Revolut" }
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 15)
-        transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", date, revolut.id, expense.id, null))
-        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 100, "PLN", revolut.id, 100, "PLN"))
+        transactions.addTransaction(TransactionInput("Cinema", 3000, "PLN", date, revolut.id, expense.id, null))
+        transfers.addTransfer(TransferInput("Recharge", date, cash.id, 100, "PLN", revolut.id, 100, "PLN"))
         // Paid with a fee, so it changed the merged account's balance and stays.
         transfers.addTransfer(TransferInput("Z opłatą", date, revolut.id, 500, "PLN", cash.id, 490, "PLN"))
-        transfers.addTransfer(TransferInput("Inwestycja", date, revolut.id, 200, "PLN", broker.id, 200, "PLN"))
+        transfers.addTransfer(TransferInput("Investment", date, revolut.id, 200, "PLN", broker.id, 200, "PLN"))
         imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("REVOLUT", PayeeRuleTarget.OwnAccount(revolut.id)))))
 
         accounts.deleteAccount(revolut.id, replacementId = cash.id)
@@ -549,7 +549,7 @@ class FinanseDatabaseTest {
         assertEquals(cash.id, allTransactions().single().accountId)
         assertEquals(
             // The top-up moved money within what is one account now, so it goes.
-            mapOf("Z opłatą" to (cash.id to cash.id), "Inwestycja" to (cash.id to broker.id)),
+            mapOf("Z opłatą" to (cash.id to cash.id), "Investment" to (cash.id to broker.id)),
             allTransfers().associate { it.title to (it.fromAccountId to it.toAccountId) },
         )
         assertEquals(PayeeRuleTarget.OwnAccount(cash.id), imports.getPayeeRules().single().target)
@@ -672,13 +672,13 @@ class FinanseDatabaseTest {
 
     @Test
     fun mergingAAccountAddsItsBalanceHistoryToTheOneItMovesInto() = runBlocking {
-        accounts.addAccount("Skarbonka")
+        accounts.addAccount("Piggy bank")
         val (cash, jar) = accounts.observeAccounts().first().sortedBy { it.id }
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
-        transactions.addTransaction(TransactionInput("Kawa", 2000, "PLN", LocalDate.of(2026, 11, 8), cash.id, expense.id, null))
-        transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", LocalDate.of(2026, 11, 15), cash.id, expense.id, null))
-        transactions.addTransaction(TransactionInput("Prezent", 5000, "PLN", LocalDate.of(2026, 11, 5), jar.id, income.id, null))
+        transactions.addTransaction(TransactionInput("Coffee", 2000, "PLN", LocalDate.of(2026, 11, 8), cash.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Cinema", 3000, "PLN", LocalDate.of(2026, 11, 15), cash.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Present", 5000, "PLN", LocalDate.of(2026, 11, 5), jar.id, income.id, null))
         balances.saveBalanceEntry(null, BalanceEntryInput(cash.id, LocalDate.of(2026, 11, 1), 30000, "PLN"))
         balances.saveBalanceEntry(null, BalanceEntryInput(jar.id, LocalDate.of(2026, 11, 10), 20000, "PLN"))
 
@@ -726,13 +726,13 @@ class FinanseDatabaseTest {
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
         val date = LocalDate.of(2026, 11, 15)
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Trip")
         val trip = groups.observeGroups().first().single()
-        transactions.addTransaction(TransactionInput("Kino", 3000, "PLN", date, revolut.id, expense.id, trip.id))
-        val kept = transactions.addTransaction(TransactionInput("Chleb", 500, "PLN", date, cash.id, expense.id, null))
-        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 10000, "PLN", revolut.id, 10000, "PLN"))
+        transactions.addTransaction(TransactionInput("Cinema", 3000, "PLN", date, revolut.id, expense.id, trip.id))
+        val kept = transactions.addTransaction(TransactionInput("Bread", 500, "PLN", date, cash.id, expense.id, null))
+        transfers.addTransfer(TransferInput("Recharge", date, cash.id, 10000, "PLN", revolut.id, 10000, "PLN"))
         transfers.addTransfer(TransferInput(null, date, revolut.id, 2000, "PLN", broker.id, 2000, "PLN"))
-        transfers.addTransfer(TransferInput("Wpłata", date, cash.id, 700, "PLN", broker.id, 700, "PLN"))
+        transfers.addTransfer(TransferInput("Deposit", date, cash.id, 700, "PLN", broker.id, 700, "PLN"))
         balances.saveBalanceEntry(null, BalanceEntryInput(revolut.id, date, 7000, "PLN"))
         imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("REVOLUT", PayeeRuleTarget.OwnAccount(revolut.id)))))
 
@@ -743,15 +743,15 @@ class FinanseDatabaseTest {
         assertEquals(listOf("Gotówka", "XTB"), accounts.observeAccounts().first().map { it.name })
         assertEquals(
             setOf(
-                Triple("Chleb", cash.id, TransactionType.EXPENSE),
+                Triple("Bread", cash.id, TransactionType.EXPENSE),
                 // The top-up left cash, and the money sent on reached the broker.
-                Triple("Doładowanie", cash.id, TransactionType.EXPENSE),
+                Triple("Recharge", cash.id, TransactionType.EXPENSE),
                 Triple("Revolut", broker.id, TransactionType.INCOME),
             ),
             allTransactions().map { Triple(it.title, it.accountId, it.type) }.toSet(),
         )
-        assertEquals(kept, allTransactions().single { it.title == "Chleb" }.id)
-        assertEquals(listOf("Wpłata"), allTransfers().map { it.title })
+        assertEquals(kept, allTransactions().single { it.title == "Bread" }.id)
+        assertEquals(listOf("Deposit"), allTransfers().map { it.title })
         assertTrue(balances.observeBalanceEntries().first().isEmpty())
         assertTrue(imports.getPayeeRules().isEmpty())
         assertTrue(groups.observeGroups().first().isEmpty())
@@ -763,8 +763,8 @@ class FinanseDatabaseTest {
         accounts.addAccount("Revolut")
         val revolut = accounts.observeAccounts().first().single { it.name == "Revolut" }
         val date = LocalDate.of(2026, 11, 15)
-        transfers.addTransfer(TransferInput("Doładowanie", date, cash.id, 10000, "PLN", revolut.id, 9900, "PLN"))
-        transfers.addTransfer(TransferInput("Wpłata", date, cash.id, 700, "PLN", broker.id, 700, "PLN"))
+        transfers.addTransfer(TransferInput("Recharge", date, cash.id, 10000, "PLN", revolut.id, 9900, "PLN"))
+        transfers.addTransfer(TransferInput("Deposit", date, cash.id, 700, "PLN", broker.id, 700, "PLN"))
         // Merging Revolut into cash leaves its top-up, paid with a fee, as a transfer from cash to itself.
         accounts.deleteAccount(revolut.id, replacementId = cash.id)
 
@@ -774,7 +774,7 @@ class FinanseDatabaseTest {
         accounts.deleteAccountWithEntries(cash.id, expenseCategoryId = null, incomeCategoryId = income.id)
 
         assertEquals(listOf("XTB"), accounts.observeAccounts().first().map { it.name })
-        assertEquals(listOf(Triple("Wpłata", broker.id, TransactionType.INCOME)), allTransactions().map { Triple(it.title, it.accountId, it.type) })
+        assertEquals(listOf(Triple("Deposit", broker.id, TransactionType.INCOME)), allTransactions().map { Triple(it.title, it.accountId, it.type) })
         assertTrue(allTransfers().isEmpty())
     }
 
@@ -817,7 +817,7 @@ class FinanseDatabaseTest {
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 15)
         listOf("EUR", "USD", "CHF").forEach { currencies.addCurrency(it) }
-        transactions.addTransaction(TransactionInput("Muzeum", 1200, "EUR", date, cash.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Museum", 1200, "EUR", date, cash.id, expense.id, null))
         transfers.addTransfer(TransferInput(null, date, cash.id, 400, "PLN", broker.id, 100, "USD"))
 
         assertEquals(
@@ -835,7 +835,7 @@ class FinanseDatabaseTest {
         val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()
         val used = allTransactions().first().categoryId
         val other = if (used == entertainment.id) grocery else entertainment
-        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("KINO", PayeeRuleTarget.Category(used)))))
+        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("CINEMA", PayeeRuleTarget.Category(used)))))
         assertEquals(3, categories.countCategoryUses(used))
 
         categories.deleteCategory(used, replacementId = other.id)
@@ -850,26 +850,26 @@ class FinanseDatabaseTest {
         val account = accounts.observeAccounts().first().single()
         val (entertainment, grocery) = categories.observeCategories(TransactionType.EXPENSE).first()
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
-        groups.addGroup("Kino")
-        groups.addGroup("Wyjazd")
+        groups.addGroup("Cinema")
+        groups.addGroup("Trip")
         val (cinema, trip) = groups.observeGroups().first().sortedBy { it.name }
         val date = LocalDate.of(2026, 11, 5)
-        transactions.addTransaction(TransactionInput("Bilety", 5000, "PLN", date, account.id, entertainment.id, cinema.id))
-        transactions.addTransaction(TransactionInput("Koncert", 9000, "PLN", date, account.id, entertainment.id, trip.id))
-        transactions.addTransaction(TransactionInput("Obiad", 4000, "PLN", date, account.id, grocery.id, trip.id))
-        transactions.addTransaction(TransactionInput("Zwrot za bilety", 5000, "PLN", date, account.id, income.id, null))
+        transactions.addTransaction(TransactionInput("Tickets", 5000, "PLN", date, account.id, entertainment.id, cinema.id))
+        transactions.addTransaction(TransactionInput("Concert", 9000, "PLN", date, account.id, entertainment.id, trip.id))
+        transactions.addTransaction(TransactionInput("Lunch", 4000, "PLN", date, account.id, grocery.id, trip.id))
+        transactions.addTransaction(TransactionInput("Ticket refund", 5000, "PLN", date, account.id, income.id, null))
         val byTitle = allTransactions().associateBy { it.title }
-        val refund = byTitle.getValue("Zwrot za bilety").id
-        refunds.setLinksOfIncome(refund, listOf(RefundLink(refund, byTitle.getValue("Bilety").id, 5000)))
-        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("KINO", PayeeRuleTarget.Category(entertainment.id)))))
+        val refund = byTitle.getValue("Ticket refund").id
+        refunds.setLinksOfIncome(refund, listOf(RefundLink(refund, byTitle.getValue("Tickets").id, 5000)))
+        imports.saveImport(ImportBatch(rules = listOf(NewPayeeRule("CINEMA", PayeeRuleTarget.Category(entertainment.id)))))
 
         categories.deleteCategoryWithTransactions(entertainment.id)
 
         assertEquals(listOf(grocery), categories.observeCategories(TransactionType.EXPENSE).first())
-        assertEquals(setOf("Obiad", "Zwrot za bilety"), allTransactions().map { it.title }.toSet())
+        assertEquals(setOf("Lunch", "Ticket refund"), allTransactions().map { it.title }.toSet())
         assertEquals(emptyList<RefundLink>(), refunds.getLinksOfIncome(refund))
         // The cinema group is left empty and goes; the trip still has the dinner.
-        assertEquals(listOf("Wyjazd"), groups.observeGroups().first().map { it.name })
+        assertEquals(listOf("Trip"), groups.observeGroups().first().map { it.name })
         assertTrue(imports.getPayeeRules().isEmpty())
     }
 
@@ -892,10 +892,10 @@ class FinanseDatabaseTest {
 
         transfers.updateTransfer(
             saved.id,
-            TransferInput("Wpłata", date, cash.id, 1000, "PLN", broker.id, 1000, "PLN"),
+            TransferInput("Deposit", date, cash.id, 1000, "PLN", broker.id, 1000, "PLN"),
         )
         val updated = transfers.getTransfer(saved.id)!!
-        assertEquals("Wpłata", updated.title)
+        assertEquals("Deposit", updated.title)
         assertEquals(1000L, updated.receivedAmountMinor)
         assertEquals("PLN", updated.receivedCurrencyCode)
 
@@ -963,22 +963,22 @@ class FinanseDatabaseTest {
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
         val date = LocalDate.of(2026, 11, 14)
-        transactions.addTransaction(TransactionInput("Koncert", 20000, "PLN", date, bank.id, expense.id, null))
-        transactions.addTransaction(TransactionInput("Od Ani", 5000, "PLN", date, bank.id, income.id, null))
+        transactions.addTransaction(TransactionInput("Concert", 20000, "PLN", date, bank.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("From Ania", 5000, "PLN", date, bank.id, income.id, null))
         val saved = allTransactions().associateBy { it.title }
-        val concert = saved.getValue("Koncert").id
-        val fromAnia = saved.getValue("Od Ani").id
+        val concert = saved.getValue("Concert").id
+        val fromAnia = saved.getValue("From Ania").id
 
         imports.saveImport(
             ImportBatch(
                 transactions = listOf(
                     ImportedTransaction(
-                        TransactionInput("Zwrot", 8000, "PLN", date, bank.id, income.id, null),
+                        TransactionInput("Refund", 8000, "PLN", date, bank.id, income.id, null),
                         "ing:1",
                         linkedExpenses = listOf(LinkToSaved(concert, 8000)),
                     ),
                     ImportedTransaction(
-                        TransactionInput("Bilet", 6000, "PLN", date, bank.id, expense.id, null),
+                        TransactionInput("Ticket", 6000, "PLN", date, bank.id, expense.id, null),
                         "ing:2",
                         linkedIncomes = listOf(LinkToSaved(fromAnia, 3000)),
                     ),
@@ -988,7 +988,7 @@ class FinanseDatabaseTest {
 
         val byTitle = allTransactions().associateBy { it.title }
         assertEquals(
-            setOf(RefundLink(byTitle.getValue("Zwrot").id, concert, 8000), RefundLink(fromAnia, byTitle.getValue("Bilet").id, 3000)),
+            setOf(RefundLink(byTitle.getValue("Refund").id, concert, 8000), RefundLink(fromAnia, byTitle.getValue("Ticket").id, 3000)),
             refunds.getAllLinks().toSet(),
         )
     }
@@ -1012,13 +1012,13 @@ class FinanseDatabaseTest {
         val transaction = allTransactions().single()
         transactions.updateTransaction(
             transaction.id,
-            TransactionInput("Zakupy", 1300, "PLN", date, bank.id, expense.id, null),
+            TransactionInput("Shopping", 1300, "PLN", date, bank.id, expense.id, null),
         )
         val transfer = allTransfers().single()
-        transfers.updateTransfer(transfer.id, TransferInput("Wpłata", date, bank.id, 200, "PLN", broker.id, 200, "PLN"))
+        transfers.updateTransfer(transfer.id, TransferInput("Deposit", date, bank.id, 200, "PLN", broker.id, 200, "PLN"))
 
-        assertEquals("Zakupy", transactions.getTransaction(transaction.id)!!.title)
-        assertEquals("Wpłata", transfers.getTransfer(transfer.id)!!.title)
+        assertEquals("Shopping", transactions.getTransaction(transaction.id)!!.title)
+        assertEquals("Deposit", transfers.getTransfer(transfer.id)!!.title)
         assertEquals(setOf("ing:1", "ing:2", "rev:2"), imports.findImportedKeys(listOf("ing:1", "ing:2", "rev:2")))
     }
 
@@ -1027,7 +1027,7 @@ class FinanseDatabaseTest {
         val (bank, broker) = twoAccounts()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 14)
-        transactions.addTransaction(TransactionInput("Kawa", 900, "PLN", date, bank.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Coffee", 900, "PLN", date, bank.id, expense.id, null))
         transfers.addTransfer(TransferInput(null, date, bank.id, 100, "PLN", broker.id, 100, "PLN"))
         val transaction = allTransactions().single()
         val transfer = allTransfers().single()
@@ -1049,7 +1049,7 @@ class FinanseDatabaseTest {
             setOf("ing:9", "ing:10", "rev:10"),
             imports.findImportedKeys(listOf("ing:9", "ing:10", "rev:10")),
         )
-        assertEquals("Kawa", transactions.getTransaction(transaction.id)!!.title)
+        assertEquals("Coffee", transactions.getTransaction(transaction.id)!!.title)
     }
 
     @Test
@@ -1057,7 +1057,7 @@ class FinanseDatabaseTest {
         val (bank, _) = twoAccounts()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val date = LocalDate.of(2026, 11, 14)
-        val input = TransactionInput("Kawa", 900, "PLN", date, bank.id, expense.id, null)
+        val input = TransactionInput("Coffee", 900, "PLN", date, bank.id, expense.id, null)
 
         // The second row repeats the first one's key, which the database refuses.
         val result = runCatching {
@@ -1082,7 +1082,7 @@ class FinanseDatabaseTest {
         imports.saveImport(
             ImportBatch(
                 rules = listOf(
-                    NewPayeeRule("żabka", PayeeRuleTarget.Category(entertainment.id), title = "Przekąski"),
+                    NewPayeeRule("żabka", PayeeRuleTarget.Category(entertainment.id), title = "Snacks"),
                     NewPayeeRule("Revolut**", PayeeRuleTarget.OwnAccount(broker.id)),
                 ),
             ),
@@ -1135,12 +1135,12 @@ class FinanseDatabaseTest {
         assertFalse(imports.savePayeeRule(null, NewPayeeRule("Żabka", PayeeRuleTarget.OwnAccount(broker.id))))
         assertFalse(imports.savePayeeRule(zabka.id, NewPayeeRule("xtb", PayeeRuleTarget.Category(expense.id))))
         assertTrue(
-            imports.savePayeeRule(zabka.id, NewPayeeRule("ŻABKA NR 1", PayeeRuleTarget.OwnAccount(broker.id), " Sklep ")),
+            imports.savePayeeRule(zabka.id, NewPayeeRule("ŻABKA NR 1", PayeeRuleTarget.OwnAccount(broker.id), " Shop ")),
         )
 
         assertEquals(
             setOf(
-                PayeeRule(zabka.id, "ŻABKA NR 1", PayeeRuleTarget.OwnAccount(broker.id), "Sklep"),
+                PayeeRule(zabka.id, "ŻABKA NR 1", PayeeRuleTarget.OwnAccount(broker.id), "Shop"),
                 imports.getPayeeRules().single { it.keyword == "XTB" },
             ),
             imports.getPayeeRules().toSet(),
@@ -1196,7 +1196,7 @@ class FinanseDatabaseTest {
         )
         val other = TableProfile(
             id = "custom-2",
-            bankName = "Inny",
+            bankName = "Other bank",
             date = "Dzień",
             amount = "Ile",
             fixedCurrency = "PLN",
@@ -1206,12 +1206,12 @@ class FinanseDatabaseTest {
         imports.saveProfile(other)
 
         val saved = imports.saveProfile(
-            first.copy(id = "custom-3", bankName = "Bank poprawiony", description = listOf("Opis")),
+            first.copy(id = "custom-3", bankName = "Bank corrected", description = listOf("Opis")),
         )
 
         assertEquals("custom-1", saved.id)
         assertEquals(
-            listOf("Bank poprawiony" to listOf("Opis"), "Inny" to emptyList<String>()),
+            listOf("Bank corrected" to listOf("Opis"), "Other bank" to emptyList<String>()),
             imports.getSavedProfiles().map { it.bankName to it.description },
         )
     }
@@ -1260,8 +1260,8 @@ class FinanseDatabaseTest {
         val account = accounts.observeAccounts().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
-        transactions.addTransaction(TransactionInput("Prezent", 20000, "PLN", LocalDate.of(2026, 11, 20), account.id, expense.id, null))
-        transactions.addTransaction(TransactionInput("Od mamy", 25000, "PLN", LocalDate.of(2026, 12, 2), account.id, income.id, null))
+        transactions.addTransaction(TransactionInput("Present", 20000, "PLN", LocalDate.of(2026, 11, 20), account.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("From Mum", 25000, "PLN", LocalDate.of(2026, 12, 2), account.id, income.id, null))
         val (fromMum, present) = allTransactions()
         val link = RefundLink(fromMum.id, present.id, 20000)
 
@@ -1279,7 +1279,7 @@ class FinanseDatabaseTest {
         // Editing a transaction keeps its links; deleting one drops them.
         transactions.updateTransaction(
             present.id,
-            TransactionInput("Prezent dla mamy", 20000, "PLN", present.date, account.id, expense.id, null),
+            TransactionInput("Present for Mum", 20000, "PLN", present.date, account.id, expense.id, null),
         )
         assertEquals(1, refunds.getLinksOfIncome(fromMum.id).size)
         transactions.deleteTransaction(present.id)
@@ -1292,12 +1292,12 @@ class FinanseDatabaseTest {
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
         val day = LocalDate.of(2026, 12, 2)
-        transactions.addTransaction(TransactionInput("Koncert", 20000, "PLN", day, account.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Concert", 20000, "PLN", day, account.id, expense.id, null))
         transactions.addTransaction(TransactionInput("Netflix", 6000, "PLN", day, account.id, expense.id, null))
-        transactions.addTransaction(TransactionInput("Od Ani", 25000, "PLN", day, account.id, income.id, null))
+        transactions.addTransaction(TransactionInput("From Ania", 25000, "PLN", day, account.id, income.id, null))
         val byTitle = allTransactions().associateBy { it.title }
-        val fromAnia = byTitle.getValue("Od Ani").id
-        val concert = byTitle.getValue("Koncert").id
+        val fromAnia = byTitle.getValue("From Ania").id
+        val concert = byTitle.getValue("Concert").id
         val netflix = byTitle.getValue("Netflix").id
         refunds.setLinksOfIncome(fromAnia, listOf(RefundLink(fromAnia, concert, 10000), RefundLink(fromAnia, netflix, 3000)))
 
@@ -1316,8 +1316,8 @@ class FinanseDatabaseTest {
         val income = categories.observeCategories(TransactionType.INCOME).first().first()
         currencies.addCurrency("EUR")
         val paidOn = LocalDate.of(2026, 12, 2)
-        transactions.addTransaction(TransactionInput("Koncert", 5000, "EUR", LocalDate.of(2026, 11, 20), account.id, expense.id, null))
-        transactions.addTransaction(TransactionInput("Od Ani", 10000, "PLN", paidOn, account.id, income.id, null))
+        transactions.addTransaction(TransactionInput("Concert", 5000, "EUR", LocalDate.of(2026, 11, 20), account.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("From Ania", 10000, "PLN", paidOn, account.id, income.id, null))
         val (fromAnia, concert) = allTransactions()
 
         refunds.setLinksOfIncome(fromAnia.id, listOf(RefundLink(fromAnia.id, concert.id, 10000)))

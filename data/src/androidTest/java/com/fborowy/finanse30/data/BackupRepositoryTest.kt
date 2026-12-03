@@ -57,32 +57,32 @@ class BackupRepositoryTest {
 
     @Test
     fun aSavedBackupHoldsWhatWasJustAddedAndTheDatabaseVersion() = runBlocking {
-        accounts().addAccount("Konto testowe")
+        accounts().addAccount("Test account")
 
         val saved = File(workDir, "saved.db").apply { writeBytes(save()) }
 
         SQLiteDatabase.openDatabase(saved.path, null, SQLiteDatabase.OPEN_READONLY).use { copy ->
             assertEquals(FinanseDatabase.VERSION, copy.version)
-            assertTrue(accountNames(copy).toString(), "Konto testowe" in accountNames(copy))
+            assertTrue(accountNames(copy).toString(), "Test account" in accountNames(copy))
         }
         assertEquals(listOf("saved.db"), workDir.list()?.toList())
     }
 
     @Test
     fun restoringABackupBringsBackItsDataAndKeepsTheReplacedDataBesideIt() = runBlocking {
-        accounts().addAccount("Konto testowe")
+        accounts().addAccount("Test account")
         val backup = save()
-        accounts().addAccount("Po kopii")
+        accounts().addAccount("After backup")
 
         assertEquals(RestoreResult.RESTORED, backups.restore(backup.inputStream()))
 
         open()
         val names = accounts().observeAccounts().first().map { it.name }
-        assertTrue(names.toString(), "Konto testowe" in names)
-        assertFalse(names.toString(), "Po kopii" in names)
+        assertTrue(names.toString(), "Test account" in names)
+        assertFalse(names.toString(), "After backup" in names)
         val replaced = File(databaseFile.parentFile, "backup-test-before-restore.db")
         SQLiteDatabase.openDatabase(replaced.path, null, SQLiteDatabase.OPEN_READONLY).use { copy ->
-            assertTrue("Po kopii" in accountNames(copy))
+            assertTrue("After backup" in accountNames(copy))
         }
         assertEquals(emptyList<String>(), workDir.list()?.toList())
     }
@@ -91,7 +91,7 @@ class BackupRepositoryTest {
     fun undoingARestoreBringsBackTheDataItReplacedOnce() = runBlocking {
         assertNull(backups.lastRestoreDate())
         val backup = save()
-        accounts().addAccount("Przed przywróceniem")
+        accounts().addAccount("Before restore")
         backups.restore(backup.inputStream())
         open()
         assertEquals(LocalDate.now(), backups.lastRestoreDate())
@@ -99,20 +99,20 @@ class BackupRepositoryTest {
         assertEquals(RestoreResult.RESTORED, backups.undoRestore())
 
         open()
-        assertTrue("Przed przywróceniem" in accounts().observeAccounts().first().map { it.name })
+        assertTrue("Before restore" in accounts().observeAccounts().first().map { it.name })
         assertNull(backups.lastRestoreDate())
         assertEquals(RestoreResult.NOT_A_BACKUP, backups.undoRestore())
-        assertTrue("Przed przywróceniem" in accounts().observeAccounts().first().map { it.name })
+        assertTrue("Before restore" in accounts().observeAccounts().first().map { it.name })
     }
 
     @Test
     fun aFileThatIsNotABackupChangesNothing() = runBlocking {
-        accounts().addAccount("Konto testowe")
+        accounts().addAccount("Test account")
 
         val result = backups.restore("Data;Kwota\n2026-12-01;-12,50\n".byteInputStream())
 
         assertEquals(RestoreResult.NOT_A_BACKUP, result)
-        assertTrue("Konto testowe" in accounts().observeAccounts().first().map { it.name })
+        assertTrue("Test account" in accounts().observeAccounts().first().map { it.name })
     }
 
     @Test
@@ -121,21 +121,21 @@ class BackupRepositoryTest {
         SQLiteDatabase.openDatabase(newer.path, null, SQLiteDatabase.OPEN_READWRITE).use {
             it.version = FinanseDatabase.VERSION + 1
         }
-        accounts().addAccount("Konto testowe")
+        accounts().addAccount("Test account")
 
         assertEquals(RestoreResult.FROM_NEWER_VERSION, backups.restore(newer.readBytes().inputStream()))
-        assertTrue("Konto testowe" in accounts().observeAccounts().first().map { it.name })
+        assertTrue("Test account" in accounts().observeAccounts().first().map { it.name })
     }
 
     @Test
     fun aBackupFromTheFirstVersionIsMigratedWhenTheAppOpensIt() = runBlocking {
-        helper.createDatabase(OLD_DATABASE, 1).use { it.execSQL("INSERT INTO sources (id, name) VALUES (1, 'Stare konto')") }
+        helper.createDatabase(OLD_DATABASE, 1).use { it.execSQL("INSERT INTO sources (id, name) VALUES (1, 'Old account')") }
         val oldBackup = context.getDatabasePath(OLD_DATABASE).readBytes()
 
         assertEquals(RestoreResult.RESTORED, backups.restore(oldBackup.inputStream()))
 
         open()
-        assertEquals(listOf("Stare konto"), accounts().observeAccounts().first().map { it.name })
+        assertEquals(listOf("Old account"), accounts().observeAccounts().first().map { it.name })
     }
 
     private suspend fun save(): ByteArray = ByteArrayOutputStream().also { backups.save(it) }.toByteArray()

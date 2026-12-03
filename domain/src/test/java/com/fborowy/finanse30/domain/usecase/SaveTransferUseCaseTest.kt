@@ -49,19 +49,19 @@ class SaveTransferUseCaseTest {
 
     @Test
     fun `choosing the same currency to receive ignores the received amount`() = runBlocking {
-        save(null, "Wpłata", "50", "PLN", "PLN", "999", bank, broker, date)
+        save(null, "Deposit", "50", "PLN", "PLN", "999", bank, broker, date)
 
         assertEquals(5000L, repository.added.single().receivedAmountMinor)
-        assertEquals("Wpłata", repository.added.single().title)
+        assertEquals("Deposit", repository.added.single().title)
     }
 
     @Test
     fun `a transfer into another currency keeps both amounts`() = runBlocking {
-        val result = save(7, " Wpłata na XTB ", "4 000", "PLN", "EUR", "925,40", bank, broker, date)
+        val result = save(7, " Deposit to XTB ", "4 000", "PLN", "EUR", "925,40", bank, broker, date)
 
         assertEquals(emptySet<TransferProblem>(), result)
         assertEquals(
-            listOf(7L to TransferInput("Wpłata na XTB", date, 1, 400000, "PLN", 2, 92540, "EUR")),
+            listOf(7L to TransferInput("Deposit to XTB", date, 1, 400000, "PLN", 2, 92540, "EUR")),
             repository.updated,
         )
         assertTrue(repository.added.isEmpty())

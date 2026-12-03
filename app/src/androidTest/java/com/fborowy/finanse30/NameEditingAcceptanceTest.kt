@@ -31,9 +31,9 @@ class NameEditingAcceptanceTest {
 
     @Test
     fun renamingACategoryToATakenNameMergesItAndDeletingItMovesItsExpenses() {
-        val food = named("Jedzenie")
-        val shopping = named("Sklep")
-        val title = named("Obiad")
+        val food = named("Food")
+        val shopping = named("Shop")
+        val title = named("Lunch")
 
         openCategories()
         addName(R.string.categories_new, food)

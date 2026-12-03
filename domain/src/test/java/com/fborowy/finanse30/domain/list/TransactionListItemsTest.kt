@@ -16,7 +16,7 @@ import org.junit.Test
 
 class TransactionListItemsTest {
 
-    private val trip = TransactionGroup(7, "Wyjazd")
+    private val trip = TransactionGroup(7, "Trip")
 
     private val shopping = transaction(id = 1, day = 1, amountMinor = 1000)
     private val rent = transaction(id = 4, day = 4, amountMinor = 2000)
@@ -164,7 +164,7 @@ class TransactionListItemsTest {
 
     @Test
     fun `a group with no transactions of the picked kinds has no row`() {
-        val holiday = TransactionGroup(8, "Wakacje")
+        val holiday = TransactionGroup(8, "Holiday")
         val ticket = transaction(id = 6, day = 6, amountMinor = 100, group = holiday)
 
         val items = buildListItems(transactions + ticket, emptyList(), TransactionSort.NEWEST, kinds = setOf(EntryKind.INCOME))
@@ -345,7 +345,7 @@ class TransactionListItemsTest {
 
     @Test
     fun `each group gets its own row`() {
-        val holiday = TransactionGroup(8, "Wakacje")
+        val holiday = TransactionGroup(8, "Holiday")
         val ticket = transaction(id = 6, day = 6, amountMinor = 100, group = holiday)
 
         val groups = buildListItems(transactions + ticket, emptyList(), TransactionSort.NEWEST)

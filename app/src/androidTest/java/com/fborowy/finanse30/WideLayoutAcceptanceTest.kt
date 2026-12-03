@@ -54,7 +54,7 @@ class WideLayoutAcceptanceTest {
 
     @Test
     fun theTabsMoveToARailAndTheListSitsBesideItsControls() {
-        val title = "Szeroki ${Random.nextInt(1000, 9999)}"
+        val title = "Wide ${Random.nextInt(1000, 9999)}"
         waitUntilExists(hasText(string(R.string.filter_all_accounts)))
 
         // The tabs are in a column at the left edge, not a bar along the bottom.
