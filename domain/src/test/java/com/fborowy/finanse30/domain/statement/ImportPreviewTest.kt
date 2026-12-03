@@ -573,8 +573,8 @@ class ImportPreviewTest {
             row("usd", -1000, currency = "USD"),
         )
         val before = preview(rows).rows.map {
-            // The user chose an expense for one row skipped for JPY, which clears its mark.
-            if (it.row.importKey == "jpyDecided") it.copy(decision = ImportDecision.Expense(grocery.id), missingCurrency = null) else it
+            // The user chose an expense with a category for one row skipped for JPY.
+            if (it.row.importKey == "jpyDecided") it.copy(decision = ImportDecision.Expense(grocery.id), isDecided = true) else it
         }
         val fresh = preview(rows, currencyCodes = setOf("PLN", "EUR", "JPY")).rows
 
@@ -590,14 +590,20 @@ class ImportPreviewTest {
     }
 
     @Test
-    fun `a side of an exchange the user decided on keeps both sides apart when the currency is added`() {
+    fun `a side of an exchange the user changed still joins the other side when the currency is added`() {
         val rows = listOf(exchangeRow("plnOut", -100000, "PLN", key = "t1"), exchangeRow("jpyIn", 1_000_000, "JPY", key = "t1"))
         val before = preview(rows).rows.map {
-            if (it.row.importKey == "plnOut") it.copy(decision = ImportDecision.Expense(fun_.id), missingCurrency = null) else it
+            // Changed to a transfer, which keeps the mark of the currency it was split for.
+            if (it.row.importKey == "plnOut") it.copy(decision = ImportDecision.Transfer(null), isDecided = true) else it
         }
+        assertEquals("JPY", before.first { it.row.importKey == "plnOut" }.missingCurrency)
         val fresh = preview(rows, currencyCodes = setOf("PLN", "JPY")).rows
 
-        assertEquals(before, resuggestWithCurrency(before, fresh, "JPY"))
+        val merged = resuggestWithCurrency(before, fresh, "JPY")
+
+        assertEquals(listOf("plnOut"), merged.map { it.row.importKey })
+        assertEquals(ImportDecision.Exchange, merged.single().decision)
+        assertEquals("jpyIn", merged.single().exchangeReceived?.importKey)
     }
 
     @Test

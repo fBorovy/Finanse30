@@ -391,6 +391,8 @@ class ImportAcceptanceTest {
         val boughtYen = string(R.string.import_split_exchange_title, "PLN", string(R.string.amount_plain, amount("1950,00"), "JPY"))
         composeRule.onNode(hasSetTextAction() and hasText(boughtYen)).performScrollTo().performTextReplacement(trip)
         Espresso.closeSoftKeyboard()
+        // Filled in, the row still says why it isn't an exchange, so JPY can still be added.
+        waitUntilExists(hasText(string(R.string.import_exchange_currency, "JPY")))
 
         composeRule.onNodeWithText(string(R.string.import_save)).performClick()
 

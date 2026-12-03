@@ -499,7 +499,7 @@ class ImportViewModel @Inject constructor(
                     when {
                         i == index -> other.copy(
                             problem = other.problem.takeUnless { it is ImportProblem.MissingTitle },
-                            preview = other.preview.copy(missingCurrency = null),
+                            preview = other.preview.copy(isDecided = true),
                         )
                         row.remember && keyword.isNotEmpty() && other.preview.rule == keyword && titles[i] == null ->
                             other.copy(preview = other.preview.copy(title = passedOn))
@@ -512,7 +512,8 @@ class ImportViewModel @Inject constructor(
 
     /**
      * Adds [code] to the currency list, and suggests again the rows suggested without it, such as
-     * rows skipped in it or the sides of an exchange into it. Rows the user decided on stay.
+     * rows skipped in it or the sides of an exchange into it. Rows the user decided on stay, except
+     * that the two sides of an exchange become one again.
      */
     fun addCurrency(code: String) {
         viewModelScope.launch {
@@ -657,8 +658,8 @@ class ImportViewModel @Inject constructor(
         }
     }
 
-    /** The row as the user decided it, so adding a currency no longer suggests it again. */
-    private fun ImportRowState.decided(): ImportRowState = copy(problem = null, preview = preview.copy(missingCurrency = null))
+    /** The row as the user decided it, which adding a currency leaves, unless it joins an exchange. */
+    private fun ImportRowState.decided(): ImportRowState = copy(problem = null, preview = preview.copy(isDecided = true))
 }
 
 enum class DecisionKind { TRANSACTION, TRANSFER, EXCHANGE, SKIP }

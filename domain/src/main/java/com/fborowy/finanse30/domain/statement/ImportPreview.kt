@@ -75,10 +75,12 @@ data class PreviewRow(
     val exchangeReceived: StatementRow? = null,
     /**
      * A currency not on the user's list, which the suggestion had to do without: [row]'s own, so it
-     * is skipped, or the other side's of its exchange, so it isn't suggested as an exchange. Adding
-     * the currency suggests the row again, until the user decides it, which clears this.
+     * is skipped, or the other side's of its exchange, so it isn't suggested as an exchange. It
+     * stays while the user changes the row, so the screen can still offer to add the currency.
      */
     val missingCurrency: String? = null,
+    /** True once the user changed the row, which a currency added later then leaves as it is. */
+    val isDecided: Boolean = false,
     /**
      * When [row] is the side on the list of an exchange split up for [missingCurrency], the other
      * side. The bank's text may name only one currency, such as "Exchanged to PLN" on both sides,
@@ -183,16 +185,18 @@ fun buildImportPreview(
 
 /**
  * The rows of [fresh], a preview prepared again after [currencyCode] was added to the list, in place
- * of the rows of [current] that were suggested without it. Rows the user decided on (with no
- * [PreviewRow.missingCurrency] left) or that miss another currency stay as they are, so when a side
- * of an exchange was decided on, both sides stay apart.
+ * of the rows of [current] that were suggested without it. Rows that miss another currency stay as
+ * they are, and so do rows the user decided on, such as a category chosen for a row in that
+ * currency. The two sides of an exchange split up for it become one exchange again even when the
+ * user decided on one, as being an exchange is what the currency was missing for.
  */
 fun resuggestWithCurrency(current: List<PreviewRow>, fresh: List<PreviewRow>, currencyCode: String): List<PreviewRow> {
     val currentByKey = current.flatMap { row -> row.importKeys().map { it to row } }.toMap()
     val kept = mutableSetOf<String>()
     return fresh.flatMap { row ->
         val before = row.importKeys().mapNotNull(currentByKey::get).distinct()
-        if (before.all { it.missingCurrency == currencyCode }) {
+        val missedIt = before.all { it.missingCurrency == currencyCode }
+        if (missedIt && (before.none { it.isDecided } || row.exchangeReceived != null)) {
             listOf(row)
         } else {
             before.filter { kept.add(it.row.importKey) }

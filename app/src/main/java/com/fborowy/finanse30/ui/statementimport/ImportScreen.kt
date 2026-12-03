@@ -507,7 +507,8 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
         }
     }
 
-    // Why the row was suggested this way. Adding the currency suggests it again.
+    // Why the row was suggested this way. It stays after the row is changed, so the currency can
+    // still be added, which makes an exchange split for it one again.
     val missing = preview.missingCurrency
     if (missing != null && missing !in state.currencies && missing !in currencies) {
         Row(verticalAlignment = Alignment.CenterVertically) {
