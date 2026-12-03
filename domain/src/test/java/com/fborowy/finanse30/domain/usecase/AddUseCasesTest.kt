@@ -91,6 +91,8 @@ class AddUseCasesTest {
         override suspend fun getAllLinks(): List<RefundLink> = emptyList()
         override suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink> = emptyList()
         override suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>) = Unit
+        override suspend fun getLinksOfExpense(expenseId: Long): List<RefundLink> = emptyList()
+        override suspend fun setLinksOfExpense(expenseId: Long, links: List<RefundLink>) = Unit
     }
 
     private object NoRates : ExchangeRateRepository {

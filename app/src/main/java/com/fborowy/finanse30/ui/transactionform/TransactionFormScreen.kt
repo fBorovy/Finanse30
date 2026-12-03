@@ -555,7 +555,7 @@ private fun errorField(problem: TransactionProblem): ErrorField? = when (problem
     TransactionProblem.MISSING_CURRENCY -> ErrorField.CURRENCY
     TransactionProblem.MISSING_ACCOUNT -> ErrorField.ACCOUNT
     TransactionProblem.MISSING_CATEGORY -> ErrorField.CATEGORY
-    TransactionProblem.INVALID_REFUNDS, TransactionProblem.PAID_BACK_EXPENSE_CHANGED -> null
+    TransactionProblem.INVALID_REFUNDS, TransactionProblem.INVALID_COVERS, TransactionProblem.PAID_BACK_EXPENSE_CHANGED -> null
 }
 
 private fun transferErrorField(problem: TransferProblem): ErrorField = when (problem) {
@@ -576,7 +576,7 @@ private fun errorMessage(problem: TransactionProblem): Int = when (problem) {
     TransactionProblem.MISSING_CURRENCY -> R.string.error_missing_currency
     TransactionProblem.MISSING_ACCOUNT -> R.string.error_missing_account
     TransactionProblem.MISSING_CATEGORY -> R.string.error_missing_category
-    TransactionProblem.INVALID_REFUNDS -> R.string.error_refunds_invalid
+    TransactionProblem.INVALID_REFUNDS, TransactionProblem.INVALID_COVERS -> R.string.error_refunds_invalid
     TransactionProblem.AMOUNT_BELOW_PAID_BACK -> R.string.error_amount_below_paid_back
     TransactionProblem.PAID_BACK_EXPENSE_CHANGED -> R.string.error_paid_back_expense_changed
 }

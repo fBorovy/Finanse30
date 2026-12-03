@@ -126,3 +126,67 @@ fun checkRefunds(
 
 private fun List<RefundLink>.sumBy(key: (RefundLink) -> Long, amount: (RefundLink) -> Long): Map<Long, Long> =
     groupBy(key).mapValues { (_, items) -> items.fold(0L) { sum, item -> Math.addExact(sum, amount(item)) } }
+
+/** Why the amount typed for one income covering an expense can't be saved. */
+enum class CoverProblem {
+    /** Not a positive amount. */
+    INVALID_AMOUNT,
+
+    /** The income is in another currency than the expense, and there's no rate yet to convert it. */
+    NO_RATE,
+
+    /** More than is left of the income, after what it covers of other expenses. */
+    MORE_THAN_LEFT,
+}
+
+/** What's wrong with the incomes covering an expense: per income, and whether together they exceed it. */
+data class CoverProblems(val byIncomeId: Map<Long, CoverProblem>, val moreThanExpense: Boolean) {
+    val isEmpty: Boolean get() = byIncomeId.isEmpty() && !moreThanExpense
+
+    companion object {
+        val NONE = CoverProblems(emptyMap(), moreThanExpense = false)
+    }
+}
+
+/** One income covering an expense, with the amount typed for it in the income's currency; null when it can't be read. */
+data class CoverDraft(val income: Transaction, val amountMinor: Long?)
+
+/**
+ * Checks covering an expense of [expenseAmountMinor] in [expenseCurrencyCode] with [drafts], the
+ * same links as an income's paybacks seen from the expense: each amount is in its income's
+ * currency, and an income in another currency covers what it comes to at [rates] on its date.
+ * [otherLinks] are the links of every other expense, which leave less of each income to cover with.
+ * An unknown expense amount or currency isn't checked, as the form reports it on its own.
+ */
+fun checkCovers(
+    expenseAmountMinor: Long?,
+    expenseCurrencyCode: String?,
+    drafts: List<CoverDraft>,
+    otherLinks: List<RefundLink>,
+    rates: Rates,
+): CoverProblems {
+    val others = Refunds(otherLinks, rates)
+    var covered = 0L
+    var isComplete = true
+    val byIncomeId = drafts.mapNotNull { (income, amount) ->
+        val problem = when {
+            amount == null || amount <= 0 -> CoverProblem.INVALID_AMOUNT
+            amount > income.amountMinor - others.usedOf(income.id) -> CoverProblem.MORE_THAN_LEFT
+            expenseCurrencyCode == null -> null
+            else -> {
+                val inExpenseCurrency = rates.convert(CurrencyAmount(income.currencyCode, amount), income.date, expenseCurrencyCode)
+                if (inExpenseCurrency == null) {
+                    CoverProblem.NO_RATE
+                } else {
+                    covered = Math.addExact(covered, inExpenseCurrency)
+                    null
+                }
+            }
+        }
+        if (problem != null) isComplete = false
+        problem?.let { income.id to it }
+    }.toMap()
+    // Only amounts that could be converted count, so a wrong one isn't also reported as too much.
+    val moreThanExpense = expenseAmountMinor != null && expenseCurrencyCode != null && isComplete && covered > expenseAmountMinor
+    return CoverProblems(byIncomeId, moreThanExpense)
+}

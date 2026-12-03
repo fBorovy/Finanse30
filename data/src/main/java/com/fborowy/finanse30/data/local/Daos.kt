@@ -549,8 +549,14 @@ internal interface RefundLinkDao {
     @Query("$REFUND_LINK_ROWS WHERE l.incomeId = :incomeId")
     suspend fun getByIncome(incomeId: Long): List<RefundLinkRow>
 
+    @Query("$REFUND_LINK_ROWS WHERE l.expenseId = :expenseId")
+    suspend fun getByExpense(expenseId: Long): List<RefundLinkRow>
+
     @Query("DELETE FROM refund_links WHERE incomeId = :incomeId")
     suspend fun deleteByIncome(incomeId: Long)
+
+    @Query("DELETE FROM refund_links WHERE expenseId = :expenseId")
+    suspend fun deleteByExpense(expenseId: Long)
 
     @Insert
     suspend fun insertAll(links: List<RefundLinkEntity>)

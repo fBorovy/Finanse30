@@ -236,6 +236,11 @@ interface RefundRepository {
 
     /** Replaces what the income with [incomeId] pays back with [links], which all belong to it. */
     suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>)
+
+    suspend fun getLinksOfExpense(expenseId: Long): List<RefundLink>
+
+    /** Replaces what covers the expense with [expenseId] with [links], which all belong to it. */
+    suspend fun setLinksOfExpense(expenseId: Long, links: List<RefundLink>)
 }
 
 interface TransferRepository {

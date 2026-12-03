@@ -10,6 +10,10 @@ import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.CoverDraft
+import com.fborowy.finanse30.domain.money.CoverProblem
+import com.fborowy.finanse30.domain.money.CoverProblems
+import com.fborowy.finanse30.domain.money.checkCovers
 import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.RefundDraft
 import com.fborowy.finanse30.domain.money.RefundProblem
@@ -49,6 +53,11 @@ class SaveTransactionRefundsTest {
         override suspend fun getLinksOfIncome(incomeId: Long): List<RefundLink> = links.filter { it.incomeId == incomeId }
         override suspend fun setLinksOfIncome(incomeId: Long, links: List<RefundLink>) {
             this.links.removeAll { it.incomeId == incomeId }
+            this.links.addAll(links)
+        }
+        override suspend fun getLinksOfExpense(expenseId: Long): List<RefundLink> = links.filter { it.expenseId == expenseId }
+        override suspend fun setLinksOfExpense(expenseId: Long, links: List<RefundLink>) {
+            this.links.removeAll { it.expenseId == expenseId }
             this.links.addAll(links)
         }
     }
@@ -232,6 +241,103 @@ class SaveTransactionRefundsTest {
         assertEquals(
             mapOf(euroTrip.id to RefundProblem.MORE_THAN_LEFT),
             checkRefunds(50000, "PLN", date, listOf(RefundDraft(euroTrip, 40400)), emptyList(), rates).byExpenseId,
+        )
+    }
+
+    private suspend fun saveExpense(id: Long?, amount: String, vararg covers: CoverInput, currency: String = "PLN") =
+        save(id, "Koncert", amount, currency, account, shopping, date, null, covers = covers.toList())
+
+    @Test
+    fun `a new expense is saved with the incomes covering it`() = runBlocking {
+        transactions.stored[7] = income(id = 7, amountMinor = 5000)
+        transactions.stored[8] = income(id = 8, amountMinor = 3000)
+
+        val result = saveExpense(null, "120", CoverInput(7, "50"), CoverInput(8, "30"))
+
+        assertEquals(emptySet<TransactionProblem>(), result)
+        assertEquals(listOf(RefundLink(7, 100, 5000), RefundLink(8, 100, 3000)), refunds.links)
+    }
+
+    @Test
+    fun `editing an expense replaces what covers it and keeps what its incomes cover elsewhere`() = runBlocking {
+        transactions.stored[7] = income(id = 7, amountMinor = 6000)
+        refunds.links += RefundLink(incomeId = 7, expenseId = present.id, amountMinor = 2000)
+        refunds.links += RefundLink(incomeId = 7, expenseId = subscription.id, amountMinor = 1000)
+
+        // Its own 20 zł doesn't count against the income, the subscription's 10 zł does.
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "50"))))
+        assertEquals(listOf(RefundLink(7, subscription.id, 1000), RefundLink(7, present.id, 5000)), refunds.links)
+    }
+
+    @Test
+    fun `covers that don't add up are reported and nothing is saved`() = runBlocking {
+        transactions.stored[7] = income(id = 7, amountMinor = 5000)
+        refunds.links += RefundLink(incomeId = 7, expenseId = subscription.id, amountMinor = 4000)
+
+        // Only 10 zł of the income is left after the subscription.
+        assertEquals(setOf(TransactionProblem.INVALID_COVERS), saveExpense(null, "100", CoverInput(7, "20")))
+        // More than the expense.
+        transactions.stored[8] = income(id = 8, amountMinor = 9000)
+        assertEquals(setOf(TransactionProblem.INVALID_COVERS), saveExpense(null, "50", CoverInput(8, "60")))
+        // Lowering a covered expense below its covers.
+        refunds.links += RefundLink(incomeId = 8, expenseId = present.id, amountMinor = 9000)
+        assertEquals(
+            setOf(TransactionProblem.INVALID_COVERS),
+            save(present.id, "Prezent", "80", "PLN", account, shopping, date, null, covers = listOf(CoverInput(8, "90"))),
+        )
+        assertEquals(2, refunds.links.size)
+    }
+
+    @Test
+    fun `a covered expense becomes an income only once nothing covers it`() = runBlocking {
+        transactions.stored[7] = income(id = 7, amountMinor = 5000)
+        refunds.links += RefundLink(incomeId = 7, expenseId = present.id, amountMinor = 5000)
+
+        assertEquals(
+            setOf(TransactionProblem.PAID_BACK_EXPENSE_CHANGED),
+            save(present.id, "Prezent", "200", "PLN", account, salary, date, null, covers = listOf(CoverInput(7, "50"))),
+        )
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, salary, date, null, covers = emptyList()))
+        assertEquals(emptyList<RefundLink>(), refunds.links)
+    }
+
+    @Test
+    fun `an income in another currency covers what it comes to on its own date`() = runBlocking {
+        // 25 € at the 4 zł of the day before the income is 100 zł of the 200 zł present.
+        transactions.stored[7] = income(id = 7, amountMinor = 2500).copy(currencyCode = "EUR", date = date)
+
+        assertEquals(emptySet<TransactionProblem>(), save(present.id, "Prezent", "200", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))))
+        assertEquals(listOf(RefundLink(7, present.id, 2500)), refunds.links)
+        // 25 € can't cover more than 90 zł.
+        assertEquals(
+            setOf(TransactionProblem.INVALID_COVERS),
+            save(present.id, "Prezent", "90", "PLN", account, shopping, date, null, covers = listOf(CoverInput(7, "25"))),
+        )
+    }
+
+    @Test
+    fun `checking covers reports each income's problem and whether they exceed the expense`() {
+        val salaryIncome = income(id = 7, amountMinor = 5000)
+        val euroIncome = income(id = 8, amountMinor = 1000).copy(currencyCode = "EUR")
+        val other = income(id = 9, amountMinor = 3000)
+
+        val problems = checkCovers(
+            expenseAmountMinor = 4000,
+            expenseCurrencyCode = "PLN",
+            drafts = listOf(CoverDraft(salaryIncome, 6000), CoverDraft(other, null), CoverDraft(euroIncome, 1000)),
+            otherLinks = emptyList(),
+            rates = Rates(emptyList()),
+        )
+
+        assertEquals(
+            mapOf(7L to CoverProblem.MORE_THAN_LEFT, 9L to CoverProblem.INVALID_AMOUNT, 8L to CoverProblem.NO_RATE),
+            problems.byIncomeId,
+        )
+        val tooMuch = checkCovers(4000, "PLN", listOf(CoverDraft(salaryIncome, 3000), CoverDraft(other, 2000)), emptyList(), Rates(emptyList()))
+        assertEquals(CoverProblems(emptyMap(), moreThanExpense = true), tooMuch)
+        assertEquals(
+            CoverProblems.NONE,
+            checkCovers(4000, "PLN", listOf(CoverDraft(salaryIncome, 4000)), emptyList(), Rates(emptyList())),
         )
     }
 

@@ -5,9 +5,11 @@ import com.fborowy.finanse30.domain.model.RefundLink
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionInput
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.CoverDraft
 import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.RefundDraft
 import com.fborowy.finanse30.domain.money.Refunds
+import com.fborowy.finanse30.domain.money.checkCovers
 import com.fborowy.finanse30.domain.money.checkRefunds
 import com.fborowy.finanse30.domain.money.parseAmount
 import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
@@ -28,6 +30,9 @@ enum class TransactionProblem {
     /** An income's paybacks don't add up; [checkRefunds] says which. */
     INVALID_REFUNDS,
 
+    /** The incomes covering an expense don't add up; [checkCovers] says which. */
+    INVALID_COVERS,
+
     /** An expense's new amount is less than incomes already paid back of it. */
     AMOUNT_BELOW_PAID_BACK,
 
@@ -38,6 +43,9 @@ enum class TransactionProblem {
 /** An expense an income pays back, with the amount typed for it. */
 data class RefundInput(val expenseId: Long, val amountText: String)
 
+/** An income covering an expense, with the amount typed for it in the income's currency. */
+data class CoverInput(val incomeId: Long, val amountText: String)
+
 class SaveTransactionUseCase @Inject constructor(
     private val repository: TransactionRepository,
     private val refundRepository: RefundRepository,
@@ -47,8 +55,10 @@ class SaveTransactionUseCase @Inject constructor(
      * Updates the transaction with [id], or creates a new one if [id] is null.
      * [groupId] is null for a transaction that isn't in a group.
      *
-     * An income's paybacks are replaced with [refunds]. A transaction saved as an expense keeps
-     * what pays it back, and loses the paybacks it had as an income.
+     * An income's paybacks are replaced with [refunds]. A transaction saved as an expense loses
+     * the paybacks it had as an income, and what covers it is replaced with [covers], the same
+     * links seen from the expense; with null [covers] it keeps them. An expense becoming an income
+     * keeps nothing that covered it, so it can only become one with [covers] empty.
      *
      * Returns every problem found, so the form can mark each field at once; nothing is saved
      * unless there are none. A check that needs a missing value is skipped, as that value is
@@ -64,6 +74,7 @@ class SaveTransactionUseCase @Inject constructor(
         date: LocalDate,
         groupId: Long?,
         refunds: List<RefundInput> = emptyList(),
+        covers: List<CoverInput>? = null,
     ): Set<TransactionProblem> {
         val problems = mutableSetOf<TransactionProblem>()
         val trimmedTitle = title.trim()
@@ -77,17 +88,32 @@ class SaveTransactionUseCase @Inject constructor(
         val allLinks = refundRepository.getAllLinks()
         val rates = Rates(exchangeRateRepository.observeRates().first())
         val isIncome = category?.type == TransactionType.INCOME
+        val coverDrafts = covers.orEmpty().mapNotNull { cover ->
+            // An income deleted meanwhile covers nothing.
+            repository.getTransaction(cover.incomeId)
+                ?.takeIf { it.type == TransactionType.INCOME }
+                ?.let { CoverDraft(it, parseAmount(cover.amountText)) }
+        }
         if (id != null) {
             val previous = repository.getTransaction(id)
-            val paidBack = Refunds(allLinks, rates).paidBackOf(id)
             // A payback still waiting for its rate counts too, as the expense's currency would change its meaning.
-            val isPaidBack = allLinks.any { it.expenseId == id }
+            val isPaidBack = if (covers != null) coverDrafts.isNotEmpty() else allLinks.any { it.expenseId == id }
             if (previous != null && previous.type == TransactionType.EXPENSE && isPaidBack) {
                 if (isIncome || (currencyCode != null && currencyCode != previous.currencyCode)) {
                     problems += TransactionProblem.PAID_BACK_EXPENSE_CHANGED
                 }
-                if (amountMinor != null && amountMinor < paidBack) problems += TransactionProblem.AMOUNT_BELOW_PAID_BACK
+                // With covers given, the check below compares them with the new amount instead.
+                val paidBack = Refunds(allLinks, rates).paidBackOf(id)
+                if (covers == null && amountMinor != null && amountMinor < paidBack) {
+                    problems += TransactionProblem.AMOUNT_BELOW_PAID_BACK
+                }
             }
+        }
+        val isExpense = category?.type == TransactionType.EXPENSE
+        if (isExpense && covers != null &&
+            !checkCovers(amountMinor, currencyCode, coverDrafts, allLinks.filter { it.expenseId != id }, rates).isEmpty
+        ) {
+            problems += TransactionProblem.INVALID_COVERS
         }
 
         val drafts = if (isIncome) {
@@ -126,6 +152,12 @@ class SaveTransactionUseCase @Inject constructor(
             refundRepository.setLinksOfIncome(
                 savedId,
                 drafts.map { RefundLink(savedId, it.expense.id, it.amountMinor!!) },
+            )
+        }
+        if (covers != null && (isExpense || id != null)) {
+            refundRepository.setLinksOfExpense(
+                savedId,
+                if (isExpense) coverDrafts.map { RefundLink(it.income.id, savedId, it.amountMinor!!) } else emptyList(),
             )
         }
         return emptySet()

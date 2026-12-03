@@ -1249,6 +1249,29 @@ class FinanseDatabaseTest {
     }
 
     @Test
+    fun anExpensesLinksAreReplacedWithoutTouchingWhatItsIncomesCoverElsewhere() = runBlocking {
+        val account = accounts.observeAccounts().first().single()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        val day = LocalDate.of(2026, 12, 2)
+        transactions.addTransaction(TransactionInput("Koncert", 20000, "PLN", day, account.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Netflix", 6000, "PLN", day, account.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Od Ani", 25000, "PLN", day, account.id, income.id, null))
+        val byTitle = allTransactions().associateBy { it.title }
+        val fromAnia = byTitle.getValue("Od Ani").id
+        val concert = byTitle.getValue("Koncert").id
+        val netflix = byTitle.getValue("Netflix").id
+        refunds.setLinksOfIncome(fromAnia, listOf(RefundLink(fromAnia, concert, 10000), RefundLink(fromAnia, netflix, 3000)))
+
+        refunds.setLinksOfExpense(concert, listOf(RefundLink(fromAnia, concert, 15000)))
+
+        assertEquals(listOf(RefundLink(fromAnia, concert, 15000)), refunds.getLinksOfExpense(concert))
+        assertEquals(listOf(RefundLink(fromAnia, netflix, 3000)), refunds.getLinksOfExpense(netflix))
+        refunds.setLinksOfExpense(concert, emptyList())
+        assertEquals(listOf(RefundLink(fromAnia, netflix, 3000)), refunds.getAllLinks())
+    }
+
+    @Test
     fun aRefundLinkToAnExpenseInAnotherCurrencyComesWithWhatConvertsIt() = runBlocking {
         val account = accounts.observeAccounts().first().single()
         val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()

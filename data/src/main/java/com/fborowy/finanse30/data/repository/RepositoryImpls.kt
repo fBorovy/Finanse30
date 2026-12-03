@@ -737,6 +737,17 @@ internal class RefundRepositoryImpl @Inject constructor(
             dao.insertAll(links.map { RefundLinkEntity(it.incomeId, it.expenseId, it.amountMinor) })
         }
     }
+
+    override suspend fun getLinksOfExpense(expenseId: Long): List<RefundLink> =
+        dao.getByExpense(expenseId).map(RefundLinkRow::toDomain)
+
+    override suspend fun setLinksOfExpense(expenseId: Long, links: List<RefundLink>) {
+        require(links.all { it.expenseId == expenseId }) { "Links of another expense: $links" }
+        database.withTransaction {
+            dao.deleteByExpense(expenseId)
+            dao.insertAll(links.map { RefundLinkEntity(it.incomeId, it.expenseId, it.amountMinor) })
+        }
+    }
 }
 
 private fun RefundLinkRow.toDomain() = RefundLink(
