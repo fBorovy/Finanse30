@@ -3,8 +3,11 @@ package com.fborowy.finanse30.ui.transactions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -15,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,7 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.DateRange
 import com.fborowy.finanse30.ui.components.RangePickerDialog
@@ -72,8 +78,22 @@ fun PeriodBar(
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
             // The inner box anchors the menu under the label rather than at the left edge.
             Box {
-                TextButton(onClick = { isMenuOpen = true }) {
-                    Text(text = period.label(), style = MaterialTheme.typography.titleMedium)
+                // Little padding at the sides leaves the label more room between the arrows.
+                TextButton(
+                    onClick = { isMenuOpen = true },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                ) {
+                    // One line always: in the narrow filters pane a long month or range shrinks to fit.
+                    val style = MaterialTheme.typography.titleMedium
+                    BasicText(
+                        text = period.label(),
+                        style = style.copy(color = LocalContentColor.current),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize),
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
                     Icon(imageVector = Icons.Default.ArrowDropDown, contentDescription = null)
                 }
                 DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
