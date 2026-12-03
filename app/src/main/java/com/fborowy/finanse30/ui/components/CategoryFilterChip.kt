@@ -40,6 +40,7 @@ fun CategoryFilterChip(
     incomeCategories: List<Category>,
     selectedIds: Set<Long>,
     onChoose: (Set<Long>) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var isOpen by rememberSaveable { mutableStateOf(false) }
     val all = expenseCategories + incomeCategories
@@ -53,6 +54,7 @@ fun CategoryFilterChip(
         onClick = { isOpen = true },
         label = { Text(label, maxLines = 1) },
         trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
+        modifier = modifier,
     )
     if (isOpen) {
         CategoryFilterDialog(

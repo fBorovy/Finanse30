@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -328,35 +329,59 @@ fun TransactionsScreen(
                     onAllChosen = viewModel::showAll,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
-                Row(
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
-                }
-                Row(
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    // With only one currency there's nothing to pick.
+                // With only one currency there's nothing to pick.
+                @Composable
+                fun currencyChip(modifier: Modifier = Modifier) {
                     if (state.currencyCodes.size > 1) {
                         CurrencyFilterChip(
                             codes = state.currencyCodes,
                             selected = state.currencyCode,
                             onChoose = viewModel::chooseCurrency,
                             allLabel = stringResource(R.string.filter_all_currencies),
+                            modifier = modifier,
                         )
                     }
-                    AccountFilterChip(accounts = state.accounts, selectedId = state.accountId, onChoose = viewModel::chooseAccount)
-                    CategoryFilterChip(
-                        expenseCategories = state.expenseCategories,
-                        incomeCategories = state.incomeCategories,
-                        selectedIds = state.categoryIds,
-                        onChoose = viewModel::chooseCategories,
-                    )
+                }
+
+                @Composable
+                fun accountChip(modifier: Modifier = Modifier) =
+                    AccountFilterChip(accounts = state.accounts, selectedId = state.accountId, onChoose = viewModel::chooseAccount, modifier = modifier)
+
+                @Composable
+                fun categoryChip(modifier: Modifier = Modifier) = CategoryFilterChip(
+                    expenseCategories = state.expenseCategories,
+                    incomeCategories = state.incomeCategories,
+                    selectedIds = state.categoryIds,
+                    onChoose = viewModel::chooseCategories,
+                    modifier = modifier,
+                )
+
+                if (isWide) {
+                    // One filter to a row across the pane, then every kind, wrapping instead of scrolling.
+                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                        currencyChip(Modifier.fillMaxWidth())
+                        accountChip(Modifier.fillMaxWidth())
+                        categoryChip(Modifier.fillMaxWidth())
+                        KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind, wraps = true)
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .horizontalScroll(rememberScrollState()),
+                    ) {
+                        KindFilter(selected = state.kinds, onToggle = viewModel::toggleKind)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .padding(horizontal = 16.dp)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        currencyChip()
+                        accountChip()
+                        categoryChip()
+                    }
                 }
                 val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
                 val showsIncomes = state.kinds.shows(EntryKind.INCOME)
@@ -574,12 +599,10 @@ private fun TransactionSort.labelRes(): Int = when (this) {
 
 /** Chips narrowing the list to kinds of entries. With none picked, the list shows every kind. */
 @Composable
-private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) {
-    // Chips take the width of their labels and scroll if a narrow phone can't fit them.
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
+private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit, wraps: Boolean = false) {
+    // Chips take the width of their labels. In a row they scroll if a narrow phone can't fit them;
+    // with [wraps], as in the filters pane, they go on to the next line instead.
+    val chips: @Composable () -> Unit = {
         listOf(
             EntryKind.EXPENSE to R.string.totals_expenses,
             EntryKind.INCOME to R.string.totals_incomes,
@@ -593,6 +616,11 @@ private fun KindFilter(selected: Set<EntryKind>, onToggle: (EntryKind) -> Unit) 
                 label = { Text(stringResource(label), maxLines = 1) },
             )
         }
+    }
+    if (wraps) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { chips() }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) { chips() }
     }
 }
 

@@ -155,7 +155,7 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
                 modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
                 sidePaneWidth = FilterPaneWidth,
                 sidePaneTop = topBar,
-                header = { Controls(state, viewModel, Modifier.padding(start = 16.dp, end = 16.dp, top = if (isWide) 0.dp else 16.dp)) },
+                header = { Controls(state, viewModel, isWide, Modifier.padding(start = 16.dp, end = 16.dp, top = if (isWide) 0.dp else 16.dp)) },
             ) {
                 LazyColumn(
                     state = listState,
@@ -249,28 +249,51 @@ private fun shownCharts(state: ChartsUiState): List<ChartKind> = ChartKind.entri
 }
 
 @Composable
-private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, modifier: Modifier = Modifier) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        ) {
-            if (state.currencyCodes.size > 1) {
-                // Every currency converted comes first, as it is what the charts start with.
-                CurrencyFilterChip(
-                    codes = state.currencyCodes,
-                    selected = state.settings.currencyCode,
-                    onChoose = viewModel::chooseCurrency,
-                    allLabel = stringResource(R.string.charts_all_currencies, state.preferredCurrencyCode),
-                )
-            }
-            AccountFilterChip(state.accounts, state.settings.accountId, viewModel::chooseAccount)
-            CategoryFilterChip(
-                expenseCategories = state.expenseCategoryOptions,
-                incomeCategories = state.incomeCategoryOptions,
-                selectedIds = state.settings.categoryIds,
-                onChoose = viewModel::chooseCategories,
+private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, isWide: Boolean, modifier: Modifier = Modifier) {
+    @Composable
+    fun currencyChip(modifier: Modifier = Modifier) {
+        if (state.currencyCodes.size > 1) {
+            // Every currency converted comes first, as it is what the charts start with.
+            CurrencyFilterChip(
+                codes = state.currencyCodes,
+                selected = state.settings.currencyCode,
+                onChoose = viewModel::chooseCurrency,
+                allLabel = stringResource(R.string.charts_all_currencies, state.preferredCurrencyCode),
+                modifier = modifier,
             )
+        }
+    }
+
+    @Composable
+    fun accountChip(modifier: Modifier = Modifier) =
+        AccountFilterChip(state.accounts, state.settings.accountId, viewModel::chooseAccount, modifier)
+
+    @Composable
+    fun categoryChip(modifier: Modifier = Modifier) = CategoryFilterChip(
+        expenseCategories = state.expenseCategoryOptions,
+        incomeCategories = state.incomeCategoryOptions,
+        selectedIds = state.settings.categoryIds,
+        onChoose = viewModel::chooseCategories,
+        modifier = modifier,
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier) {
+        if (isWide) {
+            // One filter to a row across the pane, above the range and the step.
+            Column {
+                currencyChip(Modifier.fillMaxWidth())
+                accountChip(Modifier.fillMaxWidth())
+                categoryChip(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            ) {
+                currencyChip()
+                accountChip()
+                categoryChip()
+            }
         }
         var isPickingRange by rememberSaveable { mutableStateOf(false) }
         SegmentedSelector(

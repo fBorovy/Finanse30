@@ -13,13 +13,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 
 /**
  * A chip choosing one of [codes] from a menu. With an [allLabel], the menu starts with an item for
  * every currency, which a null [selected] stands for. Without one, a currency is always chosen.
  */
 @Composable
-fun CurrencyFilterChip(codes: List<String>, selected: String?, onChoose: (String?) -> Unit, allLabel: String? = null) {
+fun CurrencyFilterChip(
+    codes: List<String>,
+    selected: String?,
+    onChoose: (String?) -> Unit,
+    allLabel: String? = null,
+    modifier: Modifier = Modifier,
+) {
     var isOpen by remember { mutableStateOf(false) }
     Box {
         FilterChip(
@@ -27,6 +34,7 @@ fun CurrencyFilterChip(codes: List<String>, selected: String?, onChoose: (String
             onClick = { isOpen = true },
             label = { Text(selected ?: allLabel.orEmpty(), maxLines = 1) },
             trailingIcon = { Icon(Icons.Default.KeyboardArrowDown, contentDescription = null) },
+            modifier = modifier,
         )
         DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
             if (allLabel != null) {
