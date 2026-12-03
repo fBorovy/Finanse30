@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,6 +21,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,6 +132,9 @@ import java.text.DecimalFormatSymbols
 import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
+/** Two charts of at least a phone's width side by side, with the gaps around them. */
+private val TwoColumnChartsMinWidth = 800.dp
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel = hiltViewModel()) {
@@ -141,13 +149,8 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
         val currency = currencyLabel(state.chartCurrencyCode)
         val listState = rememberLazyListState()
         val charts = shownCharts(state)
+        val gridState = rememberLazyStaggeredGridState()
         val scrollsToBalance by viewModel.scrollsToBalance.collectAsStateWithLifecycle()
-        LaunchedEffect(scrollsToBalance) {
-            if (scrollsToBalance) {
-                listState.animateScrollToItem(charts.indexOf(ChartKind.BALANCE))
-                viewModel.balanceShown()
-            }
-        }
         ProvideVicoTheme(rememberM3VicoTheme()) {
             HideOnScrollLayout(
                 listState = listState,
@@ -157,61 +160,88 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
                 sidePaneTop = topBar,
                 header = { Controls(state, viewModel, isWide, Modifier.padding(start = 16.dp, end = 16.dp, top = if (isWide) 0.dp else 16.dp)) },
             ) {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    items(charts, key = { it.name }) { chart ->
-                        when (chart) {
-                            ChartKind.INCOME_AND_EXPENSES ->
-                                ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
-                                    IncomeAndExpensesChart(state, labels, currency)
-                                }
-                            ChartKind.SAVINGS ->
-                                ChartCard(stringResource(R.string.charts_savings), savingsSummary(state)) {
-                                    SavingsChart(state, labels, currency)
-                                }
-                            ChartKind.PACE ->
-                                ChartCard(stringResource(R.string.charts_pace), paceSummary(state.pace, currency)) {
-                                    PaceChart(state, currency)
-                                }
-                            ChartKind.EXPENSE_CATEGORIES ->
-                                ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state.expenseCategories)) {
-                                    CategoryBars(state.expenseCategories, stringResource(R.string.charts_categories_empty), currency, MaterialTheme.moneyColors.moneyOut)
-                                }
-                            ChartKind.INCOME_CATEGORIES ->
-                                ChartCard(stringResource(R.string.charts_income_categories), categoriesSummary(state.incomeCategories)) {
-                                    CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency, MaterialTheme.moneyColors.moneyIn)
-                                }
-                            ChartKind.TREND -> state.trendCategory?.let { category ->
-                                ChartCard(stringResource(R.string.charts_trend), trendSummary(category, state.trendMinor, currency)) {
-                                    TrendChart(state, category, labels, currency, viewModel::chooseTrendCategory)
-                                }
+                val chartItem: @Composable (ChartKind) -> Unit = { chart ->
+                    when (chart) {
+                        ChartKind.INCOME_AND_EXPENSES ->
+                            ChartCard(stringResource(R.string.charts_income_and_expenses), incomeAndExpensesSummary(state)) {
+                                IncomeAndExpensesChart(state, labels, currency)
                             }
-                            ChartKind.CHANGES -> state.expenseChanges?.let { changes ->
-                                ChartCard(stringResource(R.string.charts_changes), changesSummary(changes, state.chartCurrencyCode)) {
-                                    CategoryChanges(changes, state.previousPeriod, state.chartCurrencyCode, currency)
-                                }
+                        ChartKind.SAVINGS ->
+                            ChartCard(stringResource(R.string.charts_savings), savingsSummary(state)) {
+                                SavingsChart(state, labels, currency)
                             }
-                            ChartKind.LARGEST ->
-                                ChartCard(stringResource(R.string.charts_largest), largestSummary(state)) {
-                                    LargestExpenses(state.largestExpenses, state.chartCurrencyCode, onOpenTransaction)
-                                }
-                            ChartKind.GROUPS ->
-                                ChartCard(stringResource(R.string.charts_groups), groupsSummary(state.groups, currency)) {
-                                    GroupTotals(state, currency)
-                                }
-                            ChartKind.BALANCE ->
-                                ChartCard(stringResource(R.string.charts_balance), balanceSummary(state, currency)) {
-                                    BalanceChart(state, labels, currency)
-                                }
-                            ChartKind.INVESTMENTS -> state.investments?.let { investments ->
-                                ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.chartCurrencyCode)) {
-                                    InvestmentsChart(state, labels, currency)
-                                }
+                        ChartKind.PACE ->
+                            ChartCard(stringResource(R.string.charts_pace), paceSummary(state.pace, currency)) {
+                                PaceChart(state, currency)
                             }
+                        ChartKind.EXPENSE_CATEGORIES ->
+                            ChartCard(stringResource(R.string.charts_categories), categoriesSummary(state.expenseCategories)) {
+                                CategoryBars(state.expenseCategories, stringResource(R.string.charts_categories_empty), currency, MaterialTheme.moneyColors.moneyOut)
+                            }
+                        ChartKind.INCOME_CATEGORIES ->
+                            ChartCard(stringResource(R.string.charts_income_categories), categoriesSummary(state.incomeCategories)) {
+                                CategoryBars(state.incomeCategories, stringResource(R.string.charts_income_categories_empty), currency, MaterialTheme.moneyColors.moneyIn)
+                            }
+                        ChartKind.TREND -> state.trendCategory?.let { category ->
+                            ChartCard(stringResource(R.string.charts_trend), trendSummary(category, state.trendMinor, currency)) {
+                                TrendChart(state, category, labels, currency, viewModel::chooseTrendCategory)
+                            }
+                        }
+                        ChartKind.CHANGES -> state.expenseChanges?.let { changes ->
+                            ChartCard(stringResource(R.string.charts_changes), changesSummary(changes, state.chartCurrencyCode)) {
+                                CategoryChanges(changes, state.previousPeriod, state.chartCurrencyCode, currency)
+                            }
+                        }
+                        ChartKind.LARGEST ->
+                            ChartCard(stringResource(R.string.charts_largest), largestSummary(state)) {
+                                LargestExpenses(state.largestExpenses, state.chartCurrencyCode, onOpenTransaction)
+                            }
+                        ChartKind.GROUPS ->
+                            ChartCard(stringResource(R.string.charts_groups), groupsSummary(state.groups, currency)) {
+                                GroupTotals(state, currency)
+                            }
+                        ChartKind.BALANCE ->
+                            ChartCard(stringResource(R.string.charts_balance), balanceSummary(state, currency)) {
+                                BalanceChart(state, labels, currency)
+                            }
+                        ChartKind.INVESTMENTS -> state.investments?.let { investments ->
+                            ChartCard(stringResource(R.string.charts_investments), investmentsSummary(investments, state.chartCurrencyCode)) {
+                                InvestmentsChart(state, labels, currency)
+                            }
+                        }
+                    }
+                }
+                // Charts keep at least a phone's width each, so only a wide charts pane, as on a
+                // tablet turned sideways, fits two side by side. Open and closed cards differ in
+                // height, so each column packs on its own instead of lining up in rows.
+                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                    val inTwoColumns = maxWidth >= TwoColumnChartsMinWidth
+                    LaunchedEffect(scrollsToBalance, inTwoColumns) {
+                        if (scrollsToBalance) {
+                            val index = charts.indexOf(ChartKind.BALANCE)
+                            if (inTwoColumns) gridState.animateScrollToItem(index) else listState.animateScrollToItem(index)
+                            viewModel.balanceShown()
+                        }
+                    }
+                    if (inTwoColumns) {
+                        LazyVerticalStaggeredGrid(
+                            columns = StaggeredGridCells.Fixed(2),
+                            state = gridState,
+                            contentPadding = PaddingValues(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            verticalItemSpacing = 16.dp,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(charts, key = { it.name }) { chart -> chartItem(chart) }
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            items(charts, key = { it.name }) { chart -> chartItem(chart) }
                         }
                     }
                 }
