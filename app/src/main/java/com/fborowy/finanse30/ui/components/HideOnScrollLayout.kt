@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -27,6 +28,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -42,7 +44,9 @@ import kotlinx.coroutines.flow.collectLatest
  * slides back, as there's no list left to drag it back with. A short list can still be dragged, so
  * it doesn't need this. A divider under the header shows while the list is scrolled, or always
  * with [alwaysShowDivider].
- * In a wide window the header sits in a pane beside the content instead, and never hides.
+ * In a wide window the header sits in a pane [sidePaneWidth] wide beside the content instead,
+ * and never hides. [sidePaneTop], such as the screen's title bar, then heads that pane, so the
+ * content takes the window's full height.
  */
 @Composable
 fun HideOnScrollLayout(
@@ -50,6 +54,8 @@ fun HideOnScrollLayout(
     header: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
     alwaysShowDivider: Boolean = false,
+    sidePaneWidth: Dp = SidePaneWidth,
+    sidePaneTop: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val state = remember { HeaderState() }
@@ -78,14 +84,16 @@ fun HideOnScrollLayout(
     // scrolls on its own when it's taller than the window, as on a phone turned sideways.
     if (LocalIsWide.current) {
         Row(modifier = modifier) {
-            Column(
-                modifier = Modifier
-                    .width(SidePaneWidth)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(end = 8.dp),
-                content = header,
-            )
+            Column(modifier = Modifier.width(sidePaneWidth).fillMaxHeight()) {
+                sidePaneTop?.invoke()
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(end = 8.dp),
+                    content = header,
+                )
+            }
             VerticalDivider()
             Column(modifier = Modifier.weight(1f).fillMaxHeight(), content = content)
         }

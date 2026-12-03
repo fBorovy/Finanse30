@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -71,7 +72,9 @@ import com.fborowy.finanse30.ui.components.amountStyle
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.CurrencyFilterChip
+import com.fborowy.finanse30.ui.components.FilterPaneWidth
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
+import com.fborowy.finanse30.ui.components.LocalIsWide
 import com.fborowy.finanse30.ui.components.RangePickerDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
 import com.fborowy.finanse30.ui.components.SelectionField
@@ -129,7 +132,10 @@ import kotlin.math.roundToInt
 fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel = hiltViewModel()) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.charts_title)) }) }) { padding ->
+    // In a wide window the title bar heads the filters pane, so the charts take the full height.
+    val isWide = LocalIsWide.current
+    val topBar: @Composable () -> Unit = { TopAppBar(title = { Text(stringResource(R.string.charts_title)) }) }
+    Scaffold(topBar = { if (!isWide) topBar() }) { padding ->
         if (state.isLoading) return@Scaffold
         val labels = stepLabels(state.steps, state.settings.step)
         val currency = currencyLabel(state.chartCurrencyCode)
@@ -145,8 +151,11 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
         ProvideVicoTheme(rememberM3VicoTheme()) {
             HideOnScrollLayout(
                 listState = listState,
-                modifier = Modifier.fillMaxSize().padding(padding),
-                header = { Controls(state, viewModel, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)) },
+                // Consumed so the title bar in the pane doesn't add the status bar a second time.
+                modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+                sidePaneWidth = FilterPaneWidth,
+                sidePaneTop = topBar,
+                header = { Controls(state, viewModel, Modifier.padding(start = 16.dp, end = 16.dp, top = if (isWide) 0.dp else 16.dp)) },
             ) {
                 LazyColumn(
                     state = listState,

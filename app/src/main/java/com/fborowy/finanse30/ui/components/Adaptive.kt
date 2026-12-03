@@ -26,3 +26,9 @@ fun Modifier.readableWidth(): Modifier =
     fillMaxWidth().wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = ReadableMaxWidth)
 
 val ReadableMaxWidth = 600.dp
+
+/**
+ * The filters' pane on Transakcje and Wykresy in a wide window: narrower than other side panes, so
+ * the list and the charts get the rest.
+ */
+val FilterPaneWidth = 280.dp

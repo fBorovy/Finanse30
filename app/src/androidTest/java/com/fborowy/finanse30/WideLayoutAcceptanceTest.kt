@@ -4,6 +4,7 @@ import android.content.pm.ActivityInfo
 import androidx.annotation.StringRes
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
@@ -68,6 +69,10 @@ class WideLayoutAcceptanceTest {
         waitUntilExists(hasText(title))
         val row = bounds(hasText(title))
         assertTrue("$row is not right of $controls", row.left >= controls.right)
+        // The title bar heads the filters pane, so the list starts beside it, at the top.
+        val menu = bounds(hasContentDescription(string(R.string.action_more_options)))
+        assertTrue("$menu is not left of $row", menu.right <= row.left)
+        assertTrue("$row starts under the title bar $menu", row.top < menu.bottom)
 
         deleteTransaction(title)
     }

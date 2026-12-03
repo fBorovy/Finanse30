@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,7 +97,9 @@ import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.money.summarizeIn
 import com.fborowy.finanse30.ui.components.CategoryFilterChip
 import com.fborowy.finanse30.ui.components.CurrencyFilterChip
+import com.fborowy.finanse30.ui.components.FilterPaneWidth
 import com.fborowy.finanse30.ui.components.HideOnScrollLayout
+import com.fborowy.finanse30.ui.components.LocalIsWide
 import com.fborowy.finanse30.ui.components.NewGroupDialog
 import com.fborowy.finanse30.ui.components.AccountFilterChip
 import com.fborowy.finanse30.ui.components.currencyLabel
@@ -194,80 +197,84 @@ fun TransactionsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            if (selection.isActive) {
-                SelectionTopBar(
-                    count = selection.entries.count,
-                    // A transfer or a balance entry can't be in a group.
-                    canGroup = selection.hasOnlyTransactions,
-                    groups = state.groups,
-                    onClose = viewModel::clearSelection,
-                    onMoveToGroup = viewModel::moveSelectionToGroup,
-                    onNewGroup = viewModel::startNewGroup,
-                    onDelete = viewModel::startDelete,
-                )
-            } else {
-                TopAppBar(
-                    title = { Text(stringResource(R.string.transactions_title)) },
-                    actions = {
-                        SortMenu(selected = state.sort, onSortChosen = viewModel::setSort)
-                        Box {
-                            IconButton(onClick = { isMenuOpen = true }) {
-                                Icon(
-                                    imageVector = Icons.Default.MoreVert,
-                                    contentDescription = stringResource(R.string.action_more_options),
-                                )
-                            }
-                            DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.categories_title)) },
-                                    onClick = { openFromMenu(onOpenCategories) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.currencies_title)) },
-                                    onClick = { openFromMenu(onOpenCurrencies) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.groups_title)) },
-                                    onClick = { openFromMenu(onOpenGroups) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.import_title)) },
-                                    onClick = { openFromMenu(onOpenImport) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.profiles_title)) },
-                                    onClick = { openFromMenu(onOpenProfiles) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.rules_title)) },
-                                    onClick = { openFromMenu(onOpenRules) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.owners_title)) },
-                                    onClick = { openFromMenu(onOpenOwners) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.backup_title)) },
-                                    onClick = { openFromMenu(onOpenBackup) },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.lock_menu)) },
-                                    trailingIcon = {
-                                        if (isAppLockEnabled) Icon(Icons.Default.Check, contentDescription = null)
-                                    },
-                                    onClick = ::toggleAppLock,
-                                    modifier = Modifier.semantics {
-                                        toggleableState = ToggleableState(isAppLockEnabled)
-                                    },
-                                )
-                            }
+    // In a wide window the title bar heads the filters pane, so the list takes the full height.
+    val isWide = LocalIsWide.current
+    val topBar: @Composable () -> Unit = {
+        if (selection.isActive) {
+            SelectionTopBar(
+                count = selection.entries.count,
+                // A transfer or a balance entry can't be in a group.
+                canGroup = selection.hasOnlyTransactions,
+                groups = state.groups,
+                onClose = viewModel::clearSelection,
+                onMoveToGroup = viewModel::moveSelectionToGroup,
+                onNewGroup = viewModel::startNewGroup,
+                onDelete = viewModel::startDelete,
+            )
+        } else {
+            TopAppBar(
+                title = { Text(stringResource(R.string.transactions_title)) },
+                actions = {
+                    SortMenu(selected = state.sort, onSortChosen = viewModel::setSort)
+                    Box {
+                        IconButton(onClick = { isMenuOpen = true }) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = stringResource(R.string.action_more_options),
+                            )
                         }
-                    },
-                )
-            }
-        },
+                        DropdownMenu(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.categories_title)) },
+                                onClick = { openFromMenu(onOpenCategories) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.currencies_title)) },
+                                onClick = { openFromMenu(onOpenCurrencies) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.groups_title)) },
+                                onClick = { openFromMenu(onOpenGroups) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.import_title)) },
+                                onClick = { openFromMenu(onOpenImport) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.profiles_title)) },
+                                onClick = { openFromMenu(onOpenProfiles) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.rules_title)) },
+                                onClick = { openFromMenu(onOpenRules) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.owners_title)) },
+                                onClick = { openFromMenu(onOpenOwners) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.backup_title)) },
+                                onClick = { openFromMenu(onOpenBackup) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.lock_menu)) },
+                                trailingIcon = {
+                                    if (isAppLockEnabled) Icon(Icons.Default.Check, contentDescription = null)
+                                },
+                                onClick = ::toggleAppLock,
+                                modifier = Modifier.semantics {
+                                    toggleableState = ToggleableState(isAppLockEnabled)
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    Scaffold(
+        topBar = { if (!isWide) topBar() },
         floatingActionButton = {
             if (!selection.isActive) {
                 FloatingActionButton(onClick = onAddTransaction) {
@@ -304,7 +311,10 @@ fun TransactionsScreen(
         HideOnScrollLayout(
             listState = listStateOf(pagerState.currentPage),
             alwaysShowDivider = true,
-            modifier = Modifier.fillMaxSize().padding(padding),
+            // Consumed so the title bar in the pane doesn't add the status bar a second time.
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+            sidePaneWidth = FilterPaneWidth,
+            sidePaneTop = topBar,
             header = {
                 PeriodBar(
                     period = state.period,
