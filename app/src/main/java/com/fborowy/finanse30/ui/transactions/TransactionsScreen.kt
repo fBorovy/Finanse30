@@ -329,6 +329,18 @@ fun TransactionsScreen(
                     onAllChosen = viewModel::showAll,
                     modifier = Modifier.padding(horizontal = 4.dp),
                 )
+                // The totals come first, as what the filters below them add up to.
+                val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
+                val showsIncomes = state.kinds.shows(EntryKind.INCOME)
+                if (showsExpenses || showsIncomes) {
+                    Totals(
+                        totals = state.totals,
+                        converted = state.convertedTotals,
+                        showsExpenses = showsExpenses,
+                        showsIncomes = showsIncomes,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
                 // With only one currency there's nothing to pick.
                 @Composable
                 fun currencyChip(modifier: Modifier = Modifier) {
@@ -382,17 +394,6 @@ fun TransactionsScreen(
                         accountChip()
                         categoryChip()
                     }
-                }
-                val showsExpenses = state.kinds.shows(EntryKind.EXPENSE)
-                val showsIncomes = state.kinds.shows(EntryKind.INCOME)
-                if (showsExpenses || showsIncomes) {
-                    Totals(
-                        totals = state.totals,
-                        converted = state.convertedTotals,
-                        showsExpenses = showsExpenses,
-                        showsIncomes = showsIncomes,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
                 }
             },
         ) {
