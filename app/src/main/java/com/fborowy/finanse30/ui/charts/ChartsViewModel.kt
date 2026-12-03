@@ -246,7 +246,7 @@ class ChartsViewModel @Inject constructor(
                 categoryChanges(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates)
             },
             largestExpenses = largestExpenses(transactions, data.refunds, code, period, rates),
-            groups = groupTotals(data.transactions.fromAccount(current.accountId), data.refunds, code, period, rates),
+            groups = groupTotals(transactions, data.refunds, code, period, rates),
             trendCategory = trendCategory,
             // Its own category, so the category filter doesn't apply.
             trendMinor = trendCategory?.let { category ->

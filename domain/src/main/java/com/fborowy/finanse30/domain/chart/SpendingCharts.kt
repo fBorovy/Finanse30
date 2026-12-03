@@ -153,10 +153,10 @@ fun largestExpenses(
 data class GroupTotal(val groupId: Long, val name: String, val spentMinor: Long, val transactionCount: Int)
 
 /**
- * Each group with a transaction within [range], with what all of its transactions came to in
- * [currencyCode], counted as in [incomeAndExpenses]: expenses less incomes, so a trip's refunds
- * lower its cost. A group counts whole, even when it began before [range] or ends after it. Most
- * spent first, and by name when equal. Throws [ArithmeticException] if a sum overflows.
+ * Each group with a transaction within [range], with what its transactions within [range] came to
+ * in [currencyCode], counted as in [incomeAndExpenses]: expenses less incomes, so a trip's refunds
+ * lower its cost. Only [transactions] count, so a category filter applied to them applies here too.
+ * Most spent first, and by name when equal. Throws [ArithmeticException] if a sum overflows.
  */
 fun groupTotals(
     transactions: List<Transaction>,
@@ -165,9 +165,8 @@ fun groupTotals(
     range: DateRange,
     rates: Rates? = null,
 ): List<GroupTotal> {
-    val shown = transactions.filter { it.groupId != null && it.date in range }.mapNotNull { it.groupId }.toSet()
     return transactions
-        .filter { it.groupId in shown }
+        .filter { it.groupId != null && it.date in range }
         .groupBy { checkNotNull(it.groupId) }
         .map { (id, items) ->
             val spent = items.fold(0L) { sum, it ->

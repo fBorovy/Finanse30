@@ -179,10 +179,11 @@ class SpendingChartsTest {
     // Groups
 
     @Test
-    fun `a group with a transaction in the range counts whole, expenses less incomes, most spent first`() {
+    fun `a group counts its transactions in the range, expenses less incomes, most spent first`() {
         val result = groupTotals(
             listOf(
-                // A trip from 30 October to 2 November, with PLN 100 back on the way.
+                // A trip from 30 October to 2 November, with PLN 100 back on the way: only its
+                // November part counts.
                 expense(1, 30000, day(10, 30), group = 1),
                 expense(2, 20000, day(11, 2), group = 1),
                 transaction(3, TransactionType.INCOME, 10000, day(11, 2), group = 1),
@@ -199,7 +200,7 @@ class SpendingChartsTest {
         )
 
         assertEquals(
-            listOf(GroupTotal(2, "Grupa 2", 50000, transactionCount = 1), GroupTotal(1, "Grupa 1", 40000, transactionCount = 3)),
+            listOf(GroupTotal(2, "Group 2", 50000, transactionCount = 1), GroupTotal(1, "Group 1", 10000, transactionCount = 2)),
             result,
         )
     }
@@ -229,6 +230,6 @@ class SpendingChartsTest {
         categoryId = category,
         categoryName = "Category $category",
         groupId = group,
-        groupName = group?.let { "Grupa $it" },
+        groupName = group?.let { "Group $it" },
     )
 }
