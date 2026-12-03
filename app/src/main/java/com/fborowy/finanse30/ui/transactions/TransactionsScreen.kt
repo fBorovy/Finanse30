@@ -55,6 +55,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,6 +106,10 @@ import com.fborowy.finanse30.ui.components.transferRoute
 import com.fborowy.finanse30.ui.lock.rememberPhoneLockPrompt
 import com.fborowy.finanse30.ui.theme.moneyColors
 import java.time.LocalDate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 const val TOTALS_TAG = "totals"
@@ -386,14 +391,17 @@ private fun EntryList(
     // New filters or a new sort make a new list, which starts at its top. The list keeps the row
     // it had at the top in place, so without this, rows a cleared filter brings back above that row
     // stay hidden above the screen. The rows drawn here already come from the options given with
-    // them, so the scroll can't be undone by rows still on their way.
-    val options = listOf(state.sort, state.kinds, state.accountId, state.categoryIds, state.currencyCode)
-    var shownOptions by remember { mutableStateOf(options) }
-    LaunchedEffect(options, state.isLoading) {
-        if (!state.isLoading && options != shownOptions) {
-            listState.scrollToItem(0)
-            shownOptions = options
-        }
+    // them, so the scroll can't be undone by rows still on their way. The options a page first
+    // loads with are where it starts, not a change: a loading page carries the default sort, so
+    // counting them would scroll every new page, even while the pager is still measuring it.
+    val currentState by rememberUpdatedState(state)
+    LaunchedEffect(listState) {
+        snapshotFlow { currentState }
+            .filter { !it.isLoading }
+            .map { listOf(it.sort, it.kinds, it.accountId, it.categoryIds, it.currencyCode) }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { listState.scrollToItem(0) }
     }
 
     if (!state.isLoading && state.items.isEmpty()) {
