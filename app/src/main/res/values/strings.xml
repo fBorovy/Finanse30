@@ -436,6 +436,11 @@
     <!-- An expense's category and date. -->
     <string name="charts_largest_details">%1$s · %2$s</string>
     <string name="charts_groups">Groups</string>
+    <string name="charts_list_count">Show</string>
+    <string name="charts_list_count_5" translatable="false">5</string>
+    <string name="charts_list_count_10" translatable="false">10</string>
+    <string name="charts_list_count_20" translatable="false">20</string>
+    <string name="charts_list_count_50" translatable="false">50</string>
     <!-- The group that cost most and what it came to. -->
     <string name="charts_groups_summary">%1$s · %2$s</string>
     <string name="charts_groups_empty">No groups in this period.</string>

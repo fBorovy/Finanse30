@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
+import com.fborowy.finanse30.domain.chart.CHART_LIST_COUNTS
 import com.fborowy.finanse30.domain.chart.ChartPeriod
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.GroupTotal
@@ -194,10 +195,12 @@ fun ChartsScreen(onOpenTransaction: (Long) -> Unit, viewModel: ChartsViewModel =
                         }
                         ChartKind.LARGEST ->
                             ChartCard(stringResource(R.string.charts_largest), largestSummary(state)) {
+                                ListCountSelector(state.settings.largestCount, viewModel::chooseLargestCount)
                                 LargestExpenses(state.largestExpenses, state.chartCurrencyCode, onOpenTransaction)
                             }
                         ChartKind.GROUPS ->
                             ChartCard(stringResource(R.string.charts_groups), groupsSummary(state.groups, currency)) {
+                                ListCountSelector(state.settings.groupsCount, viewModel::chooseGroupsCount)
                                 GroupTotals(state, currency)
                             }
                         ChartKind.BALANCE ->
@@ -752,7 +755,7 @@ private fun GroupTotals(state: ChartsUiState, currency: String) {
     val largest = groups.maxOf { it.spentMinor }.coerceAtLeast(1)
     val resources = LocalContext.current.resources
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        groups.take(MAX_ROWS).forEach { group ->
+        groups.forEach { group ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.semantics(mergeDescendants = true) {}) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -997,3 +1000,28 @@ private fun EmptyText(text: String) {
 private fun NoteText(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
+
+/** How many rows a list on the charts shows, picked from [CHART_LIST_COUNTS]. */
+@Composable
+private fun ListCountSelector(selected: Int, onSelect: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            stringResource(R.string.charts_list_count),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SegmentedSelector(
+            options = CHART_LIST_COUNTS.map { it to LIST_COUNT_LABELS.getValue(it) },
+            selected = selected,
+            onSelect = onSelect,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+private val LIST_COUNT_LABELS = mapOf(
+    5 to R.string.charts_list_count_5,
+    10 to R.string.charts_list_count_10,
+    20 to R.string.charts_list_count_20,
+    50 to R.string.charts_list_count_50,
+)

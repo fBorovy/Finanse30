@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.domain.chart.BalanceSeries
 import com.fborowy.finanse30.domain.chart.CategoryChange
 import com.fborowy.finanse30.domain.chart.CategoryTotal
+import com.fborowy.finanse30.domain.chart.DEFAULT_CHART_LIST_COUNT
 import com.fborowy.finanse30.domain.chart.ChartPeriod
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.GroupTotal
@@ -74,6 +75,9 @@ data class ChartSettings(
     val categoryIds: Set<Long> = emptySet(),
     /** The category shown over time, or null for the one with the most spent. */
     val trendCategoryId: Long? = null,
+    /** How many of the biggest expenses and of the groups are listed. */
+    val largestCount: Int = DEFAULT_CHART_LIST_COUNT,
+    val groupsCount: Int = DEFAULT_CHART_LIST_COUNT,
 )
 
 data class ChartsUiState(
@@ -135,6 +139,8 @@ class ChartsViewModel @Inject constructor(
         chosen.copy(
             period = if (chosen.period == ChartPeriod.CUSTOM) ChartPeriod.CUSTOM else kept.period,
             step = kept.step,
+            largestCount = kept.largestCount,
+            groupsCount = kept.groupsCount,
         )
     }
 
@@ -245,8 +251,8 @@ class ChartsViewModel @Inject constructor(
             } else {
                 categoryChanges(transactions, TransactionType.EXPENSE, data.refunds, code, period, rates)
             },
-            largestExpenses = largestExpenses(transactions, data.refunds, code, period, rates),
-            groups = groupTotals(transactions, data.refunds, code, period, rates),
+            largestExpenses = largestExpenses(transactions, data.refunds, code, period, rates, count = current.largestCount),
+            groups = groupTotals(transactions, data.refunds, code, period, rates).take(current.groupsCount),
             trendCategory = trendCategory,
             // Its own category, so the category filter doesn't apply.
             trendMinor = trendCategory?.let { category ->
@@ -282,6 +288,14 @@ class ChartsViewModel @Inject constructor(
     /** Keeps [step] for next time too. */
     fun chooseStep(step: ChartStep) {
         viewModelScope.launch { settingsRepository.setChartStep(step) }
+    }
+
+    fun chooseLargestCount(count: Int) {
+        viewModelScope.launch { settingsRepository.setLargestCount(count) }
+    }
+
+    fun chooseGroupsCount(count: Int) {
+        viewModelScope.launch { settingsRepository.setGroupsCount(count) }
     }
 
     fun chooseAccount(accountId: Long?) = settings.update { it.copy(accountId = accountId) }

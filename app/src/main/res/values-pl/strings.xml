@@ -466,6 +466,7 @@
     <!-- Kategoria i data wydatku. -->
     <string name="charts_largest_details">%1$s · %2$s</string>
     <string name="charts_groups">Grupy</string>
+    <string name="charts_list_count">Pokaż</string>
     <!-- Grupa, która kosztowała najwięcej, i ile wyniosła. -->
     <string name="charts_groups_summary">%1$s · %2$s</string>
     <string name="charts_groups_empty">Brak grup w tym okresie.</string>
