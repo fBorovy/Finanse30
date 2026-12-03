@@ -27,6 +27,7 @@ import com.fborowy.finanse30.domain.model.Transfer
 import com.fborowy.finanse30.domain.model.TransferInput
 import com.fborowy.finanse30.domain.money.RateRequest
 import com.fborowy.finanse30.domain.statement.TableProfile
+import java.io.OutputStream
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
@@ -307,4 +308,10 @@ interface ImportRepository {
      * imported with it are still recognised. Returns the profile as saved.
      */
     suspend fun saveProfile(profile: TableProfile): TableProfile
+}
+
+/** All the app's data in one file, to keep somewhere safe or to move to another phone. */
+interface BackupRepository {
+    /** Writes a copy of all the data to [output], without closing it. */
+    suspend fun save(output: OutputStream)
 }

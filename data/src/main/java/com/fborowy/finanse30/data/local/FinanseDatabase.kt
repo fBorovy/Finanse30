@@ -29,7 +29,7 @@ import com.fborowy.finanse30.domain.statement.cleanedImportTitle
         ExchangeRateEntity::class,
         RateCoverageEntity::class,
     ],
-    version = 18,
+    version = FinanseDatabase.VERSION,
     exportSchema = true,
 )
 internal abstract class FinanseDatabase : RoomDatabase() {
@@ -47,6 +47,11 @@ internal abstract class FinanseDatabase : RoomDatabase() {
     abstract fun accountNumberDao(): AccountNumberDao
     abstract fun exchangeRateDao(): ExchangeRateDao
     abstract fun settingsDao(): SettingsDao
+
+    companion object {
+        /** Raised with each change to the structure, along with a migration. */
+        const val VERSION = 18
+    }
 }
 
 /** Adds the required title. Existing transactions take their category's name as their title. */

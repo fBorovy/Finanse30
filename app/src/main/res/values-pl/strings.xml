@@ -474,4 +474,12 @@
     <string name="charts_collapse">Zwiń</string>
     <string name="charts_category_summary">%1$s %2$d%%</string>
     <string name="charts_investments_gain_summary">Zysk %1$s</string>
+
+    <!-- Kopia zapasowa -->
+    <string name="backup_title">Kopia zapasowa</string>
+    <string name="backup_explanation">Kopia zapasowa to jeden plik ze wszystkimi danymi: wpisami, kontami, kategoriami, regułami importu i ustawieniami. Zapisz go w bezpiecznym miejscu, np. na Dysku Google.</string>
+    <string name="backup_save">Zapisz kopię</string>
+    <string name="backup_saved">Kopia zapisana.</string>
+    <string name="backup_save_failed">Nie udało się zapisać kopii. Spróbuj w innym miejscu.</string>
+    <string name="backup_private_note">Plik nie jest zaszyfrowany, więc trzymaj go tam, gdzie tylko Ty możesz go otworzyć.</string>
 </resources>

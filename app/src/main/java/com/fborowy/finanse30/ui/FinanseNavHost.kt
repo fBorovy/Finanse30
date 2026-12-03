@@ -29,6 +29,7 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.ui.accounts.AccountScreen
 import com.fborowy.finanse30.ui.accounts.AccountsScreen
 import com.fborowy.finanse30.ui.accounts.ACCOUNT_ID_ARG
+import com.fborowy.finanse30.ui.backup.BackupScreen
 import com.fborowy.finanse30.ui.categories.CategoriesScreen
 import com.fborowy.finanse30.ui.charts.ChartsScreen
 import com.fborowy.finanse30.ui.currencies.CurrenciesScreen
@@ -59,6 +60,7 @@ private object Routes {
     const val CURRENCIES = "currencies"
     const val GROUPS = "groups"
     const val OWNERS = "owners"
+    const val BACKUP = "backup"
     const val IMPORT = "import"
     const val PROFILES = "import-profiles"
     const val RULES = "payee-rules?$FROM_IMPORT_ARG={$FROM_IMPORT_ARG}"
@@ -146,6 +148,7 @@ fun FinanseNavHost() {
                     onOpenImport = { open(Routes.IMPORT) },
                     onOpenProfiles = { open(Routes.PROFILES) },
                     onOpenRules = { open(Routes.rules(fromImport = false)) },
+                    onOpenBackup = { open(Routes.BACKUP) },
                 )
             }
             composable(Routes.ACCOUNTS) {
@@ -189,6 +192,9 @@ fun FinanseNavHost() {
             }
             composable(Routes.OWNERS) {
                 OwnersScreen(onBack = goBack)
+            }
+            composable(Routes.BACKUP) {
+                BackupScreen(onBack = goBack)
             }
             composable(Routes.IMPORT) {
                 ImportScreen(

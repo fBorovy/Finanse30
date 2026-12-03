@@ -36,6 +36,7 @@ import com.fborowy.finanse30.data.local.AccountDao
 import com.fborowy.finanse30.data.local.TransactionDao
 import com.fborowy.finanse30.data.local.TransferDao
 import com.fborowy.finanse30.data.repository.AccountNumberRepositoryImpl
+import com.fborowy.finanse30.data.repository.BackupRepositoryImpl
 import com.fborowy.finanse30.data.repository.ExchangeRateRepositoryImpl
 import com.fborowy.finanse30.data.repository.BalanceRepositoryImpl
 import com.fborowy.finanse30.data.repository.CategoryRepositoryImpl
@@ -50,6 +51,7 @@ import com.fborowy.finanse30.data.repository.AccountRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransactionRepositoryImpl
 import com.fborowy.finanse30.data.repository.TransferRepositoryImpl
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
+import com.fborowy.finanse30.domain.repository.BackupRepository
 import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
 import com.fborowy.finanse30.domain.repository.BalanceRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
@@ -189,4 +191,7 @@ internal abstract class RepositoryModule {
 
     @Binds
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    @Binds
+    abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
 }
