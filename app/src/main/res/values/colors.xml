@@ -4,4 +4,7 @@
     <color name="logo_green">#FF12372A</color>
     <!-- The app's background behind the launch screen icon, so the icon's green circle stands out. -->
     <color name="launch_background">#FFF6FAF6</color>
+    <!-- A lighter shade of the logo's green, which stands out on the dark launch background. Only the
+         dark theme uses it, but it lives here so every configuration has it. -->
+    <color name="launch_shield">#FF1F5A44</color>
 </resources>
