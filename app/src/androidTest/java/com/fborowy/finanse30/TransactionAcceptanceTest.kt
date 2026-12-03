@@ -757,6 +757,52 @@ class TransactionAcceptanceTest {
         deleteTransaction(present)
     }
 
+    @Test
+    fun anExpenseCanBeCoveredByAnIncomeFromItsOwnForm() {
+        val fromAnia = named("Od Ani za bilet")
+        val concert = named("Bilety na koncert")
+        openNewTransactionForm()
+        composeRule.onNodeWithText(string(R.string.type_income)).performClick()
+        enterText(R.string.field_title, fromAnia)
+        enterText(R.string.field_amount, "100")
+        chooseCategory(SALARY)
+        tapSave()
+        waitUntilExists(hasText(fromAnia))
+
+        openNewTransactionForm()
+        enterText(R.string.field_title, concert)
+        enterText(R.string.field_amount, "250")
+        chooseCategory(GROCERY)
+        Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithText(string(R.string.cover_add)).performScrollTo().performClick()
+        val inPicker = hasText(fromAnia) and hasAnyAncestor(isDialog())
+        waitUntilExists(inPicker)
+        composeRule.onNode(inPicker).performClick()
+        // The amount starts at what's left of both: all 100 zł of the income.
+        waitUntilExists(hasSetTextAction() and hasText(amount("100,00")))
+        tapSave()
+
+        // The income shows what it covers, and the expense what was paid back of it.
+        waitUntilExists(
+            hasText(fromAnia) and hasContentDescription(string(R.string.linked_covered)),
+        )
+        waitUntilExists(
+            hasText(concert) and hasText(string(R.string.amount_plain, amount("250,00"), PLN)) and
+                hasContentDescription(string(R.string.linked_paid_back)),
+        )
+
+        // Covering with more than the income has is refused.
+        composeRule.onNodeWithText(concert).performClick()
+        waitUntilExists(hasSetTextAction() and hasText(amount("100,00")))
+        composeRule.onNode(hasSetTextAction() and hasText(amount("100,00"))).performScrollTo().performTextReplacement("150")
+        tapSaveExpectingError()
+        waitUntilExists(hasText(string(R.string.error_cover_more_than_left, amount("100,00"), PLN)))
+        composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+
+        deleteTransaction(concert)
+        deleteTransaction(fromAnia)
+    }
+
     /**
      * Taps the chip labelled [label]: the clickable node with it, other than the totals, which show
      * the same labels and can be tapped for their details. The chip row scrolls sideways on a narrow

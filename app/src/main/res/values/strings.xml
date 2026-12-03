@@ -41,6 +41,14 @@
     <string name="error_refund_no_rate">No exchange rate from %1$s to %2$s yet. Try again once rates are downloaded.</string>
     <string name="error_refund_more_than_left">Only %2$s %1$s is left to cover</string>
     <string name="error_refunds_more_than_income">The amounts covered are more than the income</string>
+    <string name="cover_section_title">Covered by incomes</string>
+    <string name="cover_section_hint">Incomes that pay you back for this expense (a refund, a resale) lower it, and that part of them doesn’t count as income. Each amount is in its income’s currency.</string>
+    <string name="cover_add">Add income</string>
+    <string name="cover_choose_title">Choose an income</string>
+    <string name="cover_none_to_choose">No incomes with anything left to cover with</string>
+    <string name="cover_left">%3$s %1$s of %3$s %2$s left · %4$s</string>
+    <string name="error_cover_more_than_left">Only %2$s %1$s of this income is left</string>
+    <string name="error_covers_more_than_expense">The amounts covered are more than the expense</string>
     <string name="amount_plain">%2$s %1$s</string>
     <string name="amount_negative">−%2$s %1$s</string>
     <string name="amounts_separator">" · "</string>

@@ -42,6 +42,14 @@
     <string name="error_refund_no_rate">Nie ma jeszcze kursu z %1$s na %2$s. Spróbuj ponownie po pobraniu kursów.</string>
     <string name="error_refund_more_than_left">Do pokrycia zostało tylko %1$s %2$s</string>
     <string name="error_refunds_more_than_income">Pokryte kwoty są większe niż kwota przychodu</string>
+    <string name="cover_section_title">Pokryte przez przychody</string>
+    <string name="cover_section_hint">Przychody, które oddają pieniądze za ten wydatek (zwrot, odsprzedaż), zmniejszają go, a ta ich część nie liczy się jako przychód. Każda kwota jest w walucie swojego przychodu.</string>
+    <string name="cover_add">Dodaj przychód</string>
+    <string name="cover_choose_title">Wybierz przychód</string>
+    <string name="cover_none_to_choose">Brak przychodów, z których coś zostało</string>
+    <string name="cover_left">Zostało %1$s z %2$s %3$s · %4$s</string>
+    <string name="error_cover_more_than_left">Z tego przychodu zostało tylko %1$s %2$s</string>
+    <string name="error_covers_more_than_expense">Pokryte kwoty są większe niż kwota wydatku</string>
     <string name="amount_plain">%1$s %2$s</string>
     <string name="amount_negative">−%1$s %2$s</string>
     <string name="amounts_separator">" · "</string>

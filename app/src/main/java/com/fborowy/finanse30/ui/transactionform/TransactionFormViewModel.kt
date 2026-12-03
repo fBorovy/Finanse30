@@ -13,6 +13,10 @@ import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.model.TransactionType
+import com.fborowy.finanse30.domain.money.CoverDraft
+import com.fborowy.finanse30.domain.money.CoverProblems
+import com.fborowy.finanse30.domain.money.checkCovers
+import com.fborowy.finanse30.domain.usecase.CoverInput
 import com.fborowy.finanse30.domain.money.Rates
 import com.fborowy.finanse30.domain.money.RefundDraft
 import com.fborowy.finanse30.domain.money.RefundProblems
@@ -76,6 +80,9 @@ enum class NewItem { GROUP, CATEGORY, ACCOUNT, TO_ACCOUNT }
 /** An expense with what's left to pay back of it, not counting the income being edited. */
 data class RefundTarget(val expense: Transaction, val leftMinor: Long)
 
+/** An income with what's left of it to cover expenses with, not counting the expense being edited. */
+data class CoverSource(val income: Transaction, val leftMinor: Long)
+
 data class TransactionFormUiState(
     val isEditing: Boolean = false,
     val isLoading: Boolean = false,
@@ -106,6 +113,13 @@ data class TransactionFormUiState(
     val isChoosingRefund: Boolean = false,
     /** Expenses in any currency with something left to pay back, newest first. */
     val refundCandidates: List<RefundTarget> = emptyList(),
+    /** The incomes covering an expense, in the order they were added. */
+    val covers: List<CoverSource> = emptyList(),
+    /** Set after a save failed because of the covers. */
+    val coverProblems: CoverProblems = CoverProblems.NONE,
+    val isChoosingCover: Boolean = false,
+    /** Incomes in any currency with something left, newest first. */
+    val coverCandidates: List<CoverSource> = emptyList(),
     /** NBP rates, which convert what pays back an expense in another currency. */
     val rates: Rates = Rates(emptyList()),
 ) {
@@ -123,6 +137,17 @@ data class TransactionFormUiState(
         if (incomeCurrency == target.expense.currencyCode) return null
         val amount = parseAmount(amountText) ?: return null
         return rates.convert(CurrencyAmount(incomeCurrency, amount), date, target.expense.currencyCode)
+    }
+
+    /**
+     * What [amountText] of [source]'s income covers of this expense, in the expense's currency.
+     * Null when the income is in the expense's currency, or the amount or the rate is missing.
+     */
+    fun coveredInExpenseCurrency(source: CoverSource, amountText: String): Long? {
+        val expenseCurrency = selectedCurrency ?: return null
+        if (expenseCurrency == source.income.currencyCode) return null
+        val amount = parseAmount(amountText) ?: return null
+        return rates.convert(CurrencyAmount(source.income.currencyCode, amount), source.income.date, expenseCurrency)
     }
 }
 
@@ -147,8 +172,8 @@ class TransactionFormViewModel @Inject constructor(
 
     private data class RefundData(
         val form: Form,
-        val expenses: List<Transaction>,
-        val otherLinks: List<RefundLink>,
+        val transactions: List<Transaction>,
+        val allLinks: List<RefundLink>,
         val rates: Rates,
     )
 
@@ -175,6 +200,11 @@ class TransactionFormViewModel @Inject constructor(
         val isChoosingRefund: Boolean = false,
         // The income's title when the picker opened; expenses sharing a word with it come first.
         val refundMatchTitle: String = "",
+        val coverIncomeIds: List<Long> = emptyList(),
+        val coverProblems: CoverProblems = CoverProblems.NONE,
+        val isChoosingCover: Boolean = false,
+        // The expense's title when the picker opened; incomes sharing a word with it come first.
+        val coverMatchTitle: String = "",
     )
 
     private val transactionId: Long? = savedStateHandle[TRANSACTION_ID_ARG]
@@ -201,13 +231,21 @@ class TransactionFormViewModel @Inject constructor(
     var refundSearch by mutableStateOf("")
         private set
 
+    /** The amount typed for each income covering the expense, in the income's currency. */
+    val coverAmounts = mutableStateMapOf<Long, String>()
+
+    var coverSearch by mutableStateOf("")
+        private set
+
     private val groups = groupRepository.observeGroups()
 
-    /** Links of other incomes; this one's links are what the form holds. Read once, as only this form changes them. */
+    /**
+     * Every link but the ones of the transaction being edited, which are what the form holds.
+     * Read once, as only this form changes them.
+     */
     private val otherLinks = MutableStateFlow<List<RefundLink>>(emptyList())
 
-    private val expenses = transactionRepository.observeAllTransactions()
-        .map { all -> all.filter { it.type == TransactionType.EXPENSE } }
+    private val transactions = transactionRepository.observeAllTransactions()
 
     private val rates = exchangeRateRepository.observeRates().map(::Rates)
 
@@ -251,20 +289,40 @@ class TransactionFormViewModel @Inject constructor(
             isFinished = form.isFinished,
             refundProblems = form.refundProblems,
             isChoosingRefund = form.isChoosingRefund,
+            coverProblems = form.coverProblems,
+            isChoosingCover = form.isChoosingCover,
         )
-    }.combine(combine(form, expenses, otherLinks, rates, ::RefundData)) { state, (form, expenses, links, rates) ->
-        if (form.kind != FormKind.INCOME) return@combine state
-        val paidBack = Refunds(links, rates)
-        val targets = expenses.associate { it.id to RefundTarget(it, it.amountMinor - paidBack.paidBackOf(it.id)) }
-        state.copy(
-            rates = rates,
-            refunds = form.refundExpenseIds.mapNotNull(targets::get),
-            refundCandidates = targets.values
-                .filter { it.leftMinor > 0 && it.expense.id !in form.refundExpenseIds }
-                .sortedWith(compareByDescending<RefundTarget> { it.expense.date }.thenByDescending { it.expense.id })
-                // Those sharing words with the income's title first; newest first among equals.
-                .sortedByDescending { sharedWordCount(form.refundMatchTitle, it.expense.title) },
-        )
+    }.combine(combine(form, transactions, otherLinks, rates, ::RefundData)) { state, (form, transactions, links, rates) ->
+        val others = Refunds(links, rates)
+        when (form.kind) {
+            FormKind.INCOME -> {
+                val targets = transactions.filter { it.type == TransactionType.EXPENSE }
+                    .associate { it.id to RefundTarget(it, it.amountMinor - others.paidBackOf(it.id)) }
+                state.copy(
+                    rates = rates,
+                    refunds = form.refundExpenseIds.mapNotNull(targets::get),
+                    refundCandidates = targets.values
+                        .filter { it.leftMinor > 0 && it.expense.id !in form.refundExpenseIds }
+                        .sortedWith(compareByDescending<RefundTarget> { it.expense.date }.thenByDescending { it.expense.id })
+                        // Those sharing words with the income's title first; newest first among equals.
+                        .sortedByDescending { sharedWordCount(form.refundMatchTitle, it.expense.title) },
+                )
+            }
+            FormKind.EXPENSE -> {
+                val sources = transactions.filter { it.type == TransactionType.INCOME }
+                    .associate { it.id to CoverSource(it, it.amountMinor - others.usedOf(it.id)) }
+                state.copy(
+                    rates = rates,
+                    covers = form.coverIncomeIds.mapNotNull(sources::get),
+                    coverCandidates = sources.values
+                        .filter { it.leftMinor > 0 && it.income.id !in form.coverIncomeIds }
+                        .sortedWith(compareByDescending<CoverSource> { it.income.date }.thenByDescending { it.income.id })
+                        // Those sharing words with the expense's title first; newest first among equals.
+                        .sortedByDescending { sharedWordCount(form.coverMatchTitle, it.income.title) },
+                )
+            }
+            FormKind.TRANSFER -> state
+        }
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -273,7 +331,9 @@ class TransactionFormViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            otherLinks.value = refundRepository.getAllLinks().filter { it.incomeId != transactionId }
+            // An entry is only an income or an expense, so this drops the links of one side.
+            otherLinks.value = refundRepository.getAllLinks()
+                .filter { it.incomeId != transactionId && it.expenseId != transactionId }
         }
         when {
             transactionId != null -> viewModelScope.launch { loadTransaction(transactionId) }
@@ -291,6 +351,8 @@ class TransactionFormViewModel @Inject constructor(
         amount = displayAmount(transaction.amountMinor)
         val links = refundRepository.getLinksOfIncome(id)
         links.forEach { refundAmounts[it.expenseId] = displayAmount(it.amountMinor) }
+        val covers = refundRepository.getLinksOfExpense(id)
+        covers.forEach { coverAmounts[it.incomeId] = displayAmount(it.amountMinor) }
         form.update {
             it.copy(
                 isLoading = false,
@@ -301,6 +363,7 @@ class TransactionFormViewModel @Inject constructor(
                 categoryId = transaction.categoryId,
                 groupId = transaction.groupId,
                 refundExpenseIds = links.map(RefundLink::expenseId),
+                coverIncomeIds = covers.map(RefundLink::incomeId),
             )
         }
     }
@@ -346,7 +409,7 @@ class TransactionFormViewModel @Inject constructor(
     fun onKindChange(kind: FormKind) {
         if (isEditing) return
         form.update {
-            if (it.kind == kind) it else it.copy(kind = kind, categoryId = null, errors = emptySet(), transferErrors = emptySet(), refundProblems = RefundProblems.NONE)
+            if (it.kind == kind) it else it.copy(kind = kind, categoryId = null, errors = emptySet(), transferErrors = emptySet(), refundProblems = RefundProblems.NONE, coverProblems = CoverProblems.NONE)
         }
     }
 
@@ -423,6 +486,61 @@ class TransactionFormViewModel @Inject constructor(
         refundAmounts.remove(expenseId)
         form.update {
             it.copy(refundExpenseIds = it.refundExpenseIds - expenseId).fixing(TransactionProblem.INVALID_REFUNDS)
+        }
+    }
+
+    fun startChoosingCover() {
+        coverSearch = ""
+        form.update { it.copy(isChoosingCover = true, coverMatchTitle = title) }
+    }
+
+    fun cancelChoosingCover() = form.update { it.copy(isChoosingCover = false) }
+
+    fun onCoverSearchChange(value: String) {
+        coverSearch = value
+    }
+
+    /**
+     * Adds [source] to what covers the expense, for as much as is left of both, in the income's
+     * currency. An income in another currency starts with nothing typed when there's no rate for it.
+     */
+    fun addCover(source: CoverSource) {
+        val state = uiState.value
+        val income = source.income
+        val expenseCurrency = state.selectedCurrency
+        val expenseLeft = parseAmount(amount)?.let { expense ->
+            expenseCurrency ?: return@let null
+            val covered = state.covers.map { cover ->
+                val typed = parseAmount(coverAmounts[cover.income.id].orEmpty()) ?: 0
+                state.rates.convert(CurrencyAmount(cover.income.currencyCode, typed), cover.income.date, expenseCurrency)
+                    ?: return@let null
+            }.sum()
+            expense - covered
+        }
+        val suggested = when {
+            expenseLeft == null -> source.leftMinor
+            expenseLeft <= 0 -> null
+            else -> suggestedRefund(expenseLeft, expenseCurrency!!, income.currencyCode, income.date, state.rates)
+                ?.let { minOf(it, source.leftMinor) }
+        }
+        coverAmounts[income.id] = suggested?.let(::displayAmount).orEmpty()
+        form.update {
+            it.copy(
+                coverIncomeIds = it.coverIncomeIds + income.id,
+                isChoosingCover = false,
+            ).fixing(TransactionProblem.INVALID_COVERS)
+        }
+    }
+
+    fun onCoverAmountChange(incomeId: Long, value: String) {
+        coverAmounts[incomeId] = value
+        form.update { it.fixing(TransactionProblem.INVALID_COVERS) }
+    }
+
+    fun removeCover(incomeId: Long) {
+        coverAmounts.remove(incomeId)
+        form.update {
+            it.copy(coverIncomeIds = it.coverIncomeIds - incomeId).fixing(TransactionProblem.INVALID_COVERS)
         }
     }
 
@@ -510,7 +628,23 @@ class TransactionFormViewModel @Inject constructor(
                     } else {
                         emptyList()
                     },
+                    covers = if (state.kind == FormKind.EXPENSE) {
+                        state.covers.map { CoverInput(it.income.id, coverAmounts[it.income.id].orEmpty()) }
+                    } else {
+                        null
+                    },
                 )
+                val coverProblems = if (TransactionProblem.INVALID_COVERS in result) {
+                    checkCovers(
+                        expenseAmountMinor = parseAmount(amount),
+                        expenseCurrencyCode = state.selectedCurrency,
+                        drafts = state.covers.map { CoverDraft(it.income, parseAmount(coverAmounts[it.income.id].orEmpty())) },
+                        otherLinks = otherLinks.value,
+                        rates = state.rates,
+                    )
+                } else {
+                    CoverProblems.NONE
+                }
                 val problems = if (TransactionProblem.INVALID_REFUNDS in result) {
                     checkRefunds(
                         incomeAmountMinor = parseAmount(amount),
@@ -524,7 +658,7 @@ class TransactionFormViewModel @Inject constructor(
                     RefundProblems.NONE
                 }
                 finishWork(saved = result.isEmpty()) {
-                    it.copy(errors = result, refundProblems = problems)
+                    it.copy(errors = result, refundProblems = problems, coverProblems = coverProblems)
                 }
             }
         }
@@ -544,9 +678,11 @@ class TransactionFormViewModel @Inject constructor(
     private companion object {
         val AMOUNT_PROBLEMS = arrayOf(
             TransactionProblem.INVALID_AMOUNT, TransactionProblem.AMOUNT_BELOW_PAID_BACK, TransactionProblem.INVALID_REFUNDS,
+            TransactionProblem.INVALID_COVERS,
         )
         val CURRENCY_PROBLEMS = arrayOf(
             TransactionProblem.MISSING_CURRENCY, TransactionProblem.PAID_BACK_EXPENSE_CHANGED, TransactionProblem.INVALID_REFUNDS,
+            TransactionProblem.INVALID_COVERS,
         )
         val CATEGORY_PROBLEMS = arrayOf(
             TransactionProblem.MISSING_CATEGORY, TransactionProblem.PAID_BACK_EXPENSE_CHANGED, TransactionProblem.INVALID_REFUNDS,
@@ -558,10 +694,11 @@ class TransactionFormViewModel @Inject constructor(
         )
     }
 
-    /** Without [problems], as the field they are about has changed. The paybacks' own marks go with theirs. */
+    /** Without [problems], as the field they are about has changed. The paybacks' and covers' own marks go with theirs. */
     private fun Form.fixing(vararg problems: TransactionProblem): Form = copy(
         errors = errors - problems.toSet(),
         refundProblems = if (TransactionProblem.INVALID_REFUNDS in problems) RefundProblems.NONE else refundProblems,
+        coverProblems = if (TransactionProblem.INVALID_COVERS in problems) CoverProblems.NONE else coverProblems,
     )
 
     private fun Form.fixingTransfer(vararg problems: TransferProblem): Form =

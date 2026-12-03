@@ -47,6 +47,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionGroup
+import com.fborowy.finanse30.domain.money.CoverProblem
+import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.money.RefundProblem
 import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.displayAmount
@@ -86,12 +88,30 @@ fun TransactionFormScreen(
     }
 
     if (state.isChoosingRefund) {
-        RefundPicker(
+        EntryPicker(
+            title = stringResource(R.string.refund_choose_title),
+            noneText = stringResource(R.string.refund_none_to_choose),
             candidates = state.refundCandidates,
+            entryOf = RefundTarget::expense,
+            supporting = { refundLeftText(it) },
             search = viewModel.refundSearch,
             onSearchChange = viewModel::onRefundSearchChange,
             onChoose = viewModel::addRefund,
             onDismiss = viewModel::cancelChoosingRefund,
+        )
+    }
+
+    if (state.isChoosingCover) {
+        EntryPicker(
+            title = stringResource(R.string.cover_choose_title),
+            noneText = stringResource(R.string.cover_none_to_choose),
+            candidates = state.coverCandidates,
+            entryOf = CoverSource::income,
+            supporting = { coverLeftText(it) },
+            search = viewModel.coverSearch,
+            onSearchChange = viewModel::onCoverSearchChange,
+            onChoose = viewModel::addCover,
+            onDismiss = viewModel::cancelChoosingCover,
         )
     }
 
@@ -264,7 +284,11 @@ fun TransactionFormScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                if (state.kind == FormKind.INCOME) RefundSection(state, viewModel)
+                when (state.kind) {
+                    FormKind.INCOME -> RefundSection(state, viewModel)
+                    FormKind.EXPENSE -> CoverSection(state, viewModel)
+                    FormKind.TRANSFER -> Unit
+                }
             }
 
             generalErrors.forEach { message ->
@@ -350,13 +374,7 @@ private fun RefundSection(state: TransactionFormUiState, viewModel: TransactionF
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(expense.title, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        stringResource(
-                            R.string.refund_left,
-                            displayAmount(target.leftMinor),
-                            displayAmount(expense.amountMinor),
-                            currencyLabel(expense.currencyCode),
-                            expense.date.toDisplayText(),
-                        ),
+                        refundLeftText(target),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -422,26 +440,30 @@ private fun refundProblemText(problem: RefundProblem, target: RefundTarget, inco
 }
 
 /**
- * Expenses with something left to pay back, those sharing a word with the income's title first,
- * then newest first, narrowed by a search of their titles.
+ * Entries to choose from, as [candidates] gives them, narrowed by a search of their titles.
+ * [supporting] is the line under each title.
  */
 @Composable
-private fun RefundPicker(
-    candidates: List<RefundTarget>,
+private fun <T> EntryPicker(
+    title: String,
+    noneText: String,
+    candidates: List<T>,
+    entryOf: (T) -> Transaction,
+    supporting: @Composable (T) -> String,
     search: String,
     onSearchChange: (String) -> Unit,
-    onChoose: (RefundTarget) -> Unit,
+    onChoose: (T) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val query = search.trim()
     val shown = if (query.isEmpty()) {
         candidates
     } else {
-        candidates.filter { it.expense.title.contains(query, ignoreCase = true) }
+        candidates.filter { entryOf(it).title.contains(query, ignoreCase = true) }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.refund_choose_title)) },
+        title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
@@ -452,24 +474,14 @@ private fun RefundPicker(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (shown.isEmpty()) {
-                    Text(stringResource(R.string.refund_none_to_choose))
+                    Text(noneText)
                 } else {
                     LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                        items(shown, key = { it.expense.id }) { target ->
+                        items(shown, key = { entryOf(it).id }) { candidate ->
                             ListItem(
-                                modifier = Modifier.clickable { onChoose(target) },
-                                headlineContent = { Text(target.expense.title) },
-                                supportingContent = {
-                                    Text(
-                                        stringResource(
-                                            R.string.refund_left,
-                                            displayAmount(target.leftMinor),
-                                            displayAmount(target.expense.amountMinor),
-                                            currencyLabel(target.expense.currencyCode),
-                                            target.expense.date.toDisplayText(),
-                                        ),
-                                    )
-                                },
+                                modifier = Modifier.clickable { onChoose(candidate) },
+                                headlineContent = { Text(entryOf(candidate).title) },
+                                supportingContent = { Text(supporting(candidate)) },
                             )
                         }
                     }
@@ -484,6 +496,111 @@ private fun RefundPicker(
         },
     )
 }
+
+@Composable
+private fun refundLeftText(target: RefundTarget): String = stringResource(
+    R.string.refund_left,
+    displayAmount(target.leftMinor),
+    displayAmount(target.expense.amountMinor),
+    currencyLabel(target.expense.currencyCode),
+    target.expense.date.toDisplayText(),
+)
+
+@Composable
+private fun coverLeftText(source: CoverSource): String = stringResource(
+    R.string.cover_left,
+    displayAmount(source.leftMinor),
+    displayAmount(source.income.amountMinor),
+    currencyLabel(source.income.currencyCode),
+    source.income.date.toDisplayText(),
+)
+
+/**
+ * The incomes covering this expense, each with its amount in the income's currency. What they
+ * cover lowers this expense and doesn't count as income.
+ */
+@Composable
+private fun CoverSection(state: TransactionFormUiState, viewModel: TransactionFormViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.cover_section_title), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.cover_section_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        state.covers.forEach { source ->
+            val income = source.income
+            val problem = state.coverProblems.byIncomeId[income.id]
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(income.title, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        coverLeftText(source),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val amountText = viewModel.coverAmounts[income.id].orEmpty()
+                    // The amount is in the income's currency, so for one in another currency it's shown converted too.
+                    val covered = state.coveredInExpenseCurrency(source, amountText)
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { viewModel.onCoverAmountChange(income.id, it) },
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.refund_amount)) },
+                        suffix = { Text(currencyLabel(income.currencyCode)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = problem != null,
+                        supportingText = when {
+                            problem != null -> { { Text(coverProblemText(problem, source, state.selectedCurrency)) } }
+                            covered != null -> {
+                                {
+                                    Text(
+                                        stringResource(
+                                            R.string.refund_covers_converted,
+                                            displayAmount(covered),
+                                            currencyLabel(state.selectedCurrency.orEmpty()),
+                                        ),
+                                    )
+                                }
+                            }
+                            else -> null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                IconButton(onClick = { viewModel.removeCover(income.id) }) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.refund_remove, income.title))
+                }
+            }
+        }
+        if (state.coverProblems.moreThanExpense) {
+            Text(
+                stringResource(R.string.error_covers_more_than_expense),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        OutlinedButton(onClick = viewModel::startChoosingCover) {
+            Text(stringResource(R.string.cover_add))
+        }
+    }
+}
+
+@Composable
+private fun coverProblemText(problem: CoverProblem, source: CoverSource, expenseCurrencyCode: String?): String = when (problem) {
+    CoverProblem.INVALID_AMOUNT -> stringResource(R.string.error_invalid_amount)
+    CoverProblem.NO_RATE -> stringResource(
+        R.string.error_refund_no_rate,
+        source.income.currencyCode,
+        expenseCurrencyCode.orEmpty(),
+    )
+    CoverProblem.MORE_THAN_LEFT -> stringResource(
+        R.string.error_cover_more_than_left,
+        displayAmount(source.leftMinor),
+        currencyLabel(source.income.currencyCode),
+    )
+}
+
 
 /** What the group field offers: no group, an existing group, or making a new one. */
 private sealed interface GroupChoice {
