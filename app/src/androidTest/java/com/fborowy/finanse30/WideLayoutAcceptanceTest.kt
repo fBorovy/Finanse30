@@ -96,9 +96,7 @@ class WideLayoutAcceptanceTest {
         waitUntilExists(hasText(GROCERY))
         composeRule.onNodeWithText(GROCERY).performScrollTo().performClick()
         composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(hasText(string(R.string.action_save))).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(hasText(string(R.string.action_save)), TIMEOUT_MILLIS)
     }
 
     private fun deleteTransaction(title: String) {
@@ -106,7 +104,7 @@ class WideLayoutAcceptanceTest {
         waitUntilExists(hasText(title) and hasSetTextAction())
         composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(hasText(title), TIMEOUT_MILLIS)
     }
 
     private fun bounds(matcher: SemanticsMatcher): Rect = composeRule.onNode(matcher).fetchSemanticsNode().boundsInRoot

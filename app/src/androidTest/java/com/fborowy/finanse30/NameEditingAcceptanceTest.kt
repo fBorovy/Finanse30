@@ -151,9 +151,7 @@ class NameEditingAcceptanceTest {
     private fun waitUntilExists(matcher: SemanticsMatcher) = composeRule.waitUntilNodes(matcher, timeoutMillis = TIMEOUT_MILLIS)
 
     private fun waitUntilGone(matcher: SemanticsMatcher) {
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(matcher).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(matcher, TIMEOUT_MILLIS)
     }
 
     private fun string(@StringRes id: Int, vararg args: Any): String =

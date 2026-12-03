@@ -19,6 +19,15 @@ fun ComposeTestRule.waitUntilNodes(matcher: SemanticsMatcher, atLeast: Int = 1, 
     }
 }
 
+/** Waits until no node matches [matcher], failing as [waitUntilNodes] does with the screen's text. */
+fun ComposeTestRule.waitUntilNoNodes(matcher: SemanticsMatcher, timeoutMillis: Long = 15_000) {
+    try {
+        waitUntil(timeoutMillis) { onAllNodes(matcher).fetchSemanticsNodes().isEmpty() }
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("Waited ${timeoutMillis / 1000} s for no ${matcher.description}. On screen:\n${screenText()}", e)
+    }
+}
+
 private val hasTextOrDescription = SemanticsMatcher("has text or description") {
     SemanticsProperties.Text in it.config || SemanticsProperties.ContentDescription in it.config
 }

@@ -263,7 +263,7 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
         waitUntilExists(hasText(string(R.string.rule_delete_title, keyword)))
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(keyword)).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(hasText(keyword), TIMEOUT_MILLIS)
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         waitUntilExists(hasText(string(R.string.transactions_title)))
 
@@ -304,7 +304,7 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.import_switch_account_confirm)).performClick()
         addInDialog(second)
         waitUntilExists(hasText(second))
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(GROCERY)).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(hasText(GROCERY), TIMEOUT_MILLIS)
 
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
     }
@@ -408,7 +408,7 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(exchangeRoute).performScrollTo().performClick()
         composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(exchangeRoute)).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(hasText(exchangeRoute), TIMEOUT_MILLIS)
     }
 
     @Test
@@ -462,7 +462,7 @@ class ImportAcceptanceTest {
         waitUntilExists(hasText(string(R.string.edit_transfer_title)))
         composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(exchangeRoute)).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(hasText(exchangeRoute), TIMEOUT_MILLIS)
     }
 
     /** Adds [code] on the Waluty screen unless it is on the list already, as tests share the database. */
@@ -526,9 +526,7 @@ class ImportAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
         waitUntilExists(hasText(string(R.string.profile_delete_title, bankName)))
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(hasText(bankName)).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(hasText(bankName), TIMEOUT_MILLIS)
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
         waitUntilExists(hasText(string(R.string.transactions_title)))
     }
@@ -600,7 +598,7 @@ class ImportAcceptanceTest {
         val inMenu = hasText(item) and hasAnyAncestor(isPopup())
         waitUntilExists(inMenu)
         composeRule.onNode(inMenu).performScrollTo().performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(isPopup(), TIMEOUT_MILLIS)
     }
 
     /** Types [name] into the open new-name dialog, replacing any suggestion, and waits for it to close. */
@@ -609,7 +607,7 @@ class ImportAcceptanceTest {
         waitUntilExists(field)
         composeRule.onNode(field).performTextReplacement(name)
         composeRule.onNode(hasText(string(R.string.action_add)) and hasAnyAncestor(isDialog())).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(isDialog(), TIMEOUT_MILLIS)
     }
 
     private fun openImport() {

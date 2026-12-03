@@ -62,7 +62,7 @@ class TransactionAcceptanceTest {
         val newest = hasText(string(R.string.sort_newest)) and hasAnyAncestor(isPopup())
         waitUntilExists(newest)
         composeRule.onNode(newest).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isPopup()).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(isPopup(), TIMEOUT_MILLIS)
     }
 
     @Test
@@ -191,9 +191,7 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(title))
 
         composeRule.onNodeWithContentDescription(string(R.string.period_previous_month)).performClick()
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(hasText(title), TIMEOUT_MILLIS)
 
         composeRule.onNodeWithContentDescription(string(R.string.period_next_month)).performClick()
         waitUntilExists(hasText(title))
@@ -231,9 +229,7 @@ class TransactionAcceptanceTest {
         waitUntilExists(hasText(title))
         composeRule.onNodeWithContentDescription(string(R.string.period_previous_year)).performClick()
         waitUntilExists(hasText((year - 1).toString()))
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(hasText(title), TIMEOUT_MILLIS)
 
         composeRule.onNodeWithContentDescription(string(R.string.period_next_year)).performClick()
         waitUntilExists(hasText(title))
@@ -255,9 +251,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(string(R.string.group_name)).performTextInput(group)
         composeRule.onNodeWithText(string(R.string.action_add)).performClick()
         // The group is saved off the main thread; the dialog closes once it's selected.
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(hasText(string(R.string.group_name))).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(hasText(string(R.string.group_name)), TIMEOUT_MILLIS)
         composeRule.onNodeWithText(group).assertExists()
         tapSave()
 
@@ -349,7 +343,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithText(title).assertExists()
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
 
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(hasText(group)).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(hasText(group), TIMEOUT_MILLIS)
         composeRule.onNodeWithText(string(R.string.selection_count, 2)).assertDoesNotExist()
         composeRule.onNodeWithText(first).assertDoesNotExist()
         composeRule.onNodeWithText(kept).assertExists()
@@ -860,7 +854,7 @@ class TransactionAcceptanceTest {
         composeRule.onNode(field).performTextInput(name)
         composeRule.onNode(hasText(string(R.string.action_add)) and hasAnyAncestor(isDialog())).performClick()
         // The item is saved off the main thread; the dialog closes once it's chosen.
-        composeRule.waitUntil(TIMEOUT_MILLIS) { composeRule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        composeRule.waitUntilNoNodes(isDialog(), TIMEOUT_MILLIS)
     }
 
     /**
@@ -869,9 +863,7 @@ class TransactionAcceptanceTest {
      */
     private fun tapSave() {
         tapSaveExpectingError()
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodesWithText(string(R.string.action_save)).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(hasText(string(R.string.action_save)), TIMEOUT_MILLIS)
     }
 
     /** Saves a form that is expected to stay open with an error. */
@@ -886,9 +878,7 @@ class TransactionAcceptanceTest {
         composeRule.onNodeWithContentDescription(string(R.string.action_delete)).performClick()
         composeRule.onNodeWithText(string(R.string.action_delete)).performClick()
 
-        composeRule.waitUntil(TIMEOUT_MILLIS) {
-            composeRule.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.waitUntilNoNodes(hasText(title), TIMEOUT_MILLIS)
     }
 
     /** Database work runs off the main thread, so the test rule can't wait for it by itself. */
