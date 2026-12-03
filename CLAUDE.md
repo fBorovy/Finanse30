@@ -24,7 +24,7 @@ Use `gradlew.bat` in PowerShell and `./gradlew` in Bash.
 - Unit tests: `gradlew.bat test`
 - One module's unit tests: `gradlew.bat :domain:test`
 - Instrumented tests (needs a device or emulator): `gradlew.bat connectedAndroidTest`
-- Translation check: `gradlew.bat lintDebug`
+- Lint, translations included: `gradlew.bat lintDebug`
 - CI (`.github/workflows/ci.yml`) runs the build, unit tests and lint, and separately the instrumented tests on an emulator, on every push to `main`.
 
 ## Architecture
@@ -65,7 +65,7 @@ Money:
 
 Conventions:
 - Dependency versions go in `gradle/libs.versions.toml`.
-- User-facing text goes in `strings.xml`, in both languages: English in `values/`, Polish in `values-pl/`. Lint fails the build when one is missing (CI runs `lintDebug`).
+- User-facing text goes in `strings.xml`, in both languages: English in `values/`, Polish in `values-pl/`. Lint fails the build when one is missing, as it does for any other lint error (CI runs `lintDebug`).
 - Write amounts with `displayAmount` and dates with `toDisplayText`, never with fixed patterns, so they follow the phone's language.
 - Tests compare text the way the app shows it on the test phone: use the resources and `TestText.kt` in androidTest, not fixed Polish text.
 - New logic in `:domain` gets unit tests.

@@ -36,11 +36,12 @@ android {
     buildFeatures {
         compose = true
     }
-    // CI runs lint for the translations: every text must exist in English and Polish, with
-    // the same placeholders.
+    // CI runs lint, and any error fails the build. Warnings, such as newer library versions,
+    // don't. The translation checks are always errors: every text must exist in English and
+    // Polish, with the same placeholders.
     lint {
-        checkOnly += setOf("MissingTranslation", "ExtraTranslation", "StringFormatMatches", "StringFormatCount", "StringFormatInvalid")
-        warningsAsErrors = true
+        abortOnError = true
+        error += setOf("MissingTranslation", "ExtraTranslation", "StringFormatMatches", "StringFormatCount", "StringFormatInvalid")
     }
 }
 
