@@ -51,6 +51,7 @@ import com.fborowy.finanse30.domain.money.CoverProblem
 import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.money.RefundProblem
 import com.fborowy.finanse30.ui.components.readableWidth
+import com.fborowy.finanse30.ui.components.EntryPicker
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.usecase.TransactionProblem
 import com.fborowy.finanse30.domain.usecase.TransferProblem
@@ -436,64 +437,6 @@ private fun refundProblemText(problem: RefundProblem, target: RefundTarget, inco
         R.string.error_refund_more_than_left,
         displayAmount(target.leftMinor),
         currencyLabel(target.expense.currencyCode),
-    )
-}
-
-/**
- * Entries to choose from, as [candidates] gives them, narrowed by a search of their titles.
- * [supporting] is the line under each title.
- */
-@Composable
-private fun <T> EntryPicker(
-    title: String,
-    noneText: String,
-    candidates: List<T>,
-    entryOf: (T) -> Transaction,
-    supporting: @Composable (T) -> String,
-    search: String,
-    onSearchChange: (String) -> Unit,
-    onChoose: (T) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val query = search.trim()
-    val shown = if (query.isEmpty()) {
-        candidates
-    } else {
-        candidates.filter { entryOf(it).title.contains(query, ignoreCase = true) }
-    }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = onSearchChange,
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.refund_search)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                if (shown.isEmpty()) {
-                    Text(noneText)
-                } else {
-                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                        items(shown, key = { entryOf(it).id }) { candidate ->
-                            ListItem(
-                                modifier = Modifier.clickable { onChoose(candidate) },
-                                headlineContent = { Text(entryOf(candidate).title) },
-                                supportingContent = { Text(supporting(candidate)) },
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel))
-            }
-        },
     )
 }
 
