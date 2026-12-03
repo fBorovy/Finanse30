@@ -866,8 +866,12 @@ class TransactionAcceptanceTest {
         composeRule.waitUntilNoNodes(hasText(string(R.string.action_save)), TIMEOUT_MILLIS)
     }
 
-    /** Saves a form that is expected to stay open with an error. */
+    /**
+     * Saves a form that is expected to stay open with an error. The keyboard is closed first, as for
+     * a menu: a tap right after typing, while the keyboard was still opening, missed Save on CI.
+     */
     private fun tapSaveExpectingError() {
+        Espresso.closeSoftKeyboard()
         composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
     }
 
