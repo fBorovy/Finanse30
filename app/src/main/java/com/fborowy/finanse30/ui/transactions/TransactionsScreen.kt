@@ -50,6 +50,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
@@ -407,6 +408,19 @@ private fun EntryList(
             .distinctUntilChanged()
             .drop(1)
             .collect { listState.scrollToItem(0) }
+    }
+
+    // The list also keeps its top row in place when rows arrive above it, so a new entry at the
+    // top, as with newest first, would land above the screen. A list showing its very top stays
+    // there. The request is made before the new rows are laid out, so they're placed from the top.
+    val rows = state.items
+    val shownRows = remember { arrayOfNulls<Any>(1) }
+    SideEffect {
+        if (shownRows[0] !== rows) {
+            val isAtTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            if (shownRows[0] != null && isAtTop) listState.requestScrollToItem(0)
+            shownRows[0] = rows
+        }
     }
 
     if (!state.isLoading && state.items.isEmpty()) {
