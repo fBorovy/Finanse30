@@ -1,5 +1,9 @@
 package com.fborowy.finanse30.ui.components
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.clickable
@@ -102,8 +106,11 @@ fun TransactionTypeSelector(
     )
 }
 
-/** A full-width row of [options], each a value and its label. [isEnabled] can turn options off. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A full-width row of [options], each a value and its label. [isEnabled] can turn options off.
+ * Labels stay on one line: they shrink to fit a narrow screen or a large font, or with [scrolls]
+ * keep their size, and the row scrolls sideways when it needs more room than it has.
+ */
 @Composable
 fun <T> SegmentedSelector(
     options: List<Pair<T, Int>>,
@@ -111,8 +118,36 @@ fun <T> SegmentedSelector(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     isEnabled: (T) -> Boolean = { true },
+    scrolls: Boolean = false,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
+    if (scrolls) {
+        BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+            SegmentedRow(
+                options = options,
+                selected = selected,
+                onSelect = onSelect,
+                isEnabled = isEnabled,
+                shrinksLabels = false,
+                // At least as wide as the room, so the row only scrolls when its labels need more.
+                modifier = Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth),
+            )
+        }
+    } else {
+        SegmentedRow(options, selected, onSelect, isEnabled, shrinksLabels = true, modifier = modifier.fillMaxWidth())
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun <T> SegmentedRow(
+    options: List<Pair<T, Int>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    isEnabled: (T) -> Boolean,
+    shrinksLabels: Boolean,
+    modifier: Modifier,
+) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
         options.forEachIndexed { index, (value, label) ->
             SegmentedButton(
                 selected = value == selected,
@@ -122,13 +157,13 @@ fun <T> SegmentedSelector(
                 // The fill already marks the chosen option, so the check icon only takes room.
                 icon = {},
                 label = {
-                    // One line always: on a narrow screen or with a large font the text shrinks to fit.
                     val style = LocalTextStyle.current
                     BasicText(
                         text = stringResource(label),
                         style = style.copy(color = LocalContentColor.current),
                         maxLines = 1,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize),
+                        softWrap = false,
+                        autoSize = if (shrinksLabels) TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = style.fontSize) else null,
                     )
                 },
             )

@@ -334,6 +334,7 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, isWide: B
                 ChartPeriod.CUSTOM to R.string.charts_period_custom,
             ),
             selected = state.settings.period,
+            scrolls = true,
             // The range is picked first; tapping "Zakres" again lets it be changed.
             onSelect = { if (it == ChartPeriod.CUSTOM) isPickingRange = true else viewModel.choosePeriod(it) },
         )
@@ -364,6 +365,7 @@ private fun Controls(state: ChartsUiState, viewModel: ChartsViewModel, isWide: B
             ),
             selected = state.settings.step,
             onSelect = viewModel::chooseStep,
+            scrolls = true,
         )
     }
 }
