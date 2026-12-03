@@ -304,7 +304,7 @@ fun DateField(
  * A list of names with a form for adding a new one. Used for accounts, categories and groups.
  * [hint] shows under the name field while there's no error. [trailing] shows on the right of
  * each item, a pencil unless given. [below] adds a line under an item that takes its full width.
- * In a wide window the form sits in a narrow pane beside the list.
+ * In a wide window the form sits in a narrow pane beside the list, under [sidePaneTop] if given.
  */
 @Composable
 fun NameListContent(
@@ -321,6 +321,7 @@ fun NameListContent(
         Icon(imageVector = Icons.Default.Edit, contentDescription = stringResource(R.string.action_edit))
     },
     below: (@Composable (NamedItem) -> Unit)? = null,
+    sidePaneTop: (@Composable () -> Unit)? = null,
 ) {
     val errorText = when (error) {
         AddNameResult.BLANK_NAME -> stringResource(R.string.error_name_blank)
@@ -333,6 +334,7 @@ fun NameListContent(
         listState = listState,
         modifier = modifier,
         sidePaneWidth = FilterPaneWidth,
+        sidePaneTop = sidePaneTop,
         header = {
             Column(
                 verticalArrangement = Arrangement.spacedBy(8.dp),

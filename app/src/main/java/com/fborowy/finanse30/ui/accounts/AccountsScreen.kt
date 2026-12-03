@@ -1,8 +1,11 @@
 package com.fborowy.finanse30.ui.accounts
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -32,6 +35,7 @@ import com.fborowy.finanse30.domain.repository.AccountRepository
 import com.fborowy.finanse30.domain.usecase.AddNameResult
 import com.fborowy.finanse30.domain.usecase.AddAccountUseCase
 import com.fborowy.finanse30.domain.usecase.ObserveAccountBalancesUseCase
+import com.fborowy.finanse30.ui.components.LocalIsWide
 import com.fborowy.finanse30.ui.components.NameListContent
 import com.fborowy.finanse30.ui.components.NamedItem
 import com.fborowy.finanse30.ui.components.amountsText
@@ -109,8 +113,11 @@ fun AccountsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // In a wide window the title bar heads the form's pane, so the accounts take the full height.
+    val isWide = LocalIsWide.current
+    val topBar: @Composable () -> Unit = { TopAppBar(title = { Text(stringResource(R.string.accounts_title)) }) }
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.accounts_title)) }) },
+        topBar = { if (!isWide) topBar() },
     ) { padding ->
         NameListContent(
             items = state.items,
@@ -139,11 +146,17 @@ fun AccountsScreen(
                     )
                 }
             },
+            // The title bar keeps its own margins, so in the pane it reaches out over this padding,
+            // and the status bar it would add is consumed.
+            sidePaneTop = {
+                Box(modifier = Modifier.offset(x = (-16).dp)) { topBar() }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
                 .imePadding()
-                .padding(16.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp, top = if (isWide) 0.dp else 16.dp),
         )
     }
 }
