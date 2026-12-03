@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionType
 import com.fborowy.finanse30.domain.usecase.SaveRuleResult
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.NewNameDialog
 import com.fborowy.finanse30.ui.components.SegmentedSelector
@@ -97,7 +98,7 @@ fun RulesScreen(
             }
         },
     ) { padding ->
-        Column(modifier = Modifier.padding(padding)) {
+        Column(modifier = Modifier.padding(padding).readableWidth()) {
             if (isFromImport) {
                 Text(
                     text = stringResource(R.string.rules_from_import_note),

@@ -46,6 +46,7 @@ import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.CurrencyGain
 import com.fborowy.finanse30.domain.money.InvestmentAccount
 import com.fborowy.finanse30.domain.money.InvestmentSummary
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.ui.components.ConvertedAmounts
 import com.fborowy.finanse30.ui.components.amountsText
@@ -102,7 +103,7 @@ fun InvestmentsScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier.fillMaxSize().padding(padding).readableWidth(),
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

@@ -50,6 +50,7 @@ import com.fborowy.finanse30.domain.model.DEFAULT_CURRENCY_CODE
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
 import com.fborowy.finanse30.domain.usecase.RemoveCurrencyResult
 import com.fborowy.finanse30.domain.usecase.RemoveCurrencyUseCase
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.BackTopBar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.util.Currency
@@ -176,7 +177,7 @@ fun CurrenciesScreen(
             end = padding.calculateEndPadding(layoutDirection),
             bottom = padding.calculateBottomPadding() + 88.dp,
         )
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
+        LazyColumn(modifier = Modifier.fillMaxSize().readableWidth(), contentPadding = contentPadding) {
             item {
                 Text(
                     stringResource(R.string.currencies_preferred_hint),

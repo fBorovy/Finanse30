@@ -31,6 +31,7 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.RestoreResult
 import com.fborowy.finanse30.domain.repository.BackupRepository
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.toDisplayText
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -222,6 +223,7 @@ fun BackupScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .readableWidth()
                 .padding(16.dp),
         ) {
             Text(stringResource(R.string.backup_explanation), style = MaterialTheme.typography.bodyMedium)

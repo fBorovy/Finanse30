@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.money.RefundProblem
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.usecase.TransactionProblem
 import com.fborowy.finanse30.domain.usecase.TransferProblem
@@ -170,6 +171,7 @@ fun TransactionFormScreen(
                 .padding(padding)
                 .imePadding()
                 .verticalScroll(scrollState)
+                .readableWidth()
                 .padding(16.dp),
         ) {
             SegmentedSelector(

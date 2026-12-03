@@ -33,6 +33,7 @@ import androidx.lifecycle.viewModelScope
 import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.repository.ImportRepository
 import com.fborowy.finanse30.domain.statement.TableProfile
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.BackTopBar
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -144,7 +145,7 @@ fun ProfilesScreen(
                     .padding(16.dp),
             )
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = padding) {
+            LazyColumn(modifier = Modifier.fillMaxSize().readableWidth(), contentPadding = padding) {
                 items(state.profiles, key = { it.id }) { profile ->
                     ListItem(
                         headlineContent = { Text(profile.bankName) },

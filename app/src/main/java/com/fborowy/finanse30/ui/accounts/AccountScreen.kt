@@ -48,6 +48,7 @@ import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.formatAccountNumber
 import com.fborowy.finanse30.domain.money.BalanceCorrection
 import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
 import com.fborowy.finanse30.ui.components.NameDialogs
@@ -129,7 +130,7 @@ fun AccountScreen(
     ) { padding ->
         if (account == null) return@Scaffold
         LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
+            modifier = Modifier.fillMaxSize().padding(padding).readableWidth(),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
