@@ -323,4 +323,13 @@ interface BackupRepository {
      * after [RestoreResult.RESTORED] the app has to start again.
      */
     suspend fun restore(input: InputStream): RestoreResult
+
+    /** The day of the last restore, while the data it replaced is still kept; otherwise null. */
+    suspend fun lastRestoreDate(): LocalDate?
+
+    /**
+     * Brings back the data the last restore replaced, and stops keeping it. Anything added since that
+     * restore is lost. As after a restore, [RestoreResult.RESTORED] means the app has to start again.
+     */
+    suspend fun undoRestore(): RestoreResult
 }

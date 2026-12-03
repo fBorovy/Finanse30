@@ -459,4 +459,10 @@
     <string name="backup_not_a_backup">This file isn\'t a Finanse30 backup.</string>
     <string name="backup_from_newer_version">This backup comes from a newer version of the app. Update the app first.</string>
     <string name="backup_restore_failed">Couldn\'t read the file.</string>
+    <string name="backup_undo">Undo last restore</string>
+    <string name="backup_undo_note">The data from before the restore on %1$s is kept.</string>
+    <string name="backup_undo_confirm_title">Undo the restore?</string>
+    <string name="backup_undo_confirm_message">The data from before the restore on %1$s will come back. Anything added since then will be lost. The app will then start again.</string>
+    <string name="backup_undo_confirm">Undo</string>
+    <string name="backup_undo_failed">The data from before the restore is damaged and can\'t be brought back.</string>
 </resources>

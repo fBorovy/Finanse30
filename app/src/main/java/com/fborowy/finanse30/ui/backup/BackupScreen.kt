@@ -32,6 +32,7 @@ import com.fborowy.finanse30.R
 import com.fborowy.finanse30.domain.model.RestoreResult
 import com.fborowy.finanse30.domain.repository.BackupRepository
 import com.fborowy.finanse30.ui.components.BackTopBar
+import com.fborowy.finanse30.ui.components.toDisplayText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
@@ -41,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -54,6 +56,10 @@ data class BackupUiState(
     /** A backup the user picked, waiting for them to confirm it replaces all the data. */
     val pendingRestore: Uri? = null,
     val restoreError: RestoreError? = null,
+    /** The day of the last restore, while it can be undone. */
+    val lastRestoreDate: LocalDate? = null,
+    val isConfirmingUndo: Boolean = false,
+    val undoFailed: Boolean = false,
 )
 
 /** Saves all the data to a file the user picks, or replaces it with one saved before. */
@@ -66,11 +72,23 @@ class BackupViewModel @Inject constructor(
     private val state = MutableStateFlow(BackupUiState())
     val uiState: StateFlow<BackupUiState> = state.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            val date = repository.lastRestoreDate()
+            state.update { it.copy(lastRestoreDate = date) }
+        }
+    }
+
     /** The name the file picker suggests, with the day it's saved, so copies sort by date. */
     fun suggestedFileName(): String = "finanse30-${LocalDate.now()}.db"
 
+    /** Shows the outcome of one step, clearing the previous one's; the restore date stays. */
+    private fun show(next: BackupUiState) {
+        state.update { next.copy(lastRestoreDate = it.lastRestoreDate) }
+    }
+
     fun save(uri: Uri) {
-        state.value = BackupUiState(isWorking = true)
+        show(BackupUiState(isWorking = true))
         viewModelScope.launch {
             val result = try {
                 withContext(Dispatchers.IO) {
@@ -85,21 +103,40 @@ class BackupViewModel @Inject constructor(
                 Log.w(TAG, "Saving a backup failed", e)
                 SaveResult.FAILED
             }
-            state.value = BackupUiState(saveResult = result)
+            show(BackupUiState(saveResult = result))
         }
     }
 
     fun chooseBackup(uri: Uri) {
-        state.value = BackupUiState(pendingRestore = uri)
+        show(BackupUiState(pendingRestore = uri))
     }
 
     fun cancelRestore() {
-        state.value = BackupUiState()
+        show(BackupUiState())
+    }
+
+    fun askToUndoRestore() {
+        show(BackupUiState(isConfirmingUndo = true))
+    }
+
+    fun cancelUndo() {
+        show(BackupUiState())
+    }
+
+    fun confirmUndo() {
+        show(BackupUiState(isWorking = true))
+        viewModelScope.launch {
+            if (repository.undoRestore() == RestoreResult.RESTORED) {
+                restartApp()
+            } else {
+                show(BackupUiState(undoFailed = true))
+            }
+        }
     }
 
     fun confirmRestore() {
         val uri = state.value.pendingRestore ?: return
-        state.value = BackupUiState(isWorking = true)
+        show(BackupUiState(isWorking = true))
         viewModelScope.launch {
             val result = try {
                 withContext(Dispatchers.IO) {
@@ -114,9 +151,9 @@ class BackupViewModel @Inject constructor(
             }
             when (result) {
                 RestoreResult.RESTORED -> restartApp()
-                RestoreResult.NOT_A_BACKUP -> state.value = BackupUiState(restoreError = RestoreError.NOT_A_BACKUP)
-                RestoreResult.FROM_NEWER_VERSION -> state.value = BackupUiState(restoreError = RestoreError.FROM_NEWER_VERSION)
-                null -> state.value = BackupUiState(restoreError = RestoreError.UNREADABLE)
+                RestoreResult.NOT_A_BACKUP -> show(BackupUiState(restoreError = RestoreError.NOT_A_BACKUP))
+                RestoreResult.FROM_NEWER_VERSION -> show(BackupUiState(restoreError = RestoreError.FROM_NEWER_VERSION))
+                null -> show(BackupUiState(restoreError = RestoreError.UNREADABLE))
             }
         }
     }
@@ -161,6 +198,21 @@ fun BackupScreen(
         )
     }
 
+    val lastRestoreDate = state.lastRestoreDate
+    if (state.isConfirmingUndo && lastRestoreDate != null) {
+        AlertDialog(
+            onDismissRequest = viewModel::cancelUndo,
+            title = { Text(stringResource(R.string.backup_undo_confirm_title)) },
+            text = { Text(stringResource(R.string.backup_undo_confirm_message, lastRestoreDate.toDisplayText())) },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmUndo) { Text(stringResource(R.string.backup_undo_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelUndo) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
     Scaffold(
         topBar = { BackTopBar(stringResource(R.string.backup_title), onBack) },
     ) { padding ->
@@ -190,6 +242,18 @@ fun BackupScreen(
                 RestoreError.UNREADABLE -> ErrorText(stringResource(R.string.backup_restore_failed))
                 null -> Unit
             }
+            val lastRestoreDate = state.lastRestoreDate
+            if (lastRestoreDate != null) {
+                OutlinedButton(onClick = viewModel::askToUndoRestore, enabled = !state.isWorking) {
+                    Text(stringResource(R.string.backup_undo))
+                }
+                Text(
+                    stringResource(R.string.backup_undo_note, lastRestoreDate.toDisplayText()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state.undoFailed) ErrorText(stringResource(R.string.backup_undo_failed))
             Text(
                 stringResource(R.string.backup_private_note),
                 style = MaterialTheme.typography.bodySmall,

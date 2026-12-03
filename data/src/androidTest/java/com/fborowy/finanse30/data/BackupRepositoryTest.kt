@@ -15,11 +15,13 @@ import com.fborowy.finanse30.data.repository.BackupRepositoryImpl
 import com.fborowy.finanse30.domain.model.RestoreResult
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -83,6 +85,24 @@ class BackupRepositoryTest {
             assertTrue("Po kopii" in accountNames(copy))
         }
         assertEquals(emptyList<String>(), workDir.list()?.toList())
+    }
+
+    @Test
+    fun undoingARestoreBringsBackTheDataItReplacedOnce() = runBlocking {
+        assertNull(backups.lastRestoreDate())
+        val backup = save()
+        accounts().addAccount("Przed przywróceniem")
+        backups.restore(backup.inputStream())
+        open()
+        assertEquals(LocalDate.now(), backups.lastRestoreDate())
+
+        assertEquals(RestoreResult.RESTORED, backups.undoRestore())
+
+        open()
+        assertTrue("Przed przywróceniem" in accounts().observeAccounts().first().map { it.name })
+        assertNull(backups.lastRestoreDate())
+        assertEquals(RestoreResult.NOT_A_BACKUP, backups.undoRestore())
+        assertTrue("Przed przywróceniem" in accounts().observeAccounts().first().map { it.name })
     }
 
     @Test

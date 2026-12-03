@@ -489,4 +489,10 @@
     <string name="backup_not_a_backup">Ten plik nie jest kopią Finanse30.</string>
     <string name="backup_from_newer_version">Ta kopia pochodzi z nowszej wersji aplikacji. Najpierw zaktualizuj aplikację.</string>
     <string name="backup_restore_failed">Nie udało się odczytać pliku.</string>
+    <string name="backup_undo">Cofnij ostatnie przywrócenie</string>
+    <string name="backup_undo_note">Dane sprzed przywrócenia z %1$s są zachowane.</string>
+    <string name="backup_undo_confirm_title">Cofnąć przywrócenie?</string>
+    <string name="backup_undo_confirm_message">Wrócą dane sprzed przywrócenia z %1$s. Wszystko, co dodano od tamtej pory, zostanie usunięte. Potem aplikacja uruchomi się ponownie.</string>
+    <string name="backup_undo_confirm">Cofnij</string>
+    <string name="backup_undo_failed">Dane sprzed przywrócenia są uszkodzone i nie da się ich odzyskać.</string>
 </resources>

@@ -10,6 +10,9 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -46,11 +49,25 @@ internal class BackupRepositoryImpl(
         try {
             backup.outputStream().use { input.copyTo(it) }
             val result = check(backup)
-            if (result == RestoreResult.RESTORED) replaceDatabaseWith(backup)
+            if (result == RestoreResult.RESTORED) replaceDatabaseWith(backup, keepingReplaced = true)
             result
         } finally {
             backup.delete()
         }
+    }
+
+    override suspend fun lastRestoreDate(): LocalDate? = withContext(Dispatchers.IO) {
+        replacedData.takeIf { it.exists() }?.let { Instant.ofEpochMilli(it.lastModified()).atZone(ZoneId.systemDefault()).toLocalDate() }
+    }
+
+    override suspend fun undoRestore(): RestoreResult = withContext(Dispatchers.IO) {
+        val result = if (replacedData.exists()) check(replacedData) else RestoreResult.NOT_A_BACKUP
+        if (result == RestoreResult.RESTORED) {
+            // The restored data isn't kept: the backup it came from still holds it.
+            replaceDatabaseWith(replacedData, keepingReplaced = false)
+            replacedData.delete()
+        }
+        result
     }
 
     /** VACUUM INTO writes one consistent file, including what is still in the write-ahead log. */
@@ -58,6 +75,9 @@ internal class BackupRepositoryImpl(
         copy.delete()
         database.openHelper.writableDatabase.execSQL("VACUUM INTO ?", arrayOf(copy.path))
     }
+
+    /** The data the last restore replaced. */
+    private val replacedData: File get() = File(databaseFile.parentFile, databaseFile.nameWithoutExtension + BEFORE_RESTORE)
 
     private fun check(file: File): RestoreResult {
         val version = try {
@@ -80,11 +100,11 @@ internal class BackupRepositoryImpl(
     }
 
     /**
-     * The data being replaced is kept beside it until the next restore, so restoring the wrong file
-     * can still be undone. Room migrates a backup from an older version when the app opens it again.
+     * With [keepingReplaced], the data being replaced is kept beside it until the next restore, so the
+     * restore can be undone. Room migrates data from an older version when the app opens it again.
      */
-    private fun replaceDatabaseWith(backup: File) {
-        copyDatabaseTo(File(databaseFile.parentFile, databaseFile.nameWithoutExtension + BEFORE_RESTORE))
+    private fun replaceDatabaseWith(backup: File, keepingReplaced: Boolean) {
+        if (keepingReplaced) copyDatabaseTo(replacedData)
         database.close()
         for (suffix in listOf("-wal", "-shm", "-journal")) File(databaseFile.path + suffix).delete()
         backup.copyTo(databaseFile, overwrite = true)
