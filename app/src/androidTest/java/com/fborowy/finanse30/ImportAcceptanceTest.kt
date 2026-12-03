@@ -467,6 +467,68 @@ class ImportAcceptanceTest {
         composeRule.waitUntilNoNodes(hasText(exchangeRoute), TIMEOUT_MILLIS)
     }
 
+    @Test
+    fun anImportedExpenseIsCoveredByASavedIncomeWhichTheOtherRowsThenCantUseAgain() {
+        val account = "Konto ${Random.nextInt(1000, 10000)}"
+        val fromAnia = "Zwrot od Ani ${Random.nextInt(1000, 10000)}"
+        val shop = uniquePayee()
+        addAccount(account)
+        composeRule.onNodeWithContentDescription(string(R.string.add_transaction_title)).performClick()
+        waitUntilExists(hasText(CASH))
+        composeRule.onNodeWithText(string(R.string.type_income)).performClick()
+        composeRule.onNodeWithText(string(R.string.field_title)).performTextInput(fromAnia)
+        composeRule.onNodeWithText(string(R.string.field_amount)).performTextInput("10")
+        Espresso.closeSoftKeyboard()
+        composeRule.onNodeWithText(string(R.string.field_category)).performScrollTo().performClick()
+        chooseFromMenu(SALARY)
+        composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
+        composeRule.waitUntilNoNodes(hasText(string(R.string.action_save)), TIMEOUT_MILLIS)
+        // Both rows are more than the income, so either one takes all of it.
+        answerFilePickerWith(statementFile(shop, amounts = "12,50" to "15,00"))
+
+        openImport()
+        waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+        composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+        chooseFromMenu(account)
+        waitUntilCount(hasText(shop), 2)
+        composeRule.onAllNodesWithText(string(R.string.field_category)).onFirst().performClick()
+        chooseFromMenu(GROCERY)
+
+        // The first row, 12,50 zł, is covered by the whole income, as much as is left of both.
+        val coverLabel = string(R.string.cover_section_title)
+        composeRule.onAllNodesWithText(coverLabel).onFirst().performScrollTo().performClick()
+        val inDialog = hasAnyAncestor(isDialog())
+        waitUntilExists(hasText(string(R.string.cover_add)) and inDialog)
+        composeRule.onNode(hasText(string(R.string.cover_add)) and inDialog).performClick()
+        waitUntilExists(hasText(fromAnia) and inDialog)
+        composeRule.onNode(hasText(fromAnia) and inDialog).performClick()
+        waitUntilExists(hasSetTextAction() and hasText(amount("10,00")))
+        composeRule.onNode(hasText(string(R.string.action_ok)) and inDialog).performClick()
+        composeRule.waitUntilNoNodes(isDialog(), TIMEOUT_MILLIS)
+        waitUntilExists(hasText(string(R.string.import_links_count, coverLabel, 1)))
+
+        // Nothing of the income is left for the second row.
+        composeRule.onNodeWithText(coverLabel).performScrollTo().performClick()
+        waitUntilExists(hasText(string(R.string.cover_add)) and inDialog)
+        composeRule.onNode(hasText(string(R.string.cover_add)) and inDialog).performClick()
+        waitUntilExists(hasText(string(R.string.cover_none_to_choose)))
+        composeRule.onNode(hasText(string(R.string.action_cancel)) and inDialog).performClick()
+        waitUntilExists(hasText(string(R.string.action_cancel)) and inDialog)
+        composeRule.onNode(hasText(string(R.string.action_cancel)) and inDialog).performClick()
+        composeRule.waitUntilNoNodes(isDialog(), TIMEOUT_MILLIS)
+
+        composeRule.onNodeWithText(string(R.string.import_save)).performClick()
+
+        // The income shows what it covers, and the expense what was paid back of it.
+        waitUntilExists(hasText(fromAnia) and hasContentDescription(string(R.string.linked_covered)))
+        waitUntilExists(
+            hasText(shop) and hasContentDescription(string(R.string.linked_paid_back)),
+        )
+
+        repeat(2) { deleteTransaction(shop) }
+        deleteTransaction(fromAnia)
+    }
+
     /** Adds [code] on the Waluty screen unless it is on the list already, as tests share the database. */
     private fun addCurrencyIfMissing(code: String) {
         composeRule.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()

@@ -13,6 +13,23 @@ import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.Account
 import com.fborowy.finanse30.domain.model.TransactionType
+import kotlin.math.abs
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
+import com.fborowy.finanse30.domain.repository.RefundRepository
+import com.fborowy.finanse30.domain.repository.TransactionRepository
+import com.fborowy.finanse30.domain.statement.sharedWordCount
+import com.fborowy.finanse30.domain.money.parseAmount
+import com.fborowy.finanse30.domain.money.suggestedRefund
+import com.fborowy.finanse30.domain.money.pendingLinks
+import com.fborowy.finanse30.domain.money.checkNewLinks
+import com.fborowy.finanse30.domain.money.NewLinksProblems
+import com.fborowy.finanse30.domain.money.NewLinkedTransaction
+import com.fborowy.finanse30.domain.money.CurrencyAmount
+import com.fborowy.finanse30.domain.money.Refunds
+import com.fborowy.finanse30.domain.money.Rates
+import com.fborowy.finanse30.domain.model.LinkToSaved
+import com.fborowy.finanse30.domain.model.RefundLink
+import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.repository.AccountNumberRepository
 import com.fborowy.finanse30.domain.repository.CategoryRepository
 import com.fborowy.finanse30.domain.repository.CurrencyRepository
@@ -94,6 +111,24 @@ data class ImportRowState(
     val problem: ImportProblem? = null,
 )
 
+/** A saved transaction a row can be linked to, with what's left of it after every other link, in its own currency. */
+data class LinkCandidate(val transaction: Transaction, val leftMinor: Long)
+
+/**
+ * The links of the row at [rowIndex] being edited: for money in ([isIncome]), the saved expenses
+ * it pays back; for money out, the saved incomes covering it. Each amount is typed in the
+ * income's currency. [candidates] are those with something left, not chosen yet.
+ */
+data class LinkEditorState(
+    val rowIndex: Int,
+    val isIncome: Boolean,
+    val chosen: List<LinkCandidate> = emptyList(),
+    val candidates: List<LinkCandidate> = emptyList(),
+    val isChoosing: Boolean = false,
+    /** Set when confirming found the amounts don't add up. */
+    val problems: NewLinksProblems = NewLinksProblems(),
+)
+
 data class ImportUiState(
     val stage: ImportStage = ImportStage.CHOOSING_FILE,
     val bankName: String = "",
@@ -117,6 +152,8 @@ data class ImportUiState(
     val pendingAccountSwitch: AccountSwitch? = null,
     /** Balances the statement states, saved as the account's balance entries. */
     val balances: List<StatementBalance> = emptyList(),
+    /** Set while the links of a row to saved transactions are edited. */
+    val linkEditor: LinkEditorState? = null,
 ) {
     val problemCount: Int get() = rows.count { it.problem != null }
 
@@ -132,6 +169,9 @@ class ImportViewModel @Inject constructor(
     private val currencyRepository: CurrencyRepository,
     private val importRepository: ImportRepository,
     private val accountNumberRepository: AccountNumberRepository,
+    private val transactionRepository: TransactionRepository,
+    private val refundRepository: RefundRepository,
+    private val exchangeRateRepository: ExchangeRateRepository,
     private val prepareImport: PrepareImportUseCase,
     private val saveImport: SaveImportUseCase,
     private val addAccount: AddAccountUseCase,
@@ -159,6 +199,7 @@ class ImportViewModel @Inject constructor(
         // Whether the user changed anything in the rows, which switching the account would lose.
         val isEdited: Boolean = false,
         val pendingAccountSwitch: AccountSwitch? = null,
+        val linkEditor: LinkEditorState? = null,
     )
 
     private val session = MutableStateFlow(Session())
@@ -168,6 +209,17 @@ class ImportViewModel @Inject constructor(
 
     /** Titles the user typed, per row. A row without one shows and saves its default title. */
     private val titles = mutableStateMapOf<Int, String>()
+
+    /** The amount typed for each saved transaction linked in the open link editor, in the income's currency. */
+    val linkAmounts = mutableStateMapOf<Long, String>()
+
+    var linkSearch by mutableStateOf("")
+        private set
+
+    /** What the link editor counts with, read when it opens, as nothing else changes it meanwhile. */
+    private data class LinkData(val saved: Map<Long, Transaction>, val savedLinks: List<RefundLink>, val rates: Rates)
+
+    private var linkData: LinkData? = null
 
     /** The bank name typed while matching columns. */
     var matchingBankName by mutableStateOf("")
@@ -203,6 +255,7 @@ class ImportViewModel @Inject constructor(
             newItemError = session.newItemError,
             pendingAccountSwitch = session.pendingAccountSwitch,
             balances = session.balances,
+            linkEditor = session.linkEditor,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImportUiState())
 
@@ -545,6 +598,141 @@ class ImportViewModel @Inject constructor(
             session.update { it.copy(rows = rows) }
         }
     }
+
+    /** Opens the editor of the links of the row at [index] to saved transactions. */
+    fun startEditingLinks(index: Int) {
+        val row = session.value.rows.getOrNull(index) ?: return
+        viewModelScope.launch {
+            val data = LinkData(
+                saved = transactionRepository.observeAllTransactions().first().associateBy { it.id },
+                savedLinks = refundRepository.getAllLinks(),
+                rates = Rates(exchangeRateRepository.observeRates().first()),
+            )
+            linkData = data
+            linkAmounts.clear()
+            row.preview.links.forEach { linkAmounts[it.transactionId] = displayAmount(it.amountMinor) }
+            linkSearch = ""
+            val editor = LinkEditorState(rowIndex = index, isIncome = row.preview.row.amountMinor > 0)
+            session.update { it.copy(linkEditor = editor.withChosen(row.preview.links.map(LinkToSaved::transactionId), data)) }
+        }
+    }
+
+    fun cancelEditingLinks() = session.update { it.copy(linkEditor = null) }
+
+    fun startChoosingLink() {
+        linkSearch = ""
+        updateLinkEditor { it.copy(isChoosing = true) }
+    }
+
+    fun cancelChoosingLink() = updateLinkEditor { it.copy(isChoosing = false) }
+
+    fun onLinkSearchChange(value: String) {
+        linkSearch = value
+    }
+
+    /**
+     * Adds [candidate] to the row's links, for as much as is left of both, in the income's currency.
+     * One in another currency starts with nothing typed when there's no rate for it.
+     */
+    fun addLink(candidate: LinkCandidate) {
+        val editor = session.value.linkEditor ?: return
+        val data = linkData ?: return
+        val row = session.value.rows.getOrNull(editor.rowIndex)?.preview?.row ?: return
+        val rowAmount = abs(row.amountMinor)
+        val other = candidate.transaction
+        val suggested = if (editor.isIncome) {
+            val rowLeft = rowAmount - editor.chosen.sumOf { parseAmount(linkAmounts[it.transaction.id].orEmpty()) ?: 0 }
+            suggestedRefund(candidate.leftMinor, other.currencyCode, row.currencyCode, row.date, data.rates)
+                ?.let { minOf(it, rowLeft) }
+        } else {
+            // What's left of this expense, after the incomes chosen before, in its own currency.
+            val covered = editor.chosen.map { chosen ->
+                val typed = parseAmount(linkAmounts[chosen.transaction.id].orEmpty()) ?: 0
+                data.rates.convert(CurrencyAmount(chosen.transaction.currencyCode, typed), chosen.transaction.date, row.currencyCode)
+            }
+            if (covered.any { it == null }) {
+                candidate.leftMinor
+            } else {
+                suggestedRefund(rowAmount - covered.sumOf { it!! }, row.currencyCode, other.currencyCode, other.date, data.rates)
+                    ?.let { minOf(it, candidate.leftMinor) }
+            }
+        }
+        linkAmounts[other.id] = suggested?.takeIf { it > 0 }?.let(::displayAmount).orEmpty()
+        updateLinkEditor { it.copy(isChoosing = false, problems = NewLinksProblems()).withChosen(it.chosen.map { c -> c.transaction.id } + other.id, data) }
+    }
+
+    fun onLinkAmountChange(transactionId: Long, value: String) {
+        linkAmounts[transactionId] = value
+        updateLinkEditor { it.copy(problems = NewLinksProblems()) }
+    }
+
+    fun removeLink(transactionId: Long) {
+        val data = linkData ?: return
+        linkAmounts.remove(transactionId)
+        updateLinkEditor {
+            it.copy(problems = NewLinksProblems()).withChosen(it.chosen.map { c -> c.transaction.id } - transactionId, data)
+        }
+    }
+
+    /** Keeps the links on the row, unless they don't add up with each other row's and the saved ones. */
+    fun confirmLinks() {
+        val editor = session.value.linkEditor ?: return
+        val data = linkData ?: return
+        val rows = session.value.rows
+        val row = rows.getOrNull(editor.rowIndex) ?: return
+        // An amount that can't be read counts as none, which the check reports.
+        val links = editor.chosen.map { LinkToSaved(it.transaction.id, parseAmount(linkAmounts[it.transaction.id].orEmpty()) ?: 0) }
+        val mine = row.preview.toNewLinked(links)
+        val problems = checkNewLinks(newLinkedRows(rows, except = editor.rowIndex) + mine, data.saved, data.savedLinks, data.rates)[mine.key]
+        if (problems != null) {
+            updateLinkEditor { it.copy(problems = problems) }
+            return
+        }
+        updateRow(editor.rowIndex) { it.copy(preview = it.preview.copy(links = links)) }
+        session.update { it.copy(linkEditor = null) }
+    }
+
+    private fun updateLinkEditor(change: (LinkEditorState) -> LinkEditorState) = session.update { state ->
+        state.copy(linkEditor = state.linkEditor?.let(change))
+    }
+
+    /** The editor with [chosenIds] chosen, and what's left of each saved transaction of the other type. */
+    private fun LinkEditorState.withChosen(chosenIds: List<Long>, data: LinkData): LinkEditorState {
+        val others = data.savedLinks + pendingLinks(newLinkedRows(session.value.rows, except = rowIndex), data.saved)
+        val refunds = Refunds(others, data.rates)
+        val wanted = if (isIncome) TransactionType.EXPENSE else TransactionType.INCOME
+        val left = data.saved.values.filter { it.type == wanted }.associate {
+            it.id to LinkCandidate(it, it.amountMinor - if (isIncome) refunds.paidBackOf(it.id) else refunds.usedOf(it.id))
+        }
+        val rowTitle = titleOf(rowIndex)
+        return copy(
+            chosen = chosenIds.mapNotNull(left::get),
+            candidates = left.values
+                .filter { it.leftMinor > 0 && it.transaction.id !in chosenIds }
+                .sortedWith(compareByDescending<LinkCandidate> { it.transaction.date }.thenByDescending { it.transaction.id })
+                // Those sharing words with the row's title first; newest first among equals.
+                .sortedByDescending { sharedWordCount(rowTitle, it.transaction.title) },
+        )
+    }
+
+    /** The rows other than [except] that would be saved as transactions with links. */
+    private fun newLinkedRows(rows: List<ImportRowState>, except: Int): List<NewLinkedTransaction> =
+        rows.withIndex()
+            .filter { (index, row) -> index != except && row.preview.links.isNotEmpty() && row.preview.isSavedAsTransaction() }
+            .map { (_, row) -> row.preview.toNewLinked(row.preview.links) }
+
+    /** Whether saving makes the row a new transaction, which is when its links are saved. */
+    private fun PreviewRow.isSavedAsTransaction(): Boolean =
+        !(match != null && useMatch) && (decision is ImportDecision.Expense || decision is ImportDecision.Income)
+
+    private fun PreviewRow.toNewLinked(links: List<LinkToSaved>) = NewLinkedTransaction(
+        key = row.importKey,
+        isIncome = row.amountMinor > 0,
+        amountMinor = abs(row.amountMinor),
+        currencyCode = row.currencyCode,
+        date = row.date,
+        links = links,
+    )
 
     fun save() {
         val current = session.value

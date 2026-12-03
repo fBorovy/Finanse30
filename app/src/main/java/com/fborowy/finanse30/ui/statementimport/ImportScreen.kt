@@ -69,6 +69,16 @@ import com.fborowy.finanse30.ui.components.amountsText
 import com.fborowy.finanse30.ui.components.currencyLabel
 import com.fborowy.finanse30.ui.components.toDisplayText
 import com.fborowy.finanse30.ui.components.transferRoute
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.text.input.KeyboardType
+import com.fborowy.finanse30.domain.money.CoverProblem
+import com.fborowy.finanse30.domain.money.RefundProblem
+import com.fborowy.finanse30.domain.statement.PreviewRow
+import com.fborowy.finanse30.ui.components.EntryPicker
 import kotlin.math.abs
 import kotlinx.coroutines.launch
 
@@ -111,6 +121,8 @@ fun ImportScreen(
             onFinished()
         }
     }
+
+    state.linkEditor?.let { LinkEditorDialog(it, state, viewModel) }
 
     if (state.pendingAccountSwitch != null) {
         AlertDialog(
@@ -467,6 +479,10 @@ private fun DecisionControls(index: Int, rowState: ImportRowState, state: Import
         ImportDecision.Exchange, ImportDecision.Skip -> false
     }
 
+    if (decision is ImportDecision.Expense || decision is ImportDecision.Income) {
+        LinksLabel(index, preview, problem, viewModel)
+    }
+
     val rule = preview.rule
     when {
         rule != null -> Text(
@@ -557,4 +573,136 @@ private fun SaveBar(state: ImportUiState, onSave: () -> Unit, onShowProblem: () 
             }
         }
     }
+}
+
+/**
+ * Opens the editor of the row's links to saved transactions: the expenses money coming in pays
+ * back, or the incomes covering money going out. Shows how many there are, and whether saving
+ * found they don't add up.
+ */
+@Composable
+private fun LinksLabel(index: Int, preview: PreviewRow, problem: ImportProblem?, viewModel: ImportViewModel) {
+    val title = stringResource(if (preview.row.amountMinor > 0) R.string.refund_section_title else R.string.cover_section_title)
+    TextButton(onClick = { viewModel.startEditingLinks(index) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+        Text(if (preview.links.isEmpty()) title else stringResource(R.string.import_links_count, title, preview.links.size))
+    }
+    if (problem is ImportProblem.InvalidLinks) {
+        Text(
+            stringResource(R.string.error_refunds_invalid),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
+    }
+}
+
+/** What's left of [candidate], with its amount and date, as the form's pickers show it. */
+@Composable
+private fun linkLeftText(candidate: LinkCandidate, isIncome: Boolean): String = stringResource(
+    // The row's links are of the other type: expenses for money coming in, incomes for money going out.
+    if (isIncome) R.string.refund_left else R.string.cover_left,
+    displayAmount(candidate.leftMinor),
+    displayAmount(candidate.transaction.amountMinor),
+    currencyLabel(candidate.transaction.currencyCode),
+    candidate.transaction.date.toDisplayText(),
+)
+
+/** The links of one row being edited, each with its amount in the income's currency. */
+@Composable
+private fun LinkEditorDialog(editor: LinkEditorState, state: ImportUiState, viewModel: ImportViewModel) {
+    val row = state.rows.getOrNull(editor.rowIndex)?.preview?.row ?: return
+    if (editor.isChoosing) {
+        EntryPicker(
+            title = stringResource(if (editor.isIncome) R.string.refund_choose_title else R.string.cover_choose_title),
+            noneText = stringResource(if (editor.isIncome) R.string.refund_none_to_choose else R.string.cover_none_to_choose),
+            candidates = editor.candidates,
+            entryOf = LinkCandidate::transaction,
+            supporting = { linkLeftText(it, editor.isIncome) },
+            search = viewModel.linkSearch,
+            onSearchChange = viewModel::onLinkSearchChange,
+            onChoose = viewModel::addLink,
+            onDismiss = viewModel::cancelChoosingLink,
+        )
+        return
+    }
+    val problems = editor.problems
+    AlertDialog(
+        onDismissRequest = viewModel::cancelEditingLinks,
+        title = { Text(stringResource(if (editor.isIncome) R.string.refund_section_title else R.string.cover_section_title)) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            ) {
+                editor.chosen.forEach { candidate ->
+                    val other = candidate.transaction
+                    val incomeCurrency = if (editor.isIncome) row.currencyCode else other.currencyCode
+                    val problemText = if (editor.isIncome) {
+                        when (problems.refunds.byExpenseId[other.id]) {
+                            RefundProblem.INVALID_AMOUNT -> stringResource(R.string.error_invalid_amount)
+                            RefundProblem.NO_RATE -> stringResource(R.string.error_refund_no_rate, row.currencyCode, other.currencyCode)
+                            RefundProblem.MORE_THAN_LEFT -> stringResource(
+                                R.string.error_refund_more_than_left,
+                                displayAmount(candidate.leftMinor),
+                                currencyLabel(other.currencyCode),
+                            )
+                            null -> null
+                        }
+                    } else {
+                        when (problems.covers.byIncomeId[other.id]) {
+                            CoverProblem.INVALID_AMOUNT -> stringResource(R.string.error_invalid_amount)
+                            CoverProblem.NO_RATE -> stringResource(R.string.error_refund_no_rate, other.currencyCode, row.currencyCode)
+                            CoverProblem.MORE_THAN_LEFT -> stringResource(
+                                R.string.error_cover_more_than_left,
+                                displayAmount(candidate.leftMinor),
+                                currencyLabel(other.currencyCode),
+                            )
+                            null -> null
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(other.title, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                linkLeftText(candidate, editor.isIncome),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            OutlinedTextField(
+                                value = viewModel.linkAmounts[other.id].orEmpty(),
+                                onValueChange = { viewModel.onLinkAmountChange(other.id, it) },
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.refund_amount)) },
+                                suffix = { Text(currencyLabel(incomeCurrency)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                isError = problemText != null,
+                                supportingText = problemText?.let { { Text(it) } },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        IconButton(onClick = { viewModel.removeLink(other.id) }) {
+                            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.refund_remove, other.title))
+                        }
+                    }
+                }
+                val totalError = when {
+                    problems.refunds.moreThanIncome -> R.string.error_refunds_more_than_income
+                    problems.covers.moreThanExpense -> R.string.error_covers_more_than_expense
+                    problems.hasMissing -> R.string.error_refunds_invalid
+                    else -> null
+                }
+                totalError?.let {
+                    Text(stringResource(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                }
+                OutlinedButton(onClick = viewModel::startChoosingLink) {
+                    Text(stringResource(if (editor.isIncome) R.string.refund_add else R.string.cover_add))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = viewModel::confirmLinks) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = {
+            TextButton(onClick = viewModel::cancelEditingLinks) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }

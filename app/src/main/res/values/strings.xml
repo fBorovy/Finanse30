@@ -49,6 +49,7 @@
     <string name="cover_left">%3$s %1$s of %3$s %2$s left · %4$s</string>
     <string name="error_cover_more_than_left">Only %2$s %1$s of this income is left</string>
     <string name="error_covers_more_than_expense">The amounts covered are more than the expense</string>
+    <string name="import_links_count">%1$s (%2$d)</string>
     <string name="amount_plain">%2$s %1$s</string>
     <string name="amount_negative">−%2$s %1$s</string>
     <string name="amounts_separator">" · "</string>
