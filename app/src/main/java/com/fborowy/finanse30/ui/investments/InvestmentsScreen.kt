@@ -3,11 +3,14 @@ package com.fborowy.finanse30.ui.investments
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +28,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -46,6 +50,8 @@ import com.fborowy.finanse30.domain.money.CurrencyAmount
 import com.fborowy.finanse30.domain.money.CurrencyGain
 import com.fborowy.finanse30.domain.money.InvestmentAccount
 import com.fborowy.finanse30.domain.money.InvestmentSummary
+import com.fborowy.finanse30.ui.components.FilterPaneWidth
+import com.fborowy.finanse30.ui.components.LocalIsWide
 import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.ui.components.ConvertedAmounts
@@ -63,7 +69,10 @@ fun InvestmentsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
-    if (state.isChoosingAccounts) {
+    // In a wide window the accounts to count are chosen in a pane at the side, under the title,
+    // instead of in a dialog, and the summary takes the rest.
+    val isWide = LocalIsWide.current
+    if (state.isChoosingAccounts && !isWide) {
         AccountPicker(
             accounts = state.accounts,
             onToggle = viewModel::setInvestment,
@@ -71,56 +80,97 @@ fun InvestmentsScreen(
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.investments_title)) },
-                actions = {
-                    if (state.summary.accounts.isNotEmpty()) {
-                        TextButton(onClick = viewModel::startChoosingAccounts) {
-                            Text(stringResource(R.string.investments_choose_accounts))
-                        }
+    val topBar: @Composable () -> Unit = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.investments_title)) },
+            actions = {
+                if (!isWide && state.summary.accounts.isNotEmpty()) {
+                    TextButton(onClick = viewModel::startChoosingAccounts) {
+                        Text(stringResource(R.string.investments_choose_accounts))
                     }
-                },
-            )
-        },
-    ) { padding ->
-        val accounts = state.summary.accounts
-        if (!state.isLoading && accounts.isEmpty()) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                }
+            },
+        )
+    }
+
+    Scaffold(topBar = { if (!isWide) topBar() }) { padding ->
+        val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+        if (isWide) {
+            Row(modifier = modifier) {
+                Column(modifier = Modifier.width(FilterPaneWidth).fillMaxHeight()) {
+                    topBar()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.investments_picker_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                        InvestmentAccountChoices(state.accounts, viewModel::setInvestment)
+                    }
+                }
+                VerticalDivider()
+                Summary(state, showsChooseButton = false, onChooseAccounts = viewModel::startChoosingAccounts, onOpenAccount = onOpenAccount, modifier = Modifier.weight(1f))
+            }
+        } else {
+            Summary(state, showsChooseButton = true, onChooseAccounts = viewModel::startChoosingAccounts, onOpenAccount = onOpenAccount, modifier = modifier)
+        }
+    }
+}
+
+/**
+ * The investment accounts' totals and cards, or, with none chosen, how to choose them, with a
+ * button for it when [showsChooseButton].
+ */
+@Composable
+private fun Summary(
+    state: InvestmentsUiState,
+    showsChooseButton: Boolean,
+    onChooseAccounts: () -> Unit,
+    onOpenAccount: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val accounts = state.summary.accounts
+    if (!state.isLoading && accounts.isEmpty()) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = modifier.fillMaxSize().padding(24.dp),
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Text(stringResource(R.string.investments_empty), textAlign = TextAlign.Center)
-                    Button(onClick = viewModel::startChoosingAccounts) {
+                Text(stringResource(R.string.investments_empty), textAlign = TextAlign.Center)
+                if (showsChooseButton) {
+                    Button(onClick = onChooseAccounts) {
                         Text(stringResource(R.string.investments_choose_accounts))
                     }
                 }
             }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(padding).readableWidth(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                // Converted only where another currency than the preferred one is in it.
-                val preferred = state.preferredCurrencyCode
-                fun List<CurrencyAmount>.hasOther() = any { it.currencyCode != preferred }
-                if (accounts.isNotEmpty()) {
-                    val summary = state.summary
-                    val converted = state.converted.totals
-                        ?.takeIf { summary.totalNet.hasOther() || summary.totalValue.hasOther() }
-                    item(key = "total") { TotalCard(summary, converted) }
-                }
-                items(accounts, key = { it.account.id }) { investment ->
-                    val converted = state.converted.accounts[investment.account.id]
-                        ?.takeIf { investment.paidIn.hasOther() || investment.withdrawn.hasOther() || investment.value.hasOther() }
-                    AccountCard(investment, converted, onClick = { onOpenAccount(investment.account.id) })
-                }
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier.fillMaxSize().readableWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Converted only where another currency than the preferred one is in it.
+            val preferred = state.preferredCurrencyCode
+            fun List<CurrencyAmount>.hasOther() = any { it.currencyCode != preferred }
+            if (accounts.isNotEmpty()) {
+                val summary = state.summary
+                val converted = state.converted.totals
+                    ?.takeIf { summary.totalNet.hasOther() || summary.totalValue.hasOther() }
+                item(key = "total") { TotalCard(summary, converted) }
+            }
+            items(accounts, key = { it.account.id }) { investment ->
+                val converted = state.converted.accounts[investment.account.id]
+                    ?.takeIf { investment.paidIn.hasOther() || investment.withdrawn.hasOther() || investment.value.hasOther() }
+                AccountCard(investment, converted, onClick = { onOpenAccount(investment.account.id) })
             }
         }
     }
@@ -283,32 +333,41 @@ private fun AccountPicker(
         title = { Text(stringResource(R.string.investments_picker_title)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                accounts.forEach { account ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .toggleable(
-                                value = account.isInvestment,
-                                role = Role.Checkbox,
-                                onValueChange = { onToggle(account.id, it) },
-                            )
-                            .padding(vertical = 4.dp),
-                    ) {
-                        Checkbox(checked = account.isInvestment, onCheckedChange = null)
-                        Text(account.name, modifier = Modifier.padding(start = 12.dp))
-                    }
-                }
-                Text(
-                    stringResource(R.string.investments_picker_hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 12.dp),
-                )
+                InvestmentAccountChoices(accounts, onToggle)
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) }
         },
+    )
+}
+
+/** A checkbox for each account, ticked for those counted as investments, and where to add one. */
+@Composable
+private fun InvestmentAccountChoices(
+    accounts: List<Account>,
+    onToggle: (accountId: Long, isInvestment: Boolean) -> Unit,
+) {
+    accounts.forEach { account ->
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .toggleable(
+                    value = account.isInvestment,
+                    role = Role.Checkbox,
+                    onValueChange = { onToggle(account.id, it) },
+                )
+                .padding(vertical = 4.dp),
+        ) {
+            Checkbox(checked = account.isInvestment, onCheckedChange = null)
+            Text(account.name, modifier = Modifier.padding(start = 12.dp))
+        }
+    }
+    Text(
+        stringResource(R.string.investments_picker_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 12.dp),
     )
 }
