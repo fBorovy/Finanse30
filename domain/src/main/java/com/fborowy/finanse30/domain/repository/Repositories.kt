@@ -2,6 +2,7 @@ package com.fborowy.finanse30.domain.repository
 
 import com.fborowy.finanse30.domain.chart.ChartPeriod
 import com.fborowy.finanse30.domain.chart.ChartStep
+import com.fborowy.finanse30.domain.chart.CHART_LIST_COUNTS
 import com.fborowy.finanse30.domain.chart.ChartView
 import com.fborowy.finanse30.domain.model.AccountNumber
 import com.fborowy.finanse30.domain.model.BalanceEntry
@@ -131,6 +132,12 @@ interface SettingsRepository {
     suspend fun setChartPeriod(period: ChartPeriod)
 
     suspend fun setChartStep(step: ChartStep)
+
+    /** Keeps how many of the biggest expenses the Charts tab lists; [count] must be one of [CHART_LIST_COUNTS]. */
+    suspend fun setLargestCount(count: Int)
+
+    /** Keeps how many groups the Charts tab lists; [count] must be one of [CHART_LIST_COUNTS]. */
+    suspend fun setGroupsCount(count: Int)
 
     /** Whether opening the app asks for the phone's lock; off until the user turns it on. */
     fun observeAppLockEnabled(): Flow<Boolean>

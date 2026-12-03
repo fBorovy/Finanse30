@@ -147,14 +147,16 @@ class FinanseDatabaseTest {
     }
 
     @Test
-    fun chartsStartAtTwelveMonthsByMonthAndKeepTheLastPeriodAndStep() = runBlocking {
+    fun chartsStartAtTwelveMonthsByMonthWithTenRowsAndKeepTheLastChoices() = runBlocking {
         val settings = SettingsRepositoryImpl(database.settingsDao())
-        assertEquals(ChartView(ChartPeriod.TWELVE_MONTHS, ChartStep.MONTH), settings.observeChartView().first())
+        assertEquals(ChartView(ChartPeriod.TWELVE_MONTHS, ChartStep.MONTH, 10, 10), settings.observeChartView().first())
 
         settings.setChartPeriod(ChartPeriod.ALL)
         settings.setChartStep(ChartStep.WEEK)
+        settings.setLargestCount(20)
+        settings.setGroupsCount(5)
 
-        assertEquals(ChartView(ChartPeriod.ALL, ChartStep.WEEK), settings.observeChartView().first())
+        assertEquals(ChartView(ChartPeriod.ALL, ChartStep.WEEK, 20, 5), settings.observeChartView().first())
     }
 
     @Test

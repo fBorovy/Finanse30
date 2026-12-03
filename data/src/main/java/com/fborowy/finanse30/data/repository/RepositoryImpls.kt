@@ -57,6 +57,8 @@ import com.fborowy.finanse30.domain.model.normalizedRuleKeyword
 import com.fborowy.finanse30.domain.model.normalizedRuleTitle
 import com.fborowy.finanse30.domain.model.RefundConversion
 import com.fborowy.finanse30.domain.model.RefundLink
+import com.fborowy.finanse30.domain.chart.CHART_LIST_COUNTS
+import com.fborowy.finanse30.domain.chart.DEFAULT_CHART_LIST_COUNT
 import com.fborowy.finanse30.domain.chart.ChartPeriod
 import com.fborowy.finanse30.domain.chart.ChartStep
 import com.fborowy.finanse30.domain.chart.ChartView
@@ -292,19 +294,31 @@ internal class SettingsRepositoryImpl @Inject constructor(
         dao.setAppLockEnabled(enabled)
     }
 
-    // A name this version doesn't know, or a custom range, falls back to the starting view.
+    // A name this version doesn't know, a custom range, or a count not offered falls back to the starting view.
     override fun observeChartView(): Flow<ChartView> =
         dao.observeChartView().map { row ->
             ChartView(
                 period = ChartPeriod.entries.firstOrNull { it.name == row.chartPeriod && it != ChartPeriod.CUSTOM }
                     ?: ChartPeriod.valueOf(DEFAULT_CHART_PERIOD),
                 step = ChartStep.entries.firstOrNull { it.name == row.chartStep } ?: ChartStep.valueOf(DEFAULT_CHART_STEP),
+                largestCount = row.largestCount.takeIf { it in CHART_LIST_COUNTS } ?: DEFAULT_CHART_LIST_COUNT,
+                groupsCount = row.groupsCount.takeIf { it in CHART_LIST_COUNTS } ?: DEFAULT_CHART_LIST_COUNT,
             )
         }
 
     override suspend fun setChartPeriod(period: ChartPeriod) {
         require(period != ChartPeriod.CUSTOM) { "A custom range isn't kept" }
         dao.setChartPeriod(period.name)
+    }
+
+    override suspend fun setLargestCount(count: Int) {
+        require(count in CHART_LIST_COUNTS) { "Not a list count: $count" }
+        dao.setLargestCount(count)
+    }
+
+    override suspend fun setGroupsCount(count: Int) {
+        require(count in CHART_LIST_COUNTS) { "Not a list count: $count" }
+        dao.setGroupsCount(count)
     }
 
     override suspend fun setChartStep(step: ChartStep) {

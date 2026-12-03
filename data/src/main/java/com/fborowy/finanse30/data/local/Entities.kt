@@ -5,6 +5,7 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import com.fborowy.finanse30.domain.chart.DEFAULT_CHART_LIST_COUNT
 import com.fborowy.finanse30.domain.model.TransactionType
 
 @Entity(tableName = "sources", indices = [Index(value = ["name"], unique = true)])
@@ -62,6 +63,8 @@ internal data class CurrencyEntity(
  * into, must be on the user's list. [transactionSort] is the name of the order last chosen on
  * the Transactions tab. [appLockEnabled] says whether opening the app asks for the phone's lock.
  * [chartPeriod] and [chartStep] are the names of the period and step last chosen on the Charts tab.
+ * [largestCount] and [groupsCount] are how many rows its lists of the biggest expenses and of the
+ * groups show.
  */
 @Entity(
     tableName = "settings",
@@ -82,6 +85,8 @@ internal data class SettingsEntity(
     @ColumnInfo(defaultValue = "0") val appLockEnabled: Boolean = false,
     @ColumnInfo(defaultValue = "'TWELVE_MONTHS'") val chartPeriod: String = DEFAULT_CHART_PERIOD,
     @ColumnInfo(defaultValue = "'MONTH'") val chartStep: String = DEFAULT_CHART_STEP,
+    @ColumnInfo(defaultValue = "10") val largestCount: Int = DEFAULT_CHART_LIST_COUNT,
+    @ColumnInfo(defaultValue = "10") val groupsCount: Int = DEFAULT_CHART_LIST_COUNT,
 )
 
 internal const val SETTINGS_ID = 1L

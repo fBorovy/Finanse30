@@ -117,7 +117,7 @@ internal interface SettingsDao {
     @Query("UPDATE settings SET appLockEnabled = :enabled WHERE id = $SETTINGS_ID")
     suspend fun setAppLockEnabled(enabled: Boolean)
 
-    @Query("SELECT chartPeriod, chartStep FROM settings WHERE id = $SETTINGS_ID")
+    @Query("SELECT chartPeriod, chartStep, largestCount, groupsCount FROM settings WHERE id = $SETTINGS_ID")
     fun observeChartView(): Flow<ChartViewRow>
 
     @Query("UPDATE settings SET chartPeriod = :period WHERE id = $SETTINGS_ID")
@@ -125,10 +125,16 @@ internal interface SettingsDao {
 
     @Query("UPDATE settings SET chartStep = :step WHERE id = $SETTINGS_ID")
     suspend fun setChartStep(step: String)
+
+    @Query("UPDATE settings SET largestCount = :count WHERE id = $SETTINGS_ID")
+    suspend fun setLargestCount(count: Int)
+
+    @Query("UPDATE settings SET groupsCount = :count WHERE id = $SETTINGS_ID")
+    suspend fun setGroupsCount(count: Int)
 }
 
-/** The names of the period and step kept for the Charts tab. */
-internal data class ChartViewRow(val chartPeriod: String, val chartStep: String)
+/** The names of the period and step kept for the Charts tab, and how many rows its lists show. */
+internal data class ChartViewRow(val chartPeriod: String, val chartStep: String, val largestCount: Int, val groupsCount: Int)
 
 internal data class CurrencyFirstUse(val currencyCode: String, val firstEpochDay: Long)
 

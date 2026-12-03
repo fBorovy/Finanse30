@@ -22,9 +22,21 @@ enum class ChartPeriod { SIX_MONTHS, TWELVE_MONTHS, ALL, CUSTOM }
 
 /**
  * The period and step last chosen on the Charts tab, which it opens with. A custom range is picked for
- * one look, so [period] is never [ChartPeriod.CUSTOM].
+ * one look, so [period] is never [ChartPeriod.CUSTOM]. [largestCount] and [groupsCount] are how many
+ * of the biggest expenses and of the groups are listed, each one of [CHART_LIST_COUNTS].
  */
-data class ChartView(val period: ChartPeriod, val step: ChartStep)
+data class ChartView(
+    val period: ChartPeriod,
+    val step: ChartStep,
+    val largestCount: Int = DEFAULT_CHART_LIST_COUNT,
+    val groupsCount: Int = DEFAULT_CHART_LIST_COUNT,
+)
+
+/** How many rows the lists on the Charts tab can show. */
+val CHART_LIST_COUNTS = listOf(5, 10, 20, 50)
+
+/** How many rows a list on the Charts tab shows until the user picks another count. */
+const val DEFAULT_CHART_LIST_COUNT = 10
 
 /**
  * [range] cut into steps: one per day, week or month that overlaps it, in order. The first and last

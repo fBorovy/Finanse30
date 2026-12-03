@@ -50,7 +50,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
 
     companion object {
         /** Raised with each change to the structure, along with a migration. */
-        const val VERSION = 18
+        const val VERSION = 19
 
         /** The database file's name in the app's databases folder. */
         const val NAME = "finanse.db"
@@ -410,6 +410,14 @@ internal val MIGRATION_17_18 = object : Migration(17, 18) {
     }
 }
 
+/** Remembers how many rows the Charts tab's lists show, which start at 10. */
+internal val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE settings ADD COLUMN `largestCount` INTEGER NOT NULL DEFAULT 10")
+        db.execSQL("ALTER TABLE settings ADD COLUMN `groupsCount` INTEGER NOT NULL DEFAULT 10")
+    }
+}
+
 /** Every migration, oldest first, so a database or a backup from any version opens. */
 internal val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -429,4 +437,5 @@ internal val ALL_MIGRATIONS = arrayOf(
     MIGRATION_15_16,
     MIGRATION_16_17,
     MIGRATION_17_18,
+    MIGRATION_18_19,
 )
