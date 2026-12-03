@@ -4,6 +4,7 @@ import com.fborowy.finanse30.domain.model.BalanceEntryInput
 import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportedTransaction
+import com.fborowy.finanse30.domain.model.LinkToSaved
 import com.fborowy.finanse30.domain.model.ImportedTransfer
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
@@ -292,6 +293,22 @@ class ImportPreviewTest {
             ),
             batch.transfers,
         )
+    }
+
+    @Test
+    fun `a row saved as a transaction keeps its links to saved ones, on the side its type gives`() {
+        val links = listOf(LinkToSaved(transactionId = 7, amountMinor = 1000))
+        val rows = listOf(
+            PreviewRow(row("e", -4520, payee = "Żabka"), ImportDecision.Expense(grocery.id), links = links),
+            PreviewRow(row("i", 600000, payee = "Pracodawca"), ImportDecision.Income(salary.id), links = links),
+            // A transfer has no links, whatever the row held.
+            PreviewRow(row("out", -50000, payee = "Revolut**"), ImportDecision.Transfer(revolut), links = links),
+        )
+
+        val batch = (buildImportBatch(bank, rows, setOf("PLN")) as BatchResult.Ready).batch
+
+        assertEquals(listOf(links, emptyList()), batch.transactions.map { it.linkedIncomes })
+        assertEquals(listOf(emptyList(), links), batch.transactions.map { it.linkedExpenses })
     }
 
     @Test

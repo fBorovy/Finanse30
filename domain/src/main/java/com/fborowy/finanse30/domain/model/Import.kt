@@ -23,8 +23,22 @@ fun normalizedRuleKeyword(keyword: String): String = keyword.trim().uppercase()
 /** A title as rules store it: trimmed, and null when nothing is left. */
 fun normalizedRuleTitle(title: String?): String? = title?.trim()?.takeIf { it.isNotEmpty() }
 
-/** A transaction created by an import, with the key of the statement row it came from. */
-data class ImportedTransaction(val input: TransactionInput, val importKey: String)
+/**
+ * A saved transaction linked to one an import creates: an expense the new income pays back, or an
+ * income covering the new expense. [amountMinor] is in the income's currency, as in every link.
+ */
+data class LinkToSaved(val transactionId: Long, val amountMinor: Long)
+
+/**
+ * A transaction created by an import, with the key of the statement row it came from. An income
+ * pays back [linkedExpenses]; an expense is covered by [linkedIncomes].
+ */
+data class ImportedTransaction(
+    val input: TransactionInput,
+    val importKey: String,
+    val linkedExpenses: List<LinkToSaved> = emptyList(),
+    val linkedIncomes: List<LinkToSaved> = emptyList(),
+)
 
 /**
  * A transfer created by an import. Each of the two accounts' statements lists it under its own

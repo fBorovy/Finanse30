@@ -606,6 +606,7 @@ internal class ImportRepositoryImpl @Inject constructor(
     private val payeeRuleDao: PayeeRuleDao,
     private val importProfileDao: ImportProfileDao,
     private val balanceEntryDao: BalanceEntryDao,
+    private val refundLinkDao: RefundLinkDao,
 ) : ImportRepository {
 
     override suspend fun findImportedKeys(keys: Collection<String>): Set<String> =
@@ -638,7 +639,13 @@ internal class ImportRepositoryImpl @Inject constructor(
 
     override suspend fun saveImport(batch: ImportBatch) {
         database.withTransaction {
-            transactionDao.insertAll(batch.transactions.map { it.input.toEntity(importKey = it.importKey) })
+            val ids = transactionDao.insertAll(batch.transactions.map { it.input.toEntity(importKey = it.importKey) })
+            refundLinkDao.insertAll(
+                batch.transactions.zip(ids).flatMap { (transaction, id) ->
+                    transaction.linkedExpenses.map { RefundLinkEntity(incomeId = id, expenseId = it.transactionId, amountMinor = it.amountMinor) } +
+                        transaction.linkedIncomes.map { RefundLinkEntity(incomeId = it.transactionId, expenseId = id, amountMinor = it.amountMinor) }
+                },
+            )
             transferDao.insertAll(batch.transfers.map { it.input.toEntity(it.fromImportKey, it.toImportKey) })
             batch.existingEntryKeys.transactionKeys.forEach { (id, key) -> transactionDao.setImportKey(id, key) }
             batch.existingEntryKeys.transferKeys.forEach { (id, keys) ->

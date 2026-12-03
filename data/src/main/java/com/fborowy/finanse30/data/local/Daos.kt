@@ -243,7 +243,7 @@ internal interface TransactionDao {
     suspend fun insert(transaction: TransactionEntity): Long
 
     @Insert
-    suspend fun insertAll(transactions: List<TransactionEntity>)
+    suspend fun insertAll(transactions: List<TransactionEntity>): List<Long>
 
     @Update(entity = TransactionEntity::class)
     suspend fun update(transaction: TransactionUpdate)

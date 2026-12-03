@@ -33,6 +33,7 @@ import com.fborowy.finanse30.domain.model.EntryIds
 import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.ImportedTransaction
+import com.fborowy.finanse30.domain.model.LinkToSaved
 import com.fborowy.finanse30.domain.model.ImportedTransfer
 import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRule
@@ -112,6 +113,7 @@ class FinanseDatabaseTest {
             database.payeeRuleDao(),
             database.importProfileDao(),
             database.balanceEntryDao(),
+            database.refundLinkDao(),
         )
     }
 
@@ -953,6 +955,42 @@ class FinanseDatabaseTest {
         assertEquals(setOf("ing:1", "ing:2"), imports.findImportedKeys(listOf("ing:1", "ing:2", "ing:3")))
         assertEquals("Żabka", allTransactions().single().title)
         assertEquals(50000L, allTransfers().single().sentAmountMinor)
+    }
+
+    @Test
+    fun anImportLinksItsNewTransactionsToSavedOnesFromEitherSide() = runBlocking {
+        val (bank, _) = twoAccounts()
+        val expense = categories.observeCategories(TransactionType.EXPENSE).first().first()
+        val income = categories.observeCategories(TransactionType.INCOME).first().first()
+        val date = LocalDate.of(2026, 11, 14)
+        transactions.addTransaction(TransactionInput("Koncert", 20000, "PLN", date, bank.id, expense.id, null))
+        transactions.addTransaction(TransactionInput("Od Ani", 5000, "PLN", date, bank.id, income.id, null))
+        val saved = allTransactions().associateBy { it.title }
+        val concert = saved.getValue("Koncert").id
+        val fromAnia = saved.getValue("Od Ani").id
+
+        imports.saveImport(
+            ImportBatch(
+                transactions = listOf(
+                    ImportedTransaction(
+                        TransactionInput("Zwrot", 8000, "PLN", date, bank.id, income.id, null),
+                        "ing:1",
+                        linkedExpenses = listOf(LinkToSaved(concert, 8000)),
+                    ),
+                    ImportedTransaction(
+                        TransactionInput("Bilet", 6000, "PLN", date, bank.id, expense.id, null),
+                        "ing:2",
+                        linkedIncomes = listOf(LinkToSaved(fromAnia, 3000)),
+                    ),
+                ),
+            ),
+        )
+
+        val byTitle = allTransactions().associateBy { it.title }
+        assertEquals(
+            setOf(RefundLink(byTitle.getValue("Zwrot").id, concert, 8000), RefundLink(fromAnia, byTitle.getValue("Bilet").id, 3000)),
+            refunds.getAllLinks().toSet(),
+        )
     }
 
     @Test

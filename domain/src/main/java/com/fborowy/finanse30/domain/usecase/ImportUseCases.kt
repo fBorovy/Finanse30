@@ -1,6 +1,14 @@
 package com.fborowy.finanse30.domain.usecase
 
 import com.fborowy.finanse30.domain.model.DateRange
+import com.fborowy.finanse30.domain.model.ImportedTransaction
+import com.fborowy.finanse30.domain.money.NewLinkedTransaction
+import com.fborowy.finanse30.domain.money.NewLinksProblems
+import com.fborowy.finanse30.domain.money.Rates
+import com.fborowy.finanse30.domain.money.checkNewLinks
+import com.fborowy.finanse30.domain.repository.ExchangeRateRepository
+import com.fborowy.finanse30.domain.repository.RefundRepository
+import com.fborowy.finanse30.domain.statement.ImportProblem
 import com.fborowy.finanse30.domain.model.NewPayeeRule
 import com.fborowy.finanse30.domain.model.PayeeRuleTarget
 import com.fborowy.finanse30.domain.model.TransactionType
@@ -68,11 +76,15 @@ class PrepareImportUseCase @Inject constructor(
 /**
  * Saves a checked preview, or reports what still has to be fixed. The statement's [ownerNames]
  * not stored yet are stored with it, to recognise transfers in later imports from other banks, and
- * so is its [accountNumber] on [accountId], unless another account has it already.
+ * so is its [accountNumber] on [accountId], unless another account has it already. The rows' links
+ * to saved transactions are checked like the form's, all together.
  */
 class SaveImportUseCase @Inject constructor(
     private val importRepository: ImportRepository,
     private val currencyRepository: CurrencyRepository,
+    private val transactionRepository: TransactionRepository,
+    private val refundRepository: RefundRepository,
+    private val exchangeRateRepository: ExchangeRateRepository,
     private val ownerNameRepository: OwnerNameRepository,
     private val accountNumberRepository: AccountNumberRepository,
 ) {
@@ -85,7 +97,17 @@ class SaveImportUseCase @Inject constructor(
         accountNumber: String? = null,
     ): BatchResult {
         val currencies = currencyRepository.observeCurrencyCodes().first().toSet()
-        val result = buildImportBatch(accountId, rows, currencies, rules, balances)
+        val result = when (val built = buildImportBatch(accountId, rows, currencies, rules, balances)) {
+            is BatchResult.Problems -> built
+            is BatchResult.Ready -> {
+                val wrong = linkProblems(built.batch.transactions).keys
+                if (wrong.isEmpty()) {
+                    built
+                } else {
+                    BatchResult.Problems(rows.filter { it.row.importKey in wrong }.map { ImportProblem.InvalidLinks(it.row) })
+                }
+            }
+        }
         if (result is BatchResult.Ready) {
             importRepository.saveImport(result.batch)
             val known = ownerNameRepository.observeOwnerNames().first().map { it.name }
@@ -94,5 +116,30 @@ class SaveImportUseCase @Inject constructor(
             accountNumber?.let { accountNumberRepository.addAccountNumber(accountId, it) }
         }
         return result
+    }
+
+    private suspend fun linkProblems(transactions: List<ImportedTransaction>): Map<String, NewLinksProblems> {
+        val linked = transactions.filter { it.linkedExpenses.isNotEmpty() || it.linkedIncomes.isNotEmpty() }
+        if (linked.isEmpty()) return emptyMap()
+        val saved = linked.flatMap { it.linkedExpenses + it.linkedIncomes }
+            .map { it.transactionId }
+            .distinct()
+            .mapNotNull { transactionRepository.getTransaction(it) }
+            .associateBy { it.id }
+        return checkNewLinks(
+            linked.map {
+                NewLinkedTransaction(
+                    key = it.importKey,
+                    isIncome = it.linkedExpenses.isNotEmpty(),
+                    amountMinor = it.input.amountMinor,
+                    currencyCode = it.input.currencyCode,
+                    date = it.input.date,
+                    links = it.linkedExpenses + it.linkedIncomes,
+                )
+            },
+            saved,
+            refundRepository.getAllLinks(),
+            Rates(exchangeRateRepository.observeRates().first()),
+        )
     }
 }

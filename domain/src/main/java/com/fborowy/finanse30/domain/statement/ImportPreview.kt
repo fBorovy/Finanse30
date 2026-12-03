@@ -5,6 +5,7 @@ import com.fborowy.finanse30.domain.model.Category
 import com.fborowy.finanse30.domain.model.ExistingEntryKeys
 import com.fborowy.finanse30.domain.model.ImportBatch
 import com.fborowy.finanse30.domain.model.ImportedTransaction
+import com.fborowy.finanse30.domain.model.LinkToSaved
 import com.fborowy.finanse30.domain.model.ImportedTransfer
 import com.fborowy.finanse30.domain.model.PayeeRule
 import com.fborowy.finanse30.domain.model.NewPayeeRule
@@ -81,6 +82,11 @@ data class PreviewRow(
     val missingCurrency: String? = null,
     /** True once the user changed the row, which a currency added later then leaves as it is. */
     val isDecided: Boolean = false,
+    /**
+     * Saved transactions linked to the row once it is saved as a transaction: the expenses money
+     * coming in pays back, or the incomes covering money going out. Other decisions ignore them.
+     */
+    val links: List<LinkToSaved> = emptyList(),
     /**
      * When [row] is the side on the list of an exchange split up for [missingCurrency], the other
      * side. The bank's text may name only one currency, such as "Exchanged to PLN" on both sides,
@@ -362,6 +368,9 @@ sealed interface ImportProblem {
 
     /** [currencyCode] is [row]'s, or for an exchange the one it was exchanged into. */
     data class CurrencyNotOnList(override val row: StatementRow, val currencyCode: String = row.currencyCode) : ImportProblem
+
+    /** The saved transactions linked to the row don't add up; [checkNewLinks] says how. */
+    data class InvalidLinks(override val row: StatementRow) : ImportProblem
 }
 
 sealed interface BatchResult {
@@ -444,7 +453,13 @@ fun buildImportBatch(
                         categoryId = categoryId,
                         groupId = null,
                     )
-                    transactions.add(ImportedTransaction(input, row.importKey))
+                    transactions.add(
+                        if (decision is ImportDecision.Income) {
+                            ImportedTransaction(input, row.importKey, linkedExpenses = preview.links)
+                        } else {
+                            ImportedTransaction(input, row.importKey, linkedIncomes = preview.links)
+                        },
+                    )
                 }
             }
             is ImportDecision.Transfer -> {
