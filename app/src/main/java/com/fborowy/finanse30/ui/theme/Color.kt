@@ -25,6 +25,8 @@ val Gold40 = Color(0xFF775A0B)
 val Gold80 = Color(0xFFE9BF62)
 val Gold90 = Color(0xFFFFDF9C)
 
+val Red70 = Color(0xFFFF6F66)
+
 val Neutral4 = Color(0xFF0A0F0D)
 val Neutral6 = Color(0xFF0F1512)
 val Neutral10 = Color(0xFF171D1A)
