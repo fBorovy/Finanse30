@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -33,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +53,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,6 +75,7 @@ import com.fborowy.finanse30.ui.components.transferRoute
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.ui.text.input.KeyboardType
@@ -677,8 +681,15 @@ private fun SaveBar(state: ImportUiState, onSave: () -> Unit, onShowProblem: () 
 @Composable
 private fun LinksLabel(index: Int, preview: PreviewRow, problem: ImportProblem?, viewModel: ImportViewModel) {
     val title = stringResource(if (preview.row.amountMinor > 0) R.string.refund_section_title else R.string.cover_section_title)
-    TextButton(onClick = { viewModel.startEditingLinks(index) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-        Text(if (preview.links.isEmpty()) title else stringResource(R.string.import_links_count, title, preview.links.size))
+    // Shorter than a button's usual 48 dp, so that it doesn't stretch every row of the statement.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        TextButton(
+            onClick = { viewModel.startEditingLinks(index) },
+            modifier = Modifier.heightIn(min = 28.dp),
+            contentPadding = PaddingValues(horizontal = 4.dp),
+        ) {
+            Text(if (preview.links.isEmpty()) title else stringResource(R.string.import_links_count, title, preview.links.size))
+        }
     }
     if (problem is ImportProblem.InvalidLinks) {
         Text(
