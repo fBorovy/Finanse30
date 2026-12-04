@@ -3,8 +3,10 @@ package com.fborowy.finanse30
 import android.app.Activity
 import android.app.Instrumentation.ActivityResult
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import androidx.annotation.StringRes
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -30,12 +33,14 @@ import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fborowy.finanse30.domain.model.formatAccountNumber
+import com.fborowy.finanse30.ui.components.WideLayoutMinWidth
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.random.Random
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -89,6 +94,49 @@ class ImportAcceptanceTest {
         waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
         waitUntilExists(hasText(account))
     }
+
+    @Test
+    fun aWideWindowShowsTheStatementAndTheSaveButtonBesideTheRows() {
+        composeRule.runOnUiThread {
+            composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        try {
+            composeRule.waitUntil(TIMEOUT_MILLIS) {
+                with(composeRule.density) { composeRule.onRoot().fetchSemanticsNode().size.width.toDp() } >= WideLayoutMinWidth
+            }
+            val account = "Wide ${Random.nextInt(1000, 10000)}"
+            val shop = uniquePayee()
+            answerFilePickerWith(statementFile(shop))
+
+            openImport()
+            // No account has the statement's number or the bank's name, so one is made here;
+            // the rows show once it's chosen.
+            waitUntilExists(hasText(string(R.string.import_recognised, "ING")))
+            composeRule.onNodeWithText(string(R.string.field_import_account)).performClick()
+            chooseFromMenu(string(R.string.account_new))
+            addInDialog(account)
+            waitUntilCount(hasText(shop), 2)
+
+            // The details, the rules and the save button are in a pane left of the rows.
+            val row = boundsOfFirst(hasText(shop))
+            for (left in listOf(
+                hasText(string(R.string.import_recognised, "ING")),
+                hasText(string(R.string.import_open_rules)),
+                hasText(string(R.string.import_save)),
+            )) {
+                val bounds = boundsOfFirst(left)
+                assertTrue("$bounds is not left of $row", bounds.right <= row.left)
+            }
+            composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
+        } finally {
+            composeRule.runOnUiThread {
+                composeRule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+        }
+    }
+
+    private fun boundsOfFirst(matcher: SemanticsMatcher): Rect =
+        composeRule.onAllNodes(matcher).onFirst().fetchSemanticsNode().boundsInRoot
 
     @Test
     fun aStatementIsImportedOnceAndACategoryChosenOnceCoversTheSamePayee() {

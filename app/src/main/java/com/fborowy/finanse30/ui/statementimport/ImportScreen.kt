@@ -81,6 +81,15 @@ import com.fborowy.finanse30.domain.statement.PreviewRow
 import com.fborowy.finanse30.ui.components.EntryPicker
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.material3.VerticalDivider
+import com.fborowy.finanse30.ui.components.LocalIsWide
 
 @Composable
 fun ImportScreen(
@@ -155,10 +164,51 @@ fun ImportScreen(
     }
 
     val listState = rememberLazyListState()
+    val gridState = rememberLazyStaggeredGridState()
     val scope = rememberCoroutineScope()
     val problemRows = state.rows.indices.filter { state.rows[it].problem != null }
     // The row "Show" showed last, so each tap goes on to the next; it starts over when the problems change.
     var lastShown by remember(problemRows) { mutableIntStateOf(-1) }
+    // A wide window shows the statement's details and the save button beside the rows, not above and below them.
+    val isSideBySide = LocalIsWide.current &&
+        (state.stage == ImportStage.CHOOSING_ACCOUNT || state.stage == ImportStage.PREVIEW)
+    val saveBar: @Composable () -> Unit = {
+        if (state.stage == ImportStage.PREVIEW && state.hasAnythingToSave) {
+            SaveBar(
+                state = state,
+                onSave = viewModel::save,
+                onShowProblem = {
+                    val next = problemRows.firstOrNull { it > lastShown } ?: problemRows.firstOrNull()
+                    if (next != null) {
+                        lastShown = next
+                        scope.launch {
+                            if (isSideBySide) {
+                                gridState.animateScrollToItem(next)
+                            } else {
+                                // The list starts with the statement's details, so row i is item i + 1.
+                                listState.animateScrollToItem(next + 1)
+                            }
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    if (isSideBySide) {
+        Scaffold { padding ->
+            SideBySidePreview(
+                state = state,
+                viewModel = viewModel,
+                gridState = gridState,
+                onBack = onBack,
+                onOpenRules = onOpenRules,
+                saveBar = saveBar,
+                modifier = Modifier.fillMaxSize().padding(padding).imePadding(),
+            )
+        }
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -166,22 +216,7 @@ fun ImportScreen(
                 TextButton(onClick = onOpenRules) { Text(stringResource(R.string.import_open_rules)) }
             }
         },
-        bottomBar = {
-            if (state.stage == ImportStage.PREVIEW && state.hasAnythingToSave) {
-                SaveBar(
-                    state = state,
-                    onSave = viewModel::save,
-                    onShowProblem = {
-                        val next = problemRows.firstOrNull { it > lastShown } ?: problemRows.firstOrNull()
-                        if (next != null) {
-                            lastShown = next
-                            // The list starts with the statement's details, so row i is item i + 1.
-                            scope.launch { listState.animateScrollToItem(next + 1) }
-                        }
-                    },
-                )
-            }
-        },
+        bottomBar = saveBar,
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding).imePadding()) {
             when (state.stage) {
@@ -244,54 +279,113 @@ private fun Preview(state: ImportUiState, viewModel: ImportViewModel, listState:
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.import_recognised, state.bankName), style = MaterialTheme.typography.titleMedium)
-                if (state.skippedCount > 0) Text(stringResource(R.string.import_skipped, state.skippedCount))
-                if (state.canMatchAgain) {
-                    Text(stringResource(R.string.import_nothing_read), color = MaterialTheme.colorScheme.error)
-                    OutlinedButton(onClick = viewModel::matchColumnsAgain) {
-                        Text(stringResource(R.string.import_match_again))
-                    }
-                }
-                AccountField(
-                    accounts = state.accounts,
-                    selected = state.selectedAccount,
-                    onSelect = viewModel::chooseAccount,
-                    onNewAccount = viewModel::chooseNewAccount,
-                )
-                if (state.stage == ImportStage.PREVIEW) {
-                    if (state.alreadyImportedCount > 0) {
-                        Text(stringResource(R.string.import_already_imported, state.alreadyImportedCount))
-                    }
-                    if (state.rows.isEmpty()) {
-                        Text(stringResource(R.string.import_nothing_new))
-                        // The save bar stays when a balance can be saved, so say that's all it does.
-                        if (state.hasAnythingToSave) Text(stringResource(R.string.import_only_balance))
-                    }
-                    // Balances go wrong for a while when one account's statements reach further than another's.
-                    Text(
-                        stringResource(R.string.import_same_period_hint),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    state.balances.forEach { balance ->
-                        val amount = amountsText(listOf(CurrencyAmount(balance.currencyCode, balance.amountMinor)))
-                        Text(stringResource(R.string.import_balance, amount, balance.date.toDisplayText()))
-                        if (balance.currencyCode !in state.currencies) {
-                            Text(
-                                stringResource(R.string.import_balance_currency_missing, balance.currencyCode),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        item { StatementDetails(state, viewModel) }
         if (state.stage == ImportStage.PREVIEW) {
             itemsIndexed(state.rows, key = { _, row -> row.preview.row.importKey }) { index, row ->
                 ImportRowCard(index, row, state, viewModel)
+            }
+        }
+    }
+}
+
+/**
+ * The preview in a wide window: the title, the statement's details, the rules and the save button
+ * in a pane on the left, and the rows beside them in as many columns as fit.
+ */
+@Composable
+private fun SideBySidePreview(
+    state: ImportUiState,
+    viewModel: ImportViewModel,
+    gridState: LazyStaggeredGridState,
+    onBack: () -> Unit,
+    onOpenRules: () -> Unit,
+    saveBar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier = modifier) {
+        Column(modifier = Modifier.width(DetailsPaneWidth).fillMaxHeight()) {
+            BackTopBar(stringResource(R.string.import_title), onBack)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                StatementDetails(state, viewModel)
+                OutlinedButton(onClick = onOpenRules, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.import_open_rules))
+                }
+            }
+            saveBar()
+        }
+        VerticalDivider()
+        LazyVerticalStaggeredGrid(
+            columns = StaggeredGridCells.Adaptive(RowCardMinWidth),
+            state = gridState,
+            contentPadding = PaddingValues(16.dp),
+            verticalItemSpacing = 12.dp,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
+        ) {
+            if (state.stage == ImportStage.PREVIEW) {
+                gridItemsIndexed(state.rows, key = { _, row -> row.preview.row.importKey }) { index, row ->
+                    ImportRowCard(index, row, state, viewModel)
+                }
+            }
+        }
+    }
+}
+
+/** Room for the statement's details and the account field beside the rows. */
+private val DetailsPaneWidth = 340.dp
+
+/** The narrowest a row's card gets before the rows take one column fewer. */
+private val RowCardMinWidth = 340.dp
+
+/** What was read from the statement, the account it's for, and what the import will and won't bring. */
+@Composable
+private fun StatementDetails(state: ImportUiState, viewModel: ImportViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.import_recognised, state.bankName), style = MaterialTheme.typography.titleMedium)
+        if (state.skippedCount > 0) Text(stringResource(R.string.import_skipped, state.skippedCount))
+        if (state.canMatchAgain) {
+            Text(stringResource(R.string.import_nothing_read), color = MaterialTheme.colorScheme.error)
+            OutlinedButton(onClick = viewModel::matchColumnsAgain) {
+                Text(stringResource(R.string.import_match_again))
+            }
+        }
+        AccountField(
+            accounts = state.accounts,
+            selected = state.selectedAccount,
+            onSelect = viewModel::chooseAccount,
+            onNewAccount = viewModel::chooseNewAccount,
+        )
+        if (state.stage == ImportStage.PREVIEW) {
+            if (state.alreadyImportedCount > 0) {
+                Text(stringResource(R.string.import_already_imported, state.alreadyImportedCount))
+            }
+            if (state.rows.isEmpty()) {
+                Text(stringResource(R.string.import_nothing_new))
+                // The save bar stays when a balance can be saved, so say that's all it does.
+                if (state.hasAnythingToSave) Text(stringResource(R.string.import_only_balance))
+            }
+            // Balances go wrong for a while when one account's statements reach further than another's.
+            Text(
+                stringResource(R.string.import_same_period_hint),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            state.balances.forEach { balance ->
+                val amount = amountsText(listOf(CurrencyAmount(balance.currencyCode, balance.amountMinor)))
+                Text(stringResource(R.string.import_balance, amount, balance.date.toDisplayText()))
+                if (balance.currencyCode !in state.currencies) {
+                    Text(
+                        stringResource(R.string.import_balance_currency_missing, balance.currencyCode),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
         }
     }
