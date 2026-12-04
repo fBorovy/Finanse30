@@ -69,7 +69,7 @@ data class TransactionInput(
  * Money moved between two of the user's own accounts, such as a bank account and a broker, or
  * exchanged inside one ([isExchange]). It is neither an expense nor an income. The amount received
  * differs from the amount sent only when the currencies differ. [title] is null when the user
- * didn't give one.
+ * didn't give one. [groupId] and [groupName] are null when the transfer isn't in a group.
  */
 data class Transfer(
     val id: Long,
@@ -86,6 +86,8 @@ data class Transfer(
     /** Set when the transfer came from, or was matched to, each account's statement row. */
     val fromImportKey: String? = null,
     val toImportKey: String? = null,
+    val groupId: Long? = null,
+    val groupName: String? = null,
 ) {
     /** Money exchanged between two currencies inside one account, such as PLN to EUR on Revolut. */
     val isExchange: Boolean get() = fromAccountId == toAccountId
@@ -133,7 +135,7 @@ data class BalanceEntryInput(
     val currencyCode: String,
 )
 
-/** The values needed to create or update a transfer. */
+/** The values needed to create or update a transfer. [groupId] is null for one that isn't in a group. */
 data class TransferInput(
     val title: String?,
     val date: LocalDate,
@@ -143,4 +145,5 @@ data class TransferInput(
     val toAccountId: Long,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
+    val groupId: Long? = null,
 )

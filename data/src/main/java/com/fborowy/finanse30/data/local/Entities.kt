@@ -279,6 +279,12 @@ internal data class BalanceEntryEntity(
             childColumns = ["receivedCurrencyCode"],
             onDelete = ForeignKey.RESTRICT,
         ),
+        ForeignKey(
+            entity = TransactionGroupEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["groupId"],
+            onDelete = ForeignKey.SET_NULL,
+        ),
     ],
     indices = [
         Index("epochDay"),
@@ -288,6 +294,7 @@ internal data class BalanceEntryEntity(
         Index("receivedCurrencyCode"),
         Index(value = ["fromImportKey"], unique = true),
         Index(value = ["toImportKey"], unique = true),
+        Index("groupId"),
     ],
 )
 internal data class TransferEntity(
@@ -303,9 +310,11 @@ internal data class TransferEntity(
     // Each account's statement lists a transfer under its own key.
     val fromImportKey: String? = null,
     val toImportKey: String? = null,
+    // Like a transaction's: deleting the group leaves the transfer outside any group.
+    val groupId: Long? = null,
 )
 
-/** A transfer joined with the names of its two accounts. */
+/** A transfer joined with the names of its two accounts and of its group. */
 internal data class TransferRow(
     val id: Long,
     val title: String?,
@@ -320,6 +329,8 @@ internal data class TransferRow(
     val receivedCurrencyCode: String,
     val fromImportKey: String?,
     val toImportKey: String?,
+    val groupId: Long?,
+    val groupName: String?,
 )
 
 /**
@@ -380,6 +391,7 @@ internal data class TransferUpdate(
     @ColumnInfo(name = "toSourceId") val toAccountId: Long,
     val receivedAmountMinor: Long,
     val receivedCurrencyCode: String,
+    val groupId: Long?,
 )
 
 /**

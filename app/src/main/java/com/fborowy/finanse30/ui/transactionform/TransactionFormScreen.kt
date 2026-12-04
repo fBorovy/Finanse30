@@ -276,15 +276,17 @@ fun TransactionFormScreen(
                     isError = errors[ErrorField.CATEGORY] != null,
                     supportingText = errors[ErrorField.CATEGORY],
                 )
+            }
 
-                GroupField(
-                    groups = state.groups,
-                    selected = state.selectedGroup,
-                    onSelect = viewModel::onGroupChange,
-                    onNewGroup = { viewModel.startNewItem(NewItem.GROUP) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            GroupField(
+                groups = state.groups,
+                selected = state.selectedGroup,
+                onSelect = viewModel::onGroupChange,
+                onNewGroup = { viewModel.startNewItem(NewItem.GROUP) },
+                modifier = Modifier.fillMaxWidth(),
+            )
 
+            if (!isTransfer) {
                 when (state.kind) {
                     FormKind.INCOME -> RefundSection(state, viewModel)
                     FormKind.EXPENSE -> CoverSection(state, viewModel)

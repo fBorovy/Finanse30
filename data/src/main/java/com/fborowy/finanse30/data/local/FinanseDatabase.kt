@@ -50,7 +50,7 @@ internal abstract class FinanseDatabase : RoomDatabase() {
 
     companion object {
         /** Raised with each change to the structure, along with a migration. */
-        const val VERSION = 19
+        const val VERSION = 20
 
         /** The database file's name in the app's databases folder. */
         const val NAME = "finanse.db"
@@ -418,6 +418,17 @@ internal val MIGRATION_18_19 = object : Migration(18, 19) {
     }
 }
 
+/** Lets transfers, exchanges included, join a group. Existing transfers aren't in any group. */
+internal val MIGRATION_19_20 = object : Migration(19, 20) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "ALTER TABLE transfers ADD COLUMN `groupId` INTEGER " +
+                "REFERENCES `transaction_groups`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_transfers_groupId` ON `transfers` (`groupId`)")
+    }
+}
+
 /** Every migration, oldest first, so a database or a backup from any version opens. */
 internal val ALL_MIGRATIONS = arrayOf(
     MIGRATION_1_2,
@@ -438,4 +449,5 @@ internal val ALL_MIGRATIONS = arrayOf(
     MIGRATION_16_17,
     MIGRATION_17_18,
     MIGRATION_18_19,
+    MIGRATION_19_20,
 )

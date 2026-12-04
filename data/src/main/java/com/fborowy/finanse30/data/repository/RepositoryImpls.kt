@@ -164,7 +164,7 @@ internal class AccountRepositoryImpl @Inject constructor(
                 expenseCategoryId = expenseCategoryId,
                 incomeCategoryId = incomeCategoryId,
             )
-            val groupIds = transactionDao.findGroupIdsOfAccount(id)
+            val groupIds = transactionDao.findGroupIdsOfAccount(id) + transferDao.findGroupIdsOfAccount(id)
             transferDao.deleteByAccount(id)
             transactionDao.deleteByAccount(id)
             transactionDao.insertAll(kept.map { it.input.toEntity(it.importKey) })
@@ -364,6 +364,7 @@ internal class GroupRepositoryImpl @Inject constructor(
     private val database: FinanseDatabase,
     private val groupDao: GroupDao,
     private val transactionDao: TransactionDao,
+    private val transferDao: TransferDao,
 ) : GroupRepository {
 
     override fun observeGroups(): Flow<List<TransactionGroup>> =
@@ -374,9 +375,13 @@ internal class GroupRepositoryImpl @Inject constructor(
     override suspend fun addGroup(name: String): Boolean =
         groupDao.insert(TransactionGroupEntity(name = name)) != INSERT_IGNORED
 
-    override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) {
-        database.leavingGroups(transactionDao, groupDao, transactionIds) {
+    override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?, transferIds: Collection<Long>) {
+        database.leavingGroups(
+            groupDao,
+            { transactionDao.findGroupIds(transactionIds) + transferDao.findGroupIds(transferIds) },
+        ) {
             transactionDao.setGroup(transactionIds, groupId)
+            transferDao.setGroup(transferIds, groupId)
         }
     }
 
@@ -389,22 +394,22 @@ internal class GroupRepositoryImpl @Inject constructor(
     override suspend fun deleteGroup(id: Long, replacementId: Long?) {
         database.withTransaction {
             transactionDao.moveGroup(id, replacementId)
+            transferDao.moveGroup(id, replacementId)
             groupDao.deleteById(id)
         }
     }
 }
 
 /**
- * Runs [change] on the transactions with [transactionIds], then deletes the groups they were in
- * that have no transactions left.
+ * Runs [change] on some entries, then deletes the groups they were in, as [findGroupIds] gives them
+ * before the change, that have no transactions or transfers left.
  */
 private suspend fun FinanseDatabase.leavingGroups(
-    transactionDao: TransactionDao,
     groupDao: GroupDao,
-    transactionIds: Collection<Long>,
+    findGroupIds: suspend () -> Collection<Long>,
     change: suspend () -> Unit,
 ) = withTransaction {
-    val groupIds = transactionDao.findGroupIds(transactionIds)
+    val groupIds = findGroupIds().distinct()
     change()
     if (groupIds.isNotEmpty()) groupDao.deleteEmpty(groupIds)
 }
@@ -429,11 +434,11 @@ internal class TransactionRepositoryImpl @Inject constructor(
         dao.insert(input.toEntity())
 
     override suspend fun updateTransaction(id: Long, input: TransactionInput) {
-        database.leavingGroups(dao, groupDao, listOf(id)) { dao.update(input.toUpdate(id)) }
+        database.leavingGroups(groupDao, { dao.findGroupIds(listOf(id)) }) { dao.update(input.toUpdate(id)) }
     }
 
     override suspend fun deleteTransaction(id: Long) {
-        database.leavingGroups(dao, groupDao, listOf(id)) { dao.deleteByIds(listOf(id)) }
+        database.leavingGroups(groupDao, { dao.findGroupIds(listOf(id)) }) { dao.deleteByIds(listOf(id)) }
     }
 }
 
@@ -446,7 +451,10 @@ internal class EntryRepositoryImpl @Inject constructor(
 ) : EntryRepository {
 
     override suspend fun deleteEntries(ids: EntryIds) {
-        database.leavingGroups(transactionDao, groupDao, ids.transactionIds) {
+        database.leavingGroups(
+            groupDao,
+            { transactionDao.findGroupIds(ids.transactionIds) + transferDao.findGroupIds(ids.transferIds) },
+        ) {
             if (ids.transactionIds.isNotEmpty()) transactionDao.deleteByIds(ids.transactionIds)
             if (ids.transferIds.isNotEmpty()) transferDao.deleteByIds(ids.transferIds)
             if (ids.balanceEntryIds.isNotEmpty()) balanceEntryDao.deleteByIds(ids.balanceEntryIds)
@@ -493,7 +501,9 @@ private fun TransactionRow.toDomain() = Transaction(
 )
 
 internal class TransferRepositoryImpl @Inject constructor(
+    private val database: FinanseDatabase,
     private val dao: TransferDao,
+    private val groupDao: GroupDao,
 ) : TransferRepository {
 
     override fun observeTransfers(range: DateRange): Flow<List<Transfer>> =
@@ -510,11 +520,11 @@ internal class TransferRepositoryImpl @Inject constructor(
     }
 
     override suspend fun updateTransfer(id: Long, input: TransferInput) {
-        dao.update(input.toUpdate(id))
+        database.leavingGroups(groupDao, { dao.findGroupIds(listOf(id)) }) { dao.update(input.toUpdate(id)) }
     }
 
     override suspend fun deleteTransfer(id: Long) {
-        dao.deleteById(id)
+        database.leavingGroups(groupDao, { dao.findGroupIds(listOf(id)) }) { dao.deleteById(id) }
     }
 }
 
@@ -529,6 +539,7 @@ private fun TransferInput.toEntity(fromImportKey: String? = null, toImportKey: S
     receivedCurrencyCode = receivedCurrencyCode,
     fromImportKey = fromImportKey,
     toImportKey = toImportKey,
+    groupId = groupId,
 )
 
 private fun TransferInput.toUpdate(id: Long) = TransferUpdate(
@@ -541,6 +552,7 @@ private fun TransferInput.toUpdate(id: Long) = TransferUpdate(
     toAccountId = toAccountId,
     receivedAmountMinor = receivedAmountMinor,
     receivedCurrencyCode = receivedCurrencyCode,
+    groupId = groupId,
 )
 
 private fun TransferRow.toDomain() = Transfer(
@@ -557,6 +569,8 @@ private fun TransferRow.toDomain() = Transfer(
     receivedCurrencyCode = receivedCurrencyCode,
     fromImportKey = fromImportKey,
     toImportKey = toImportKey,
+    groupId = groupId,
+    groupName = groupName,
 )
 
 /** SQLite limits the values in one query, so long key lists are looked up in chunks. */

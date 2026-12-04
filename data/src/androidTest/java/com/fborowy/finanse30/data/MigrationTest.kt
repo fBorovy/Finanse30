@@ -23,6 +23,7 @@ import com.fborowy.finanse30.data.local.MIGRATION_15_16
 import com.fborowy.finanse30.data.local.MIGRATION_16_17
 import com.fborowy.finanse30.data.local.MIGRATION_17_18
 import com.fborowy.finanse30.data.local.MIGRATION_18_19
+import com.fborowy.finanse30.data.local.MIGRATION_19_20
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -669,17 +670,52 @@ class MigrationTest {
     }
 
     @Test
-    fun migrating1To19KeepsTransactions() {
+    fun migrating19To20KeepsTransfersOutsideAnyGroupAndLetsThemJoinOne() {
+        helper.createDatabase(DB_NAME, 19).use { db ->
+            insertStartingRows(db)
+            db.execSQL("INSERT INTO sources (id, name) VALUES (2, 'XTB')")
+            db.execSQL("INSERT INTO currencies (code) VALUES ('PLN')")
+            db.execSQL("INSERT INTO transaction_groups (id, name) VALUES (5, 'Trip')")
+            db.execSQL(
+                """
+                INSERT INTO transfers (id, title, epochDay, fromSourceId, sentAmountMinor, sentCurrencyCode,
+                    toSourceId, receivedAmountMinor, receivedCurrencyCode, fromImportKey, toImportKey)
+                VALUES (20, 'Deposit', 20004, 1, 100, 'PLN', 2, 100, 'PLN', NULL, NULL)
+                """.trimIndent(),
+            )
+        }
+
+        // Also checks that the migrated structure matches the version 20 entities.
+        helper.runMigrationsAndValidate(DB_NAME, 20, true, MIGRATION_19_20).use { db ->
+            db.query("SELECT title, groupId FROM transfers").use { cursor ->
+                assertEquals(1, cursor.count)
+                cursor.moveToNext()
+                assertEquals("Deposit", cursor.getString(0))
+                assertTrue(cursor.isNull(1))
+            }
+            db.execSQL("UPDATE transfers SET groupId = 5")
+            // Deleting the group leaves the transfer outside any group.
+            db.execSQL("PRAGMA foreign_keys = ON")
+            db.execSQL("DELETE FROM transaction_groups WHERE id = 5")
+            db.query("SELECT groupId FROM transfers").use { cursor ->
+                cursor.moveToNext()
+                assertTrue(cursor.isNull(0))
+            }
+        }
+    }
+
+    @Test
+    fun migrating1To20KeepsTransactions() {
         helper.createDatabase(DB_NAME, 1).use { db ->
             insertStartingRows(db)
             db.execSQL("INSERT INTO transactions (id, amountMinor, epochDay, sourceId, categoryId) VALUES (10, 1999, 20000, 1, 1)")
         }
 
         helper.runMigrationsAndValidate(
-            DB_NAME, 19, true,
+            DB_NAME, 20, true,
             MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8,
             MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
-            MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
+            MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
         ).use { db ->
             db.query("SELECT title, amountMinor, currencyCode FROM transactions").use { cursor ->
                 assertEquals(1, cursor.count)

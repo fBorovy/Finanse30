@@ -183,18 +183,19 @@ internal interface GroupDao {
     @Query("UPDATE transaction_groups SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
 
-    @Query("SELECT COUNT(*) FROM transactions WHERE groupId = :id")
+    @Query("SELECT (SELECT COUNT(*) FROM transactions WHERE groupId = :id) + (SELECT COUNT(*) FROM transfers WHERE groupId = :id)")
     suspend fun countUses(id: Long): Int
 
     /** Its transactions leave the group, through the foreign key. */
     @Query("DELETE FROM transaction_groups WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    /** Deletes those of the groups with [ids] that no transaction is in. */
+    /** Deletes those of the groups with [ids] that no transaction or transfer is in. */
     @Query(
         """
         DELETE FROM transaction_groups
         WHERE id IN (:ids) AND id NOT IN (SELECT groupId FROM transactions WHERE groupId IS NOT NULL)
+            AND id NOT IN (SELECT groupId FROM transfers WHERE groupId IS NOT NULL)
         """,
     )
     suspend fun deleteEmpty(ids: Collection<Long>)
@@ -315,10 +316,11 @@ internal interface TransferDao {
         SELECT t.id, t.title, t.epochDay,
                t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
                t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
-               t.fromImportKey, t.toImportKey
+               t.fromImportKey, t.toImportKey, t.groupId, g.name AS groupName
         FROM transfers t
         INNER JOIN sources f ON f.id = t.fromSourceId
         INNER JOIN sources d ON d.id = t.toSourceId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
         WHERE t.epochDay BETWEEN :fromEpochDay AND :toEpochDay
         ORDER BY t.epochDay DESC, t.id DESC
         """,
@@ -330,10 +332,11 @@ internal interface TransferDao {
         SELECT t.id, t.title, t.epochDay,
                t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
                t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
-               t.fromImportKey, t.toImportKey
+               t.fromImportKey, t.toImportKey, t.groupId, g.name AS groupName
         FROM transfers t
         INNER JOIN sources f ON f.id = t.fromSourceId
         INNER JOIN sources d ON d.id = t.toSourceId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
         ORDER BY t.epochDay DESC, t.id DESC
         """,
     )
@@ -344,10 +347,11 @@ internal interface TransferDao {
         SELECT t.id, t.title, t.epochDay,
                t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
                t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
-               t.fromImportKey, t.toImportKey
+               t.fromImportKey, t.toImportKey, t.groupId, g.name AS groupName
         FROM transfers t
         INNER JOIN sources f ON f.id = t.fromSourceId
         INNER JOIN sources d ON d.id = t.toSourceId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
         WHERE t.fromSourceId IN (:accountIds) OR t.toSourceId IN (:accountIds)
         """,
     )
@@ -358,10 +362,11 @@ internal interface TransferDao {
         SELECT t.id, t.title, t.epochDay,
                t.fromSourceId, f.name AS fromSourceName, t.sentAmountMinor, t.sentCurrencyCode,
                t.toSourceId, d.name AS toSourceName, t.receivedAmountMinor, t.receivedCurrencyCode,
-               t.fromImportKey, t.toImportKey
+               t.fromImportKey, t.toImportKey, t.groupId, g.name AS groupName
         FROM transfers t
         INNER JOIN sources f ON f.id = t.fromSourceId
         INNER JOIN sources d ON d.id = t.toSourceId
+        LEFT JOIN transaction_groups g ON g.id = t.groupId
         WHERE t.id = :id
         """,
     )
@@ -375,6 +380,18 @@ internal interface TransferDao {
 
     @Update(entity = TransferEntity::class)
     suspend fun update(transfer: TransferUpdate)
+
+    @Query("SELECT DISTINCT groupId FROM transfers WHERE id IN (:ids) AND groupId IS NOT NULL")
+    suspend fun findGroupIds(ids: Collection<Long>): List<Long>
+
+    @Query("SELECT DISTINCT groupId FROM transfers WHERE (fromSourceId = :accountId OR toSourceId = :accountId) AND groupId IS NOT NULL")
+    suspend fun findGroupIdsOfAccount(accountId: Long): List<Long>
+
+    @Query("UPDATE transfers SET groupId = :groupId WHERE id IN (:ids)")
+    suspend fun setGroup(ids: Collection<Long>, groupId: Long?)
+
+    @Query("UPDATE transfers SET groupId = :toId WHERE groupId = :fromId")
+    suspend fun moveGroup(fromId: Long, toId: Long?)
 
     @Query("DELETE FROM transfers WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: Collection<Long>)

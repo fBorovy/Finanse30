@@ -11,7 +11,15 @@ class AccountDeletionTest {
     private val broker = 3L
     private val date = LocalDate.of(2026, 11, 20)
 
-    private fun transfer(id: Long, from: Long, to: Long, title: String?, sent: Long, received: Long = sent) = Transfer(
+    private fun transfer(
+        id: Long,
+        from: Long,
+        to: Long,
+        title: String?,
+        sent: Long,
+        received: Long = sent,
+        groupId: Long? = null,
+    ) = Transfer(
         id = id,
         title = title,
         date = date,
@@ -25,17 +33,18 @@ class AccountDeletionTest {
         receivedCurrencyCode = if (received == sent) "PLN" else "EUR",
         fromImportKey = "from-$id",
         toImportKey = "to-$id",
+        groupId = groupId,
     )
 
     @Test
-    fun `money sent to the deleted account stays as an expense and money from it as an income`() {
+    fun `money sent to the deleted account stays as an expense and money from it as an income, in its group`() {
         val kept = transfersKeptOnOtherAccounts(
             accountId = revolut,
             accountName = "Revolut",
             transfers = listOf(
-                transfer(1, from = bank, to = revolut, title = "Top-up", sent = 50000),
+                transfer(1, from = bank, to = revolut, title = "Top-up", sent = 50000, groupId = 7),
                 transfer(2, from = revolut, to = broker, title = null, sent = 10000, received = 2300),
-                transfer(3, from = bank, to = broker, title = "Nie dotyczy", sent = 100),
+                transfer(3, from = bank, to = broker, title = "Not this one", sent = 100),
             ),
             expenseCategoryId = 10,
             incomeCategoryId = 20,
@@ -43,7 +52,7 @@ class AccountDeletionTest {
 
         assertEquals(
             listOf(
-                KeptTransfer(TransactionInput("Top-up", 50000, "PLN", date, bank, 10, null), "from-1"),
+                KeptTransfer(TransactionInput("Top-up", 50000, "PLN", date, bank, 10, groupId = 7), "from-1"),
                 // The receiving side's amount and currency, and the deleted account's name as the title.
                 KeptTransfer(TransactionInput("Revolut", 2300, "EUR", date, broker, 20, null), "to-2"),
             ),

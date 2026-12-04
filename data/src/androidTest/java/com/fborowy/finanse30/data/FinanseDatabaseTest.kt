@@ -102,8 +102,8 @@ class FinanseDatabaseTest {
         )
         currencies = CurrencyRepositoryImpl(database.currencyDao())
         transactions = TransactionRepositoryImpl(database, database.transactionDao(), database.groupDao())
-        groups = GroupRepositoryImpl(database, database.groupDao(), database.transactionDao())
-        transfers = TransferRepositoryImpl(database.transferDao())
+        groups = GroupRepositoryImpl(database, database.groupDao(), database.transactionDao(), database.transferDao())
+        transfers = TransferRepositoryImpl(database, database.transferDao(), database.groupDao())
         balances = BalanceRepositoryImpl(database, database.balanceEntryDao())
         refunds = RefundRepositoryImpl(database, database.refundLinkDao())
         imports = ImportRepositoryImpl(
@@ -500,6 +500,59 @@ class FinanseDatabaseTest {
             allTransactions().associate { it.title to it.groupName },
         )
         assertEquals(listOf("Holiday"), groups.observeGroups().first().map { it.name })
+    }
+
+    @Test
+    fun aTransferInAGroupKeepsItUntilTheTransferLeaves() = runBlocking {
+        addThree()
+        val (cash, broker) = twoAccounts()
+        groups.addGroup("Trip")
+        val trip = groups.observeGroups().first().single()
+        val a = allTransactions().minBy { it.title }
+        groups.assignToGroup(listOf(a.id), trip.id)
+        val date = LocalDate.of(2026, 11, 5)
+        transfers.addTransfer(TransferInput("Top-up", date, cash.id, 400, "PLN", broker.id, 400, "PLN", trip.id))
+        val topUp = allTransfers().single()
+        assertEquals(trip.id to "Trip", topUp.groupId to topUp.groupName)
+        assertEquals(2, groups.countGroupUses(trip.id))
+
+        // The transfer is still in the group once its last transaction leaves.
+        groups.assignToGroup(listOf(a.id), null)
+        assertEquals(listOf("Trip"), groups.observeGroups().first().map { it.name })
+
+        transfers.updateTransfer(topUp.id, TransferInput("Top-up", date, cash.id, 400, "PLN", broker.id, 400, "PLN"))
+        assertNull(allTransfers().single().groupId)
+        assertTrue(groups.observeGroups().first().isEmpty())
+    }
+
+    @Test
+    fun deletingTheLastTransferOfAGroupDeletesIt() = runBlocking {
+        val (cash, broker) = twoAccounts()
+        groups.addGroup("Trip")
+        val trip = groups.observeGroups().first().single()
+        val date = LocalDate.of(2026, 11, 5)
+        transfers.addTransfer(TransferInput("Top-up", date, cash.id, 400, "PLN", broker.id, 400, "PLN", trip.id))
+
+        transfers.deleteTransfer(allTransfers().single().id)
+
+        assertTrue(groups.observeGroups().first().isEmpty())
+    }
+
+    @Test
+    fun deletingAGroupMovesItsTransfersIntoTheOtherGroupOrOutOfAny() = runBlocking {
+        val (cash, broker) = twoAccounts()
+        groups.addGroup("Trip")
+        groups.addGroup("Holiday")
+        val (trip, holiday) = groups.observeGroups().first().sortedBy { it.id }
+        val date = LocalDate.of(2026, 11, 5)
+        transfers.addTransfer(TransferInput("Top-up", date, cash.id, 400, "PLN", broker.id, 400, "PLN", trip.id))
+        transfers.addTransfer(TransferInput("Withdrawal", date, broker.id, 200, "PLN", cash.id, 200, "PLN", holiday.id))
+
+        groups.deleteGroup(trip.id, replacementId = holiday.id)
+        assertEquals(listOf("Holiday", "Holiday"), allTransfers().map { it.groupName })
+
+        groups.deleteGroup(holiday.id, replacementId = null)
+        assertEquals(listOf<Long?>(null, null), allTransfers().map { it.groupId })
     }
 
     @Test

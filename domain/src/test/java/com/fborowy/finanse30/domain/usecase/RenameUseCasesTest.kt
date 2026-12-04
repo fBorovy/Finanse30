@@ -52,7 +52,7 @@ class RenameUseCasesTest {
             emit(names.map { (id, name) -> TransactionGroup(id, name) })
         }
         override suspend fun addGroup(name: String): Boolean = false
-        override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) = Unit
+        override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?, transferIds: Collection<Long>) = Unit
         override suspend fun renameGroup(id: Long, name: String) {
             names[id] = name
         }

@@ -26,6 +26,7 @@ class SaveTransferUseCase @Inject constructor(
      * [from] and [to] may be the same account only when the currencies differ, which is a currency
      * exchange. A blank [title] is stored as no title. When [receivedCurrencyCode] is null or the same as
      * [currencyCode], the amount received is the amount sent and [receivedAmountText] is ignored.
+     * [groupId] is null for a transfer that isn't in a group.
      *
      * Returns every problem found; nothing is saved unless there are none. A check that needs a
      * missing value is skipped, as that value is reported already.
@@ -40,6 +41,7 @@ class SaveTransferUseCase @Inject constructor(
         from: Account?,
         to: Account?,
         date: LocalDate,
+        groupId: Long?,
     ): Set<TransferProblem> {
         val problems = mutableSetOf<TransferProblem>()
         val sentAmountMinor = parseAmount(amountText)
@@ -67,6 +69,7 @@ class SaveTransferUseCase @Inject constructor(
             toAccountId = to!!.id,
             receivedAmountMinor = receivedAmountMinor!!,
             receivedCurrencyCode = receivedCurrency!!,
+            groupId = groupId,
         )
         if (id == null) {
             repository.addTransfer(input)

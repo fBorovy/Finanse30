@@ -386,6 +386,7 @@ class TransactionFormViewModel @Inject constructor(
                 accountId = transfer.fromAccountId,
                 toAccountId = transfer.toAccountId,
                 receivedCurrencyCode = transfer.receivedCurrencyCode,
+                groupId = transfer.groupId,
             )
         }
     }
@@ -609,6 +610,7 @@ class TransactionFormViewModel @Inject constructor(
                     from = state.selectedAccount,
                     to = state.selectedToAccount,
                     date = form.value.date,
+                    groupId = form.value.groupId,
                 )
                 finishWork(saved = result.isEmpty()) {
                     it.copy(transferErrors = result)

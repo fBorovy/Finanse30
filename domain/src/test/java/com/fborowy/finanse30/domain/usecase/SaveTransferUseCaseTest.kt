@@ -38,7 +38,7 @@ class SaveTransferUseCaseTest {
 
     @Test
     fun `a transfer in one currency receives the amount sent and a blank title is no title`() = runBlocking {
-        val result = save(null, "  ", "1 000", "PLN", null, "", bank, broker, date)
+        val result = save(null, "  ", "1 000", "PLN", null, "", bank, broker, date, null)
 
         assertEquals(emptySet<TransferProblem>(), result)
         assertEquals(
@@ -49,19 +49,19 @@ class SaveTransferUseCaseTest {
 
     @Test
     fun `choosing the same currency to receive ignores the received amount`() = runBlocking {
-        save(null, "Deposit", "50", "PLN", "PLN", "999", bank, broker, date)
+        save(null, "Deposit", "50", "PLN", "PLN", "999", bank, broker, date, null)
 
         assertEquals(5000L, repository.added.single().receivedAmountMinor)
         assertEquals("Deposit", repository.added.single().title)
     }
 
     @Test
-    fun `a transfer into another currency keeps both amounts`() = runBlocking {
-        val result = save(7, " Deposit to XTB ", "4 000", "PLN", "EUR", "925,40", bank, broker, date)
+    fun `a transfer into another currency keeps both amounts and its group`() = runBlocking {
+        val result = save(7, " Deposit to XTB ", "4 000", "PLN", "EUR", "925,40", bank, broker, date, groupId = 3)
 
         assertEquals(emptySet<TransferProblem>(), result)
         assertEquals(
-            listOf(7L to TransferInput("Deposit to XTB", date, 1, 400000, "PLN", 2, 92540, "EUR")),
+            listOf(7L to TransferInput("Deposit to XTB", date, 1, 400000, "PLN", 2, 92540, "EUR", groupId = 3)),
             repository.updated,
         )
         assertTrue(repository.added.isEmpty())
@@ -69,7 +69,7 @@ class SaveTransferUseCaseTest {
 
     @Test
     fun `a transfer to the same account in another currency is a currency exchange`() = runBlocking {
-        val result = save(null, "", "100", "PLN", "EUR", "23,40", bank, bank, date)
+        val result = save(null, "", "100", "PLN", "EUR", "23,40", bank, bank, date, null)
 
         assertEquals(emptySet<TransferProblem>(), result)
         assertEquals(
@@ -80,20 +80,20 @@ class SaveTransferUseCaseTest {
 
     @Test
     fun `a transfer to the same account in the same currency is refused`() = runBlocking {
-        assertEquals(setOf(TransferProblem.SAME_ACCOUNT), save(null, "", "10", "PLN", "PLN", "", bank, bank, date))
+        assertEquals(setOf(TransferProblem.SAME_ACCOUNT), save(null, "", "10", "PLN", "PLN", "", bank, bank, date, null))
         assertTrue(repository.added.isEmpty())
     }
 
     @Test
     fun `an incomplete transfer is reported and not stored`() = runBlocking {
-        assertEquals(setOf(TransferProblem.INVALID_AMOUNT), save(null, "", "0", "PLN", null, "", bank, broker, date))
-        assertEquals(setOf(TransferProblem.MISSING_CURRENCY), save(null, "", "10", null, null, "", bank, broker, date))
-        assertEquals(setOf(TransferProblem.MISSING_FROM_ACCOUNT), save(null, "", "10", "PLN", null, "", null, broker, date))
-        assertEquals(setOf(TransferProblem.MISSING_TO_ACCOUNT), save(null, "", "10", "PLN", null, "", bank, null, date))
-        assertEquals(setOf(TransferProblem.SAME_ACCOUNT), save(null, "", "10", "PLN", null, "", bank, bank, date))
+        assertEquals(setOf(TransferProblem.INVALID_AMOUNT), save(null, "", "0", "PLN", null, "", bank, broker, date, null))
+        assertEquals(setOf(TransferProblem.MISSING_CURRENCY), save(null, "", "10", null, null, "", bank, broker, date, null))
+        assertEquals(setOf(TransferProblem.MISSING_FROM_ACCOUNT), save(null, "", "10", "PLN", null, "", null, broker, date, null))
+        assertEquals(setOf(TransferProblem.MISSING_TO_ACCOUNT), save(null, "", "10", "PLN", null, "", bank, null, date, null))
+        assertEquals(setOf(TransferProblem.SAME_ACCOUNT), save(null, "", "10", "PLN", null, "", bank, bank, date, null))
         assertEquals(
             setOf(TransferProblem.INVALID_RECEIVED_AMOUNT),
-            save(null, "", "10", "PLN", "EUR", "", bank, broker, date),
+            save(null, "", "10", "PLN", "EUR", "", bank, broker, date, null),
         )
         assertTrue(repository.added.isEmpty())
         assertTrue(repository.updated.isEmpty())
@@ -108,11 +108,11 @@ class SaveTransferUseCaseTest {
                 TransferProblem.MISSING_FROM_ACCOUNT,
                 TransferProblem.MISSING_TO_ACCOUNT,
             ),
-            save(null, "", "", null, null, "", null, null, date),
+            save(null, "", "", null, null, "", null, null, date, null),
         )
         assertEquals(
             setOf(TransferProblem.INVALID_AMOUNT, TransferProblem.INVALID_RECEIVED_AMOUNT),
-            save(null, "", "", "PLN", "EUR", "", bank, bank, date),
+            save(null, "", "", "PLN", "EUR", "", bank, bank, date, null),
         )
         assertTrue(repository.added.isEmpty())
     }

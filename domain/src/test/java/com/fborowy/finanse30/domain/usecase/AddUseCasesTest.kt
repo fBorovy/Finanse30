@@ -64,7 +64,7 @@ class AddUseCasesTest {
         }
         override suspend fun addGroup(name: String): Boolean =
             if (name in names) false else names.add(name)
-        override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?) = Unit
+        override suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?, transferIds: Collection<Long>) = Unit
         override suspend fun renameGroup(id: Long, name: String) = Unit
         override suspend fun countGroupUses(id: Long): Int = 0
         override suspend fun deleteGroup(id: Long, replacementId: Long?) = Unit

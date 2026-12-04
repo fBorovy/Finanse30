@@ -191,10 +191,11 @@ interface GroupRepository {
     suspend fun addGroup(name: String): Boolean
 
     /**
-     * Moves the transactions with [transactionIds] into the group with [groupId], or out of any group if null.
-     * A group they leave with no transactions in it is deleted.
+     * Moves the transactions with [transactionIds] and the transfers with [transferIds] into the
+     * group with [groupId], or out of any group if null. A group they leave with no transactions or
+     * transfers in it is deleted.
      */
-    suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?)
+    suspend fun assignToGroup(transactionIds: Collection<Long>, groupId: Long?, transferIds: Collection<Long> = emptyList())
 
     /** The name must not be used by another group. */
     suspend fun renameGroup(id: Long, name: String)

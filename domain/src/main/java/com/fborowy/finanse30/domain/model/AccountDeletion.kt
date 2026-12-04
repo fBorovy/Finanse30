@@ -20,8 +20,8 @@ data class KeptTransfer(val input: TransactionInput, val importKey: String?)
  * [transfers] between the account with [accountId] and others, as the others' transactions, so that
  * deleting the account leaves their balances as they were. Money sent to it is an expense in
  * [expenseCategoryId], and money received from it an income in [incomeCategoryId]. Each keeps the
- * transfer's date, amount and import key, and its title or else [accountName]. A transfer from the
- * account to itself goes with it.
+ * transfer's date, amount, import key and group, and its title or else [accountName]. A transfer
+ * from the account to itself goes with it.
  */
 fun transfersKeptOnOtherAccounts(
     accountId: Long,
@@ -42,7 +42,7 @@ fun transfersKeptOnOtherAccounts(
                 date = transfer.date,
                 accountId = transfer.fromAccountId,
                 categoryId = requireNotNull(expenseCategoryId) { "Money sent to the account needs an expense category" },
-                groupId = null,
+                groupId = transfer.groupId,
             ),
             transfer.fromImportKey,
         )
@@ -54,7 +54,7 @@ fun transfersKeptOnOtherAccounts(
                 date = transfer.date,
                 accountId = transfer.toAccountId,
                 categoryId = requireNotNull(incomeCategoryId) { "Money received from the account needs an income category" },
-                groupId = null,
+                groupId = transfer.groupId,
             ),
             transfer.toImportKey,
         )
