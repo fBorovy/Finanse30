@@ -93,8 +93,8 @@ fun ListPeriod.stepsTo(other: ListPeriod): Int? = when {
 }
 
 /**
- * Entries picked with a long press, to be deleted together. Transactions can also be moved into or
- * out of a group together, when nothing else is picked.
+ * Entries picked with a long press, to be deleted together. Transactions and transfers can also be
+ * moved into or out of a group together, when no balance entry is picked.
  */
 data class Selection(
     val transactionIds: Set<Long> = emptySet(),
@@ -107,6 +107,7 @@ data class Selection(
     val entries: EntryIds get() = EntryIds(transactionIds, transferIds, balanceEntryIds)
     val isActive: Boolean get() = entries.count > 0
     val hasOnlyTransactions: Boolean get() = transferIds.isEmpty() && balanceEntryIds.isEmpty()
+    val canGroup: Boolean get() = balanceEntryIds.isEmpty()
 }
 
 data class TransactionsUiState(
@@ -375,6 +376,15 @@ class TransactionsViewModel @Inject constructor(
         it.copy(transactionIds = if (current.containsAll(ids)) current - ids.toSet() else current + ids)
     }
 
+    /** Selects a group's transactions and transfers, or unselects them when all are selected. */
+    fun toggleGroupSelection(transactionIds: Collection<Long>, transferIds: Collection<Long>) = selection.update {
+        val all = it.transactionIds.containsAll(transactionIds) && it.transferIds.containsAll(transferIds)
+        it.copy(
+            transactionIds = if (all) it.transactionIds - transactionIds.toSet() else it.transactionIds + transactionIds,
+            transferIds = if (all) it.transferIds - transferIds.toSet() else it.transferIds + transferIds,
+        )
+    }
+
     fun toggleTransferSelection(id: Long) = selection.update {
         it.copy(transferIds = if (id in it.transferIds) it.transferIds - id else it.transferIds + id)
     }
@@ -390,10 +400,10 @@ class TransactionsViewModel @Inject constructor(
 
     /** Moves the selected transactions into [group], or out of any group if it's null. */
     fun moveSelectionToGroup(group: TransactionGroup?) {
-        val ids = selection.value.transactionIds
-        if (ids.isEmpty()) return
+        val (ids, transferIds) = selection.value.let { it.transactionIds to it.transferIds }
+        if (ids.isEmpty() && transferIds.isEmpty()) return
         viewModelScope.launch {
-            groupRepository.assignToGroup(ids, group?.id)
+            groupRepository.assignToGroup(ids, group?.id, transferIds)
             clearSelection()
         }
     }
@@ -431,7 +441,7 @@ class TransactionsViewModel @Inject constructor(
                 AddNameResult.ADDED -> {
                     val created = groupRepository.observeGroups().first()
                         .first { it.name.equals(name, ignoreCase = true) }
-                    groupRepository.assignToGroup(selection.value.transactionIds, created.id)
+                    groupRepository.assignToGroup(selection.value.transactionIds, created.id, selection.value.transferIds)
                     clearSelection()
                 }
                 else -> selection.update { it.copy(newGroupError = result) }

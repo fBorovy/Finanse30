@@ -90,6 +90,40 @@ class TransactionListItemsTest {
     }
 
     @Test
+    fun `a transfer in a group is shown in the group's row, in order, and not counted in its totals`() {
+        val topUp = transfer(id = 1, day = 4, sentAmountMinor = 1500).copy(groupId = trip.id, groupName = trip.name)
+
+        val items = rows(TransactionSort.NEWEST, listOf(topUp))
+        val group = items.filterIsInstance<TransactionListItem.Group>().single()
+
+        assertEquals(listOf("group 7", "4", "1"), items.labels())
+        assertEquals(
+            listOf(
+                TransactionListItem.Single(dinner),
+                TransactionListItem.Transfer(topUp),
+                TransactionListItem.Single(hotel),
+                TransactionListItem.Single(refund),
+            ),
+            group.entries,
+        )
+        assertEquals(listOf(topUp), group.transfers)
+        assertEquals(listOf(CurrencyAmount("PLN", 700)), group.totals.expenses)
+    }
+
+    @Test
+    fun `a group with only transfers shown gets a row spanning their dates`() {
+        val topUp = transfer(id = 1, day = 6, sentAmountMinor = 1500).copy(groupId = trip.id, groupName = trip.name)
+
+        val group = buildListItems(transactions, listOf(topUp), TransactionSort.NEWEST, kinds = setOf(EntryKind.TRANSFER))
+            .single() as TransactionListItem.Group
+
+        assertEquals(trip, group.group)
+        assertEquals(listOf(TransactionListItem.Transfer(topUp)), group.entries)
+        assertEquals(LocalDate.of(2026, 11, 6), group.from)
+        assertEquals(LocalDate.of(2026, 11, 6), group.to)
+    }
+
+    @Test
     fun `balance corrections get their own rows with their account, ordered by date or by the size of the difference`() {
         val correction = BalanceCorrection(
             BalanceEntry(id = 9, accountId = 3, date = LocalDate.of(2026, 11, 2), amountMinor = 10000, currencyCode = "PLN"),

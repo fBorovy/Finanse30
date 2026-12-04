@@ -81,6 +81,12 @@
         <item quantity="many">%d transakcji</item>
         <item quantity="other">%d transakcji</item>
     </plurals>
+    <plurals name="entry_count">
+        <item quantity="one">%d wpis</item>
+        <item quantity="few">%d wpisy</item>
+        <item quantity="many">%d wpisów</item>
+        <item quantity="other">%d wpisu</item>
+    </plurals>
     <!-- Entries left out of a converted total because their rate hasn't been fetched yet. -->
     <plurals name="totals_missing_rate">
         <item quantity="one">bez %d wpisu (brak kursu)</item>

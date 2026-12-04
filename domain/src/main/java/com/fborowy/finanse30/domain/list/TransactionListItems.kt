@@ -21,16 +21,21 @@ sealed interface TransactionListItem {
     data class Single(val transaction: Transaction) : TransactionListItem
 
     /**
-     * A group's transactions within the period shown, in the list's sort order. Never empty, so a
-     * group spanning two months appears in each with only that month's part.
+     * A group's transactions and transfers within the period shown, in the list's sort order. Never
+     * both empty, so a group spanning two months appears in each with only that month's part.
+     * [totals] count only the transactions, as a transfer is neither an expense nor an income.
+     * [entries] has them all together, as [Single] and [Transfer] rows, in the list's sort order.
      */
     data class Group(
         val group: TransactionGroup,
         val transactions: List<Transaction>,
         val totals: TransactionTotals,
+        val transfers: List<TransferModel> = emptyList(),
+        val entries: List<TransactionListItem> = transactions.map(::Single),
     ) : TransactionListItem {
-        val from: LocalDate get() = transactions.minOf { it.date }
-        val to: LocalDate get() = transactions.maxOf { it.date }
+        private val dates: List<LocalDate> get() = transactions.map { it.date } + transfers.map { it.date }
+        val from: LocalDate get() = dates.min()
+        val to: LocalDate get() = dates.max()
     }
 
     data class Transfer(val transfer: TransferModel) : TransactionListItem
@@ -47,12 +52,14 @@ sealed interface TransactionListItem {
  * correction that changes the balance, ordered by [sort]. A correction with no difference only
  * confirms the balance, so it has no row. [accountNames] names the accounts of [corrections].
  *
- * When sorting by date, a group sits where its first transaction in that order would. When
- * sorting by amount, it's compared by the sum of its amounts, whatever their currency and type,
+ * A transfer in a group is shown in the group's row, not in one of its own.
+ *
+ * When sorting by date, a group sits where its first entry in that order would. When sorting by
+ * amount, it's compared by the sum of its transactions' amounts, whatever their currency and type,
  * a transfer by the amount sent, and a correction by the size of its difference.
  *
  * Only entries of [kinds] get rows, or all of them when it's empty. A group keeps only its
- * transactions of those kinds, totals only them, and has no row when none are left.
+ * transactions and transfers of those kinds, totals only them, and has no row when none are left.
  *
  * With a [accountId], only that account's entries get rows: its transactions and corrections, and
  * transfers sent from or received into it. Groups are narrowed to it the same way as to [kinds].
@@ -78,27 +85,35 @@ fun buildListItems(
     currencyCode: String? = null,
 ): List<TransactionListItem> {
     val shown = kinds.matching(transactions.fromAccount(accountId).inCategories(categoryIds).inCurrency(currencyCode))
-    val (grouped, ungrouped) = shown.partition { it.groupId != null }
     val anyCategory = categoryIds.isEmpty()
-    val groups = grouped
-        .groupBy { it.groupId!! }
-        .map { (groupId, members) ->
-            val sorted = members.sortedBy(sort)
-            TransactionListItem.Group(
-                group = TransactionGroup(groupId, sorted.first().groupName.orEmpty()),
-                transactions = sorted,
-                totals = summarize(sorted, refunds),
-            )
-        }
-    val transferRows = if (anyCategory) {
+    val shownTransfers = if (anyCategory) {
         transfers
             .filter { kinds.shows(if (it.isExchange) EntryKind.EXCHANGE else EntryKind.TRANSFER) }
             .filter { accountId == null || it.fromAccountId == accountId || it.toAccountId == accountId }
             .filter { currencyCode == null || it.sentCurrencyCode == currencyCode || it.receivedCurrencyCode == currencyCode }
-            .map(TransactionListItem::Transfer)
     } else {
         emptyList()
     }
+    val (grouped, ungrouped) = shown.partition { it.groupId != null }
+    val (groupedTransfers, ungroupedTransfers) = shownTransfers.partition { it.groupId != null }
+    val transactionsByGroup = grouped.groupBy { it.groupId!! }
+    val transfersByGroup = groupedTransfers.groupBy { it.groupId!! }
+    val byKey: Comparator<TransactionListItem> = compareBy(sort.keyComparator()) { it.sortKey(sort) }
+    val groups = (transactionsByGroup.keys + transfersByGroup.keys).map { groupId ->
+        val members = transactionsByGroup[groupId].orEmpty().sortedBy(sort)
+        val entries = (members.map(TransactionListItem::Single) + transfersByGroup[groupId].orEmpty().map(TransactionListItem::Transfer))
+            .sortedWith(byKey)
+        val memberTransfers = entries.filterIsInstance<TransactionListItem.Transfer>().map { it.transfer }
+        val name = members.firstOrNull()?.groupName ?: memberTransfers.first().groupName
+        TransactionListItem.Group(
+            group = TransactionGroup(groupId, name.orEmpty()),
+            transactions = members,
+            totals = summarize(members, refunds),
+            transfers = memberTransfers,
+            entries = entries,
+        )
+    }
+    val transferRows = ungroupedTransfers.map(TransactionListItem::Transfer)
     val correctionRows = if (anyCategory && kinds.shows(EntryKind.CORRECTION)) {
         corrections
             .filter { (accountId == null || it.entry.accountId == accountId) && it.differenceMinor != 0L }
@@ -109,7 +124,7 @@ fun buildListItems(
     }
     return (
         ungrouped.map(TransactionListItem::Single) + groups + transferRows + correctionRows
-        ).sortedWith(compareBy(sort.keyComparator()) { it.sortKey(sort) })
+        ).sortedWith(byKey)
 }
 
 private fun TransactionListItem.sortKey(sort: TransactionSort): SortKey = when (this) {
@@ -118,9 +133,9 @@ private fun TransactionListItem.sortKey(sort: TransactionSort): SortKey = when (
     is TransactionListItem.Correction ->
         SortKey(correction.entry.date, correction.differenceMinor.absoluteValue, correction.entry.id)
     is TransactionListItem.Group -> when (sort) {
-        TransactionSort.NEWEST, TransactionSort.OLDEST -> transactions.first().sortKey()
+        TransactionSort.NEWEST, TransactionSort.OLDEST -> entries.first().sortKey(sort)
         TransactionSort.HIGHEST, TransactionSort.LOWEST ->
-            transactions.sortedBy(TransactionSort.NEWEST).first().sortKey().copy(
+            entries.map { it.sortKey(TransactionSort.NEWEST) }.sortedWith(TransactionSort.NEWEST.keyComparator()).first().copy(
                 amountMinor = transactions.fold(0L) { sum, item -> Math.addExact(sum, item.amountMinor) },
             )
     }

@@ -78,6 +78,10 @@
         <item quantity="one">%d transaction</item>
         <item quantity="other">%d transactions</item>
     </plurals>
+    <plurals name="entry_count">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
     <!-- Entries left out of a converted total because their rate hasn't been fetched yet. -->
     <plurals name="totals_missing_rate">
         <item quantity="one">without %d entry (no rate)</item>

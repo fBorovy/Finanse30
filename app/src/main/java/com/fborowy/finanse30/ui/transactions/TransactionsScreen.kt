@@ -205,7 +205,7 @@ fun TransactionsScreen(
             SelectionTopBar(
                 count = selection.entries.count,
                 // A transfer or a balance entry can't be in a group.
-                canGroup = selection.hasOnlyTransactions,
+                canGroup = selection.canGroup,
                 groups = state.groups,
                 onClose = viewModel::clearSelection,
                 onMoveToGroup = viewModel::moveSelectionToGroup,
@@ -484,7 +484,7 @@ private fun EntryList(
         ) {
             state.items.forEach { row ->
                 when (row) {
-                    is TransactionListItem.Transfer -> item(key = "x${row.transfer.id}") {
+                    is TransactionListItem.Transfer -> item(key = row.key()) {
                         val id = row.transfer.id
                         TransferRow(
                             transfer = row.transfer,
@@ -495,7 +495,7 @@ private fun EntryList(
                             onToggle = { viewModel.toggleTransferSelection(id) },
                         )
                     }
-                    is TransactionListItem.Correction -> item(key = "b${row.correction.entry.id}") {
+                    is TransactionListItem.Correction -> item(key = row.key()) {
                         val entry = row.correction.entry
                         CorrectionRow(
                             row = row,
@@ -506,7 +506,7 @@ private fun EntryList(
                             onToggle = { viewModel.toggleBalanceEntrySelection(entry.id) },
                         )
                     }
-                    is TransactionListItem.Single -> item(key = "t${row.transaction.id}") {
+                    is TransactionListItem.Single -> item(key = row.key()) {
                         SelectableTransactionRow(
                             transaction = row.transaction,
                             linkedMinor = row.transaction.amountMinor - state.refunds.countedAmount(row.transaction),
@@ -520,35 +520,50 @@ private fun EntryList(
                     is TransactionListItem.Group -> {
                         val isExpanded = row.group.id in state.expandedGroupIds
                         val memberIds = row.transactions.map { it.id }
-                        item(key = "g${row.group.id}") {
+                        val transferIds = row.transfers.map { it.id }
+                        item(key = row.key()) {
                             GroupRow(
                                 group = row,
                                 conversion = state.conversion,
                                 refunds = state.refunds,
                                 isExpanded = isExpanded,
                                 isSelecting = selection.isActive,
-                                isSelected = selection.transactionIds.containsAll(memberIds),
+                                isSelected = selection.transactionIds.containsAll(memberIds) &&
+                                    selection.transferIds.containsAll(transferIds),
                                 onClick = {
                                     if (selection.isActive) {
-                                        viewModel.toggleSelection(memberIds)
+                                        viewModel.toggleGroupSelection(memberIds, transferIds)
                                     } else {
                                         viewModel.toggleGroup(row.group.id)
                                     }
                                 },
-                                onLongClick = { viewModel.toggleSelection(memberIds) },
+                                onLongClick = { viewModel.toggleGroupSelection(memberIds, transferIds) },
                             )
                         }
                         if (isExpanded) {
-                            items(row.transactions, key = { "t${it.id}" }) { transaction ->
-                                SelectableTransactionRow(
-                                    transaction = transaction,
-                                    linkedMinor = transaction.amountMinor - state.refunds.countedAmount(transaction),
-                                    conversion = state.conversion,
-                                    selection = selection,
-                                    onOpen = onOpenTransaction,
-                                    onToggle = viewModel::toggleSelection,
-                                    isInGroup = true,
-                                )
+                            items(row.entries, key = { it.key() }) { entry ->
+                                when (entry) {
+                                    is TransactionListItem.Transfer -> TransferRow(
+                                        transfer = entry.transfer,
+                                        conversion = state.conversion,
+                                        isSelecting = selection.isActive,
+                                        isSelected = entry.transfer.id in selection.transferIds,
+                                        onOpen = { onOpenTransfer(entry.transfer.id) },
+                                        onToggle = { viewModel.toggleTransferSelection(entry.transfer.id) },
+                                        isInGroup = true,
+                                    )
+                                    is TransactionListItem.Single -> SelectableTransactionRow(
+                                        transaction = entry.transaction,
+                                        linkedMinor = entry.transaction.amountMinor - state.refunds.countedAmount(entry.transaction),
+                                        conversion = state.conversion,
+                                        selection = selection,
+                                        onOpen = onOpenTransaction,
+                                        onToggle = viewModel::toggleSelection,
+                                        isInGroup = true,
+                                    )
+                                    // A group holds only transactions and transfers.
+                                    else -> Unit
+                                }
                             }
                         }
                     }
@@ -763,7 +778,13 @@ private fun GroupRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
-    val count = group.transactions.size
+    val count = group.entries.size
+    // Transfers aren't transactions, so a group with one counts entries instead.
+    val countText = pluralStringResource(
+        if (group.transfers.isEmpty()) R.plurals.transaction_count else R.plurals.entry_count,
+        count,
+        count,
+    )
     // Converted only when another currency is in the group and every member has a rate; otherwise the
     // sums per currency are shown as they are.
     val converted = conversion
@@ -807,7 +828,7 @@ private fun GroupRow(
             Text(
                 stringResource(
                     R.string.group_details,
-                    pluralStringResource(R.plurals.transaction_count, count, count),
+                    countText,
                     dates,
                 ),
             )
@@ -955,6 +976,7 @@ private fun TransferRow(
     isSelected: Boolean,
     onOpen: () -> Unit,
     onToggle: () -> Unit,
+    isInGroup: Boolean = false,
 ) {
     val route = transferRoute(transfer)
     val label = transferLabel(transfer)
@@ -962,8 +984,17 @@ private fun TransferRow(
     val color = MaterialTheme.colorScheme.onSurfaceVariant
 
     ListItem(
-        modifier = Modifier.selectableEntry(isSelecting, onOpen, onToggle),
-        colors = selectedColors(isSelected),
+        modifier = Modifier
+            .then(
+                if (isInGroup) Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow) else Modifier,
+            )
+            .selectableEntry(isSelecting, onOpen, onToggle)
+            .padding(start = if (isInGroup) 24.dp else 0.dp),
+        colors = when {
+            isSelected -> selectedColors(true)
+            isInGroup -> ListItemDefaults.colors(containerColor = Color.Transparent)
+            else -> ListItemDefaults.colors()
+        },
         leadingContent = selectionBox(isSelecting, isSelected),
         headlineContent = { Text(transfer.title ?: route) },
         supportingContent = {
@@ -1159,3 +1190,11 @@ private fun signedAmount(type: TransactionType, amountMinor: Long, currencyCode:
         displayAmount(amountMinor),
         currencyLabel(currencyCode),
     )
+
+/** The list key of a row, the same for a transaction or transfer inside a group as outside one. */
+private fun TransactionListItem.key(): String = when (this) {
+    is TransactionListItem.Single -> "t${transaction.id}"
+    is TransactionListItem.Transfer -> "x${transfer.id}"
+    is TransactionListItem.Correction -> "b${correction.entry.id}"
+    is TransactionListItem.Group -> "g${group.id}"
+}
