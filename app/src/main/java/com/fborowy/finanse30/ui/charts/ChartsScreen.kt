@@ -829,7 +829,7 @@ private fun InvestmentsChart(state: ChartsUiState, labels: StepLabels, currency:
     } else {
         val series = listOf(
             Series(stringResource(R.string.charts_investments_value), MaterialTheme.colorScheme.primary, investments.valuesMinor),
-            Series(stringResource(R.string.charts_investments_net), MaterialTheme.colorScheme.tertiary, investments.contributionsMinor),
+            Series(stringResource(R.string.charts_investments_net), MaterialTheme.moneyColors.moneyOut, investments.contributionsMinor),
         )
         val layer = rememberLineCartesianLayer(
             lineProvider = LineCartesianLayer.LineProvider.series(
