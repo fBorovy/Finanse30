@@ -1,14 +1,18 @@
 package com.fborowy.finanse30.ui.transactionform
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -46,22 +50,24 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fborowy.finanse30.R
+import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.model.TransactionGroup
 import com.fborowy.finanse30.domain.money.CoverProblem
-import com.fborowy.finanse30.domain.model.Transaction
 import com.fborowy.finanse30.domain.money.RefundProblem
-import com.fborowy.finanse30.ui.components.readableWidth
-import com.fborowy.finanse30.ui.components.EntryPicker
-import com.fborowy.finanse30.ui.components.displayAmount
 import com.fborowy.finanse30.domain.usecase.TransactionProblem
 import com.fborowy.finanse30.domain.usecase.TransferProblem
 import com.fborowy.finanse30.ui.components.BackTopBar
 import com.fborowy.finanse30.ui.components.DateField
+import com.fborowy.finanse30.ui.components.EntryPicker
+import com.fborowy.finanse30.ui.components.LocalIsWide
 import com.fborowy.finanse30.ui.components.NewNameDialog
-import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.SegmentedSelector
+import com.fborowy.finanse30.ui.components.SelectionField
 import com.fborowy.finanse30.ui.components.currencyLabel
+import com.fborowy.finanse30.ui.components.displayAmount
+import com.fborowy.finanse30.ui.components.readableWidth
 import com.fborowy.finanse30.ui.components.toDisplayText
+import kotlinx.coroutines.launch
 
 @Composable
 fun TransactionFormScreen(
@@ -170,19 +176,66 @@ fun TransactionFormScreen(
             .mapValues { it.value.joinToString("\n") }
         val generalErrors = found.filter { it.first == null }.map { it.second }
 
-        // After a save finds problems, the first field marked comes into view. Fixing one doesn't
-        // move the form, as that would pull it away from where the user is typing.
-        val scrollState = rememberScrollState()
-        val fieldTops = remember { mutableMapOf<ErrorField, Int>() }
-        val anchor = { field: ErrorField ->
-            Modifier.onGloballyPositioned { fieldTops[field] = it.positionInParent().y.toInt() }
+        // After a save finds problems, the first field marked comes into view, in each column of a
+        // wide form. Fixing one doesn't move the form, as that would pull it away from where the
+        // user is typing.
+        val isWide = LocalIsWide.current
+        val entryScroll = rememberScrollState()
+        val placeScroll = if (isWide) rememberScrollState() else entryScroll
+        val fieldTops = remember { mutableMapOf<ErrorField, Pair<ScrollState, Int>>() }
+        val anchorIn = { scroll: ScrollState ->
+            { field: ErrorField ->
+                Modifier.onGloballyPositioned { fieldTops[field] = scroll to it.positionInParent().y.toInt() }
+            }
         }
         var shownErrors by remember { mutableStateOf(emptySet<ErrorField>()) }
         LaunchedEffect(errors.keys) {
             if (!shownErrors.containsAll(errors.keys)) {
-                errors.keys.mapNotNull { fieldTops[it] }.minOrNull()?.let { scrollState.animateScrollTo(it) }
+                errors.keys.mapNotNull { fieldTops[it] }
+                    .groupBy({ it.first }, { it.second })
+                    .forEach { (scroll, tops) -> launch { scroll.animateScrollTo(tops.min()) } }
             }
             shownErrors = errors.keys
+        }
+
+        if (isWide) {
+            // The entry on the left and where it belongs on the right, each scrolling on its own,
+            // with the save button always in view under them.
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .imePadding()
+                    .fillMaxWidth()
+                    .wrapContentWidth(Alignment.CenterHorizontally)
+                    .widthIn(max = WideFormMaxWidth),
+            ) {
+                Row(modifier = Modifier.weight(1f)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.weight(1f).verticalScroll(entryScroll).padding(16.dp),
+                    ) {
+                        EntryFields(state, viewModel, errors, anchorIn(entryScroll), isTransfer, isWide = true)
+                    }
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.weight(1f).verticalScroll(placeScroll).padding(16.dp),
+                    ) {
+                        PlaceFields(state, viewModel, errors, anchorIn(placeScroll), isTransfer)
+                    }
+                }
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    GeneralErrors(generalErrors)
+                    Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                        Spacer(Modifier.weight(1f))
+                        SaveButton(state, viewModel, Modifier.weight(1f))
+                    }
+                }
+            }
+            return@Scaffold
         }
 
         Column(
@@ -191,125 +244,171 @@ fun TransactionFormScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .imePadding()
-                .verticalScroll(scrollState)
+                .verticalScroll(entryScroll)
                 .readableWidth()
                 .padding(16.dp),
         ) {
-            SegmentedSelector(
-                options = listOf(
-                    FormKind.EXPENSE to R.string.type_expense,
-                    FormKind.INCOME to R.string.type_income,
-                    FormKind.TRANSFER to R.string.type_transfer,
-                ),
-                selected = state.kind,
-                onSelect = viewModel::onKindChange,
-                isEnabled = { !state.isKindLocked || it == state.kind },
-            )
-
-            OutlinedTextField(
-                value = viewModel.title,
-                onValueChange = viewModel::onTitleChange,
-                singleLine = true,
-                label = {
-                    Text(stringResource(if (isTransfer) R.string.field_title_optional else R.string.field_title))
-                },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                isError = errors[ErrorField.TITLE] != null,
-                supportingText = supportingText(errors[ErrorField.TITLE]),
-                modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.TITLE)),
-            )
-
-            OutlinedTextField(
-                value = viewModel.amount,
-                onValueChange = viewModel::onAmountChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.field_amount)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                isError = errors[ErrorField.AMOUNT] != null,
-                supportingText = supportingText(errors[ErrorField.AMOUNT]),
-                modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.AMOUNT)),
-            )
-
-            SelectionField(
-                label = stringResource(R.string.field_currency),
-                options = state.currencies,
-                selected = state.selectedCurrency,
-                optionLabel = { it },
-                onSelect = viewModel::onCurrencyChange,
-                modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.CURRENCY)),
-                isError = errors[ErrorField.CURRENCY] != null,
-                supportingText = errors[ErrorField.CURRENCY],
-            )
-
-            DateField(
-                label = stringResource(R.string.field_date),
-                date = state.date,
-                onDateChange = viewModel::onDateChange,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            SelectionField(
-                label = stringResource(if (isTransfer) R.string.field_from else R.string.field_account),
-                options = state.accounts,
-                selected = state.selectedAccount,
-                optionLabel = { it.name },
-                onSelect = viewModel::onAccountChange,
-                modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.ACCOUNT)),
-                newOptionLabel = stringResource(R.string.account_new),
-                onNewOption = { viewModel.startNewItem(NewItem.ACCOUNT) },
-                isError = errors[ErrorField.ACCOUNT] != null,
-                supportingText = errors[ErrorField.ACCOUNT],
-            )
-
-            if (isTransfer) {
-                TransferFields(state, viewModel, errors, anchor)
-            } else {
-                SelectionField(
-                    label = stringResource(R.string.field_category),
-                    options = state.categories,
-                    selected = state.selectedCategory,
-                    optionLabel = { it.name },
-                    onSelect = viewModel::onCategoryChange,
-                    modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.CATEGORY)),
-                    newOptionLabel = stringResource(R.string.category_new),
-                    onNewOption = { viewModel.startNewItem(NewItem.CATEGORY) },
-                    isError = errors[ErrorField.CATEGORY] != null,
-                    supportingText = errors[ErrorField.CATEGORY],
-                )
-            }
-
-            GroupField(
-                groups = state.groups,
-                selected = state.selectedGroup,
-                onSelect = viewModel::onGroupChange,
-                onNewGroup = { viewModel.startNewItem(NewItem.GROUP) },
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (!isTransfer) {
-                when (state.kind) {
-                    FormKind.INCOME -> RefundSection(state, viewModel)
-                    FormKind.EXPENSE -> CoverSection(state, viewModel)
-                    FormKind.TRANSFER -> Unit
-                }
-            }
-
-            generalErrors.forEach { message ->
-                Text(
-                    text = message,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-
-            Button(
-                onClick = viewModel::save,
-                enabled = !state.isLoading,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.action_save))
-            }
+            EntryFields(state, viewModel, errors, anchorIn(entryScroll), isTransfer, isWide = false)
+            PlaceFields(state, viewModel, errors, anchorIn(entryScroll), isTransfer)
+            GeneralErrors(generalErrors)
+            SaveButton(state, viewModel, Modifier.fillMaxWidth())
         }
+    }
+}
+
+/** The widest a two-column form gets, so each column stays about a phone's width. */
+private val WideFormMaxWidth = 960.dp
+
+/** The entry itself: its type, title, amount, currency and date. */
+@Composable
+private fun EntryFields(
+    state: TransactionFormUiState,
+    viewModel: TransactionFormViewModel,
+    errors: Map<ErrorField, String>,
+    anchor: (ErrorField) -> Modifier,
+    isTransfer: Boolean,
+    isWide: Boolean,
+) {
+    SegmentedSelector(
+        options = listOf(
+            FormKind.EXPENSE to R.string.type_expense,
+            FormKind.INCOME to R.string.type_income,
+            FormKind.TRANSFER to R.string.type_transfer,
+        ),
+        selected = state.kind,
+        onSelect = viewModel::onKindChange,
+        isEnabled = { !state.isKindLocked || it == state.kind },
+    )
+
+    OutlinedTextField(
+        value = viewModel.title,
+        onValueChange = viewModel::onTitleChange,
+        singleLine = true,
+        label = {
+            Text(stringResource(if (isTransfer) R.string.field_title_optional else R.string.field_title))
+        },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        isError = errors[ErrorField.TITLE] != null,
+        supportingText = supportingText(errors[ErrorField.TITLE]),
+        modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.TITLE)),
+    )
+
+    val amountField = @Composable { modifier: Modifier ->
+        OutlinedTextField(
+            value = viewModel.amount,
+            onValueChange = viewModel::onAmountChange,
+            singleLine = true,
+            label = { Text(stringResource(R.string.field_amount)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = errors[ErrorField.AMOUNT] != null,
+            supportingText = supportingText(errors[ErrorField.AMOUNT]),
+            modifier = modifier.then(anchor(ErrorField.AMOUNT)),
+        )
+    }
+    val currencyField = @Composable { modifier: Modifier ->
+        SelectionField(
+            label = stringResource(R.string.field_currency),
+            options = state.currencies,
+            selected = state.selectedCurrency,
+            optionLabel = { it },
+            onSelect = viewModel::onCurrencyChange,
+            modifier = modifier.then(anchor(ErrorField.CURRENCY)),
+            isError = errors[ErrorField.CURRENCY] != null,
+            supportingText = errors[ErrorField.CURRENCY],
+        )
+    }
+    if (isWide) {
+        // Side by side in a wide form's narrower column, to keep the entry in view above the keyboard.
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            amountField(Modifier.weight(1f))
+            currencyField(Modifier.weight(1f))
+        }
+    } else {
+        amountField(Modifier.fillMaxWidth())
+        currencyField(Modifier.fillMaxWidth())
+    }
+
+    DateField(
+        label = stringResource(R.string.field_date),
+        date = state.date,
+        onDateChange = viewModel::onDateChange,
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** Where the entry belongs: its account or accounts, category, group and links to other entries. */
+@Composable
+private fun PlaceFields(
+    state: TransactionFormUiState,
+    viewModel: TransactionFormViewModel,
+    errors: Map<ErrorField, String>,
+    anchor: (ErrorField) -> Modifier,
+    isTransfer: Boolean,
+) {
+    SelectionField(
+        label = stringResource(if (isTransfer) R.string.field_from else R.string.field_account),
+        options = state.accounts,
+        selected = state.selectedAccount,
+        optionLabel = { it.name },
+        onSelect = viewModel::onAccountChange,
+        modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.ACCOUNT)),
+        newOptionLabel = stringResource(R.string.account_new),
+        onNewOption = { viewModel.startNewItem(NewItem.ACCOUNT) },
+        isError = errors[ErrorField.ACCOUNT] != null,
+        supportingText = errors[ErrorField.ACCOUNT],
+    )
+
+    if (isTransfer) {
+        TransferFields(state, viewModel, errors, anchor)
+    } else {
+        SelectionField(
+            label = stringResource(R.string.field_category),
+            options = state.categories,
+            selected = state.selectedCategory,
+            optionLabel = { it.name },
+            onSelect = viewModel::onCategoryChange,
+            modifier = Modifier.fillMaxWidth().then(anchor(ErrorField.CATEGORY)),
+            newOptionLabel = stringResource(R.string.category_new),
+            onNewOption = { viewModel.startNewItem(NewItem.CATEGORY) },
+            isError = errors[ErrorField.CATEGORY] != null,
+            supportingText = errors[ErrorField.CATEGORY],
+        )
+    }
+
+    GroupField(
+        groups = state.groups,
+        selected = state.selectedGroup,
+        onSelect = viewModel::onGroupChange,
+        onNewGroup = { viewModel.startNewItem(NewItem.GROUP) },
+        modifier = Modifier.fillMaxWidth(),
+    )
+
+    if (!isTransfer) {
+        when (state.kind) {
+            FormKind.INCOME -> RefundSection(state, viewModel)
+            FormKind.EXPENSE -> CoverSection(state, viewModel)
+            FormKind.TRANSFER -> Unit
+        }
+    }
+
+}
+
+/** Problems with the paybacks as a whole, which no one field is to blame for. */
+@Composable
+private fun GeneralErrors(messages: List<String>) {
+    messages.forEach { message ->
+        Text(
+            text = message,
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+@Composable
+private fun SaveButton(state: TransactionFormUiState, viewModel: TransactionFormViewModel, modifier: Modifier) {
+    Button(onClick = viewModel::save, enabled = !state.isLoading, modifier = modifier) {
+        Text(stringResource(R.string.action_save))
     }
 }
 

@@ -78,14 +78,25 @@ class WideLayoutAcceptanceTest {
     }
 
     @Test
-    fun theFormKeepsAPhonesWidth() {
+    fun theFormShowsTheEntryBesideWhereItBelongsWithSaveInView() {
         composeRule.onNodeWithContentDescription(string(R.string.add_transaction_title)).performClick()
         waitUntilExists(hasText(CASH))
 
-        val field = bounds(hasText(string(R.string.field_title)) and hasSetTextAction())
+        // The title, amount and date are in the left column; the account and category beside them.
+        val title = bounds(hasText(string(R.string.field_title)) and hasSetTextAction())
+        val account = bounds(hasText(string(R.string.field_account)))
+        val category = bounds(hasText(string(R.string.field_category)))
+        assertTrue("$account is not right of $title", account.left >= title.right)
+        assertTrue("$category is not right of $title", category.left >= title.right)
+        assertTrue("$account is not level with $title", account.top < title.bottom)
+        // Each column stays about a phone's width.
         val maxWidthPx = with(composeRule.density) { ReadableMaxWidth.toPx() }
-        assertTrue("The title field is ${field.width} px wide", field.width <= maxWidthPx)
-        assertTrue("The title field isn't centred", field.left > 0f)
+        assertTrue("The title field is ${title.width} px wide", title.width <= maxWidthPx)
+
+        // Save is on screen without scrolling, under the right column.
+        val save = bounds(hasText(string(R.string.action_save)))
+        assertTrue("$save is below the window", save.bottom <= rootBounds().bottom)
+        assertTrue("$save is not under the right column", save.left >= title.right)
 
         composeRule.onNodeWithContentDescription(string(R.string.action_back)).performClick()
     }
@@ -100,7 +111,8 @@ class WideLayoutAcceptanceTest {
         waitUntilExists(isPopup())
         waitUntilExists(hasText(GROCERY))
         composeRule.onNodeWithText(GROCERY).performScrollTo().performClick()
-        composeRule.onNodeWithText(string(R.string.action_save)).performScrollTo().performClick()
+        // A wide form keeps the save button in view, outside the scrolling columns.
+        composeRule.onNodeWithText(string(R.string.action_save)).performClick()
         composeRule.waitUntilNoNodes(hasText(string(R.string.action_save)), TIMEOUT_MILLIS)
     }
 
